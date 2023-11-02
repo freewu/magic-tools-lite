@@ -1,5 +1,5 @@
 import App from './App'
-import store from './store'
+//import store from './store'
 
 // #ifndef VUE3
 import Vue from 'vue'
@@ -13,7 +13,7 @@ Vue.prototype.$backgroundAudioData = {
 }
 App.mpType = 'app'
 const app = new Vue({
-	store,
+	//store,
 	...App
 })
 app.$mount()
