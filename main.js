@@ -4,7 +4,7 @@ import App from './App'
 // #ifndef VUE3
 import Vue from 'vue'
 Vue.config.productionTip = false
-Vue.prototype.$store = store
+//Vue.prototype.$store = store
 Vue.prototype.$adpid = "1111111111"
 Vue.prototype.$backgroundAudioData = {
 	playing: false,

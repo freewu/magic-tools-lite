@@ -14,7 +14,7 @@
 	"pages": [
 		// pages数组中第一项表示应用启动页，参考：https://uniapp.dcloud.io/collocation/pages
 		{
-			"path": "pages/default/index",
+			"path": "pages/default/default",
 			"style": {
 				"navigationBarTitleText": "默认",
 				"app-plus": {
@@ -33,7 +33,7 @@
 		{
 			"path": "pages/default/index2",
 			"style": {
-				"navigationBarTitleText": "测试1",
+				"navigationBarTitleText": "测试",
 				"app-plus": {
 					"bounce": "vertical",
 					"titleNView": {
@@ -45,6 +45,67 @@
 						}]
 					}
 				}
+			}
+		},
+		{
+			"path": "pages/appstore/appstore",
+			"style": {
+				"navigationBarTitleText": "应用",
+				"app-plus": {
+					"bounce": "vertical",
+					"titleNView": {
+						"buttons": [{
+							"text": "\ue534",
+							"fontSrc": "/static/uni.ttf",
+							"fontSize": "22px",
+							"color": "#FFFFFF"
+						}]
+					}
+				}
+			}
+		},
+		{
+			"path" : "pages/settings/settings",
+			"style" : 
+			{
+				"navigationBarTitleText": "设置",
+				"app-plus": {
+					"bounce": "vertical",
+					"titleNView": {
+						"buttons": [{
+							"text": "\ue534",
+							"fontSrc": "/static/uni.ttf",
+							"fontSize": "22px",
+							"color": "#FFFFFF"
+						}]
+					}
+				}
+			}
+		},
+		{
+			"path" : "pages/ad/ad",
+			"style" : 
+			{
+				"navigationBarTitleText": "广告",
+				"app-plus": {
+					"bounce": "vertical",
+					"titleNView": {
+						"buttons": [{
+							"text": "\ue534",
+							"fontSrc": "/static/uni.ttf",
+							"fontSize": "22px",
+							"color": "#FFFFFF"
+						}]
+					}
+				}
+			}
+		},
+		{
+			"path" : "pages/app/bmi/bmi",
+			"style" : 
+			{
+				"navigationBarTitleText" : "",
+				"enablePullDownRefresh" : false
 			}
 		}
 	],
@@ -72,28 +133,28 @@
 		"borderStyle": "black",
 		"backgroundColor": "#F8F8F8",
 		"list": [{
-				"pagePath": "pages/default/index",
+				"pagePath": "pages/default/default",
 				"iconPath": "static/component.png",
 				"selectedIconPath": "static/componentHL.png",
-				"text": "默认应用"
+				"text": "默认"
 			},
-			// {
-			// 	"pagePath": "pages/tabBar/API/API",
-			// 	"iconPath": "static/api.png",
-			// 	"selectedIconPath": "static/apiHL.png",
-			// 	"text": "接口"
-			// }, 
-			// {
-			// 	"pagePath": "pages/tabBar/extUI/extUI",
-			// 	"iconPath": "static/extui.png",
-			// 	"selectedIconPath": "static/extuiHL.png",
-			// 	"text": "扩展组件"
-			// }, 
 			{
-				"pagePath": "pages/default/index2",
+				"pagePath": "pages/appstore/appstore",
+				"iconPath": "static/api.png",
+				"selectedIconPath": "static/apiHL.png",
+				"text": "应用"
+			}, 
+			{
+				"pagePath": "pages/ad/ad",
+				"iconPath": "static/extui.png",
+				"selectedIconPath": "static/extuiHL.png",
+				"text": "广告"
+			}, 
+			{
+				"pagePath": "pages/settings/settings",
 				"iconPath": "static/template.png",
 				"selectedIconPath": "static/templateHL.png",
-				"text": "测试应用"
+				"text": "设置"
 			}
 		]
 	}

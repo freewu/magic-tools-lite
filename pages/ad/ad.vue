@@ -1,6 +1,6 @@
 <template>
 	<view>
-		index
+		广告
 	</view>
 </template>
 
@@ -8,12 +8,15 @@
 	export default {
 		data() {
 			return {
+				
 			}
 		},
-		onLoad() {
-		},
 		methods: {
+			
 		}
 	}
 </script>
 
+<style>
+
+</style>
