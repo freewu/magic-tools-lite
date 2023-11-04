@@ -13,40 +13,23 @@
 	// },
 	"pages": [
 		// pages数组中第一项表示应用启动页，参考：https://uniapp.dcloud.io/collocation/pages
-		{
-			"path": "pages/default/default",
-			"style": {
-				"navigationBarTitleText": "默认",
-				"app-plus": {
-					"bounce": "vertical",
-					"titleNView": {
-						"buttons": [{
-							"text": "\ue534",
-							"fontSrc": "/static/uni.ttf",
-							"fontSize": "22px",
-							"color": "#FFFFFF"
-						}]
-					}
-				}
-			}
-		},
-		{
-			"path": "pages/default/index2",
-			"style": {
-				"navigationBarTitleText": "测试",
-				"app-plus": {
-					"bounce": "vertical",
-					"titleNView": {
-						"buttons": [{
-							"text": "\ue534",
-							"fontSrc": "/static/uni.ttf",
-							"fontSize": "22px",
-							"color": "#FFFFFF"
-						}]
-					}
-				}
-			}
-		},
+		// {
+		// 	"path": "pages/default/default",
+		// 	"style": {
+		// 		"navigationBarTitleText": "默认",
+		// 		"app-plus": {
+		// 			"bounce": "vertical",
+		// 			"titleNView": {
+		// 				"buttons": [{
+		// 					"text": "\ue534",
+		// 					"fontSrc": "/static/uni.ttf",
+		// 					"fontSize": "22px",
+		// 					"color": "#FFFFFF"
+		// 				}]
+		// 			}
+		// 		}
+		// 	}
+		// },
 		{
 			"path": "pages/appstore/appstore",
 			"style": {
@@ -101,11 +84,21 @@
 			}
 		},
 		{
-			"path" : "pages/app/bmi/bmi",
+			"path" : "pages/about/about",
 			"style" : 
 			{
-				"navigationBarTitleText" : "",
-				"enablePullDownRefresh" : false
+				"navigationBarTitleText": "关于",
+				"app-plus": {
+					"bounce": "vertical",
+					"titleNView": {
+						"buttons": [{
+							"text": "\ue534",
+							"fontSrc": "/static/uni.ttf",
+							"fontSize": "22px",
+							"color": "#FFFFFF"
+						}]
+					}
+				}
 			}
 		}
 	],
@@ -132,12 +125,13 @@
 		"selectedColor": "#007AFF",
 		"borderStyle": "black",
 		"backgroundColor": "#F8F8F8",
-		"list": [{
-				"pagePath": "pages/default/default",
-				"iconPath": "static/component.png",
-				"selectedIconPath": "static/componentHL.png",
-				"text": "默认"
-			},
+		"list": [
+			// {
+			// 	"pagePath": "pages/default/default",
+			// 	"iconPath": "static/component.png",
+			// 	"selectedIconPath": "static/componentHL.png",
+			// 	"text": "默认"
+			// },
 			{
 				"pagePath": "pages/appstore/appstore",
 				"iconPath": "static/api.png",
@@ -155,6 +149,12 @@
 				"iconPath": "static/template.png",
 				"selectedIconPath": "static/templateHL.png",
 				"text": "设置"
+			},
+			{
+				"pagePath": "pages/about/about",
+				"iconPath": "static/template.png",
+				"selectedIconPath": "static/templateHL.png",
+				"text": "关于"
 			}
 		]
 	}
