@@ -1,7 +1,22 @@
 <template>
 	<view>
 		<view class="uni-flex uni-row" style="-webkit-flex-wrap: wrap;flex-wrap: wrap;">
-			<view class="flex-item">
+			<view class="flex-item" v-for="(item,index) in app_list">
+				
+				<view class="app" @tap="navigateTo(item.path)">
+					<view v-if="false">
+						<uni-badge class="uni-badge-left-margin" text="new" absolute="rightTop" :offset="[-25, 0]" size="small">
+							<view >{{ item.name }}</view>
+						</uni-badge>
+					</view>
+					<view v-else>
+						<view >{{ item.name }}</view>
+					</view>
+				</view>
+
+			</view>
+			
+<!-- 			<view class="flex-item">
 				
 				<view class="app" @tap="navigateTo('default/index1')">
 					<uni-badge class="uni-badge-left-margin" text="new" absolute="rightTop" :offset="[-30, 0]" size="small">
@@ -33,30 +48,34 @@
 			</view>
 			<view class="flex-item">
 				<view class="app">C</view>
-			</view>
+			</view> -->
 		</view>
 	</view>
 </template>
 
 <script>
+import * as app from "../app"
+
 	export default {
+		
 		data() {
+			console.log(app);
 			return {
-				
+				app_list: app.default.app_list
 			}
 		},
 		methods: {
 			navigateTo(path) {
 				console.log(path)
 				uni.navigateTo({
-					url: path
+					url: "../app/" + path
 				})
-				uni.redirectTo({
-					url: "../default/index2"
-				});
-				uni.redirectTo({
-					url: path
-				});
+				// uni.redirectTo({
+				// 	url: "../default/index2"
+				// });
+				// uni.redirectTo({
+				// 	url: path
+				// });
 			}
 		}
 	}

@@ -100,6 +100,23 @@
 					}
 				}
 			}
+		},
+		{
+			"path": "pages/app/bmi/bmi",
+			"style" : 
+			{
+				"navigationBarTitleText": "BMI 计算",
+				"enablePullDownRefresh": false
+			}
+		},
+		{
+			"path": "pages/app/world-time/world-time",
+			"style" : 
+			{
+		
+				"navigationBarTitleText": "世界时间",
+				"enablePullDownRefresh": false
+			}
 		}
 	],
 	"globalStyle": {
