@@ -117,6 +117,15 @@
 				"navigationBarTitleText": "世界时间",
 				"enablePullDownRefresh": false
 			}
+		},
+		{
+			"path": "pages/app/rmb-converter/rmb-converter",
+			"style" : 
+			{
+		
+				"navigationBarTitleText": "人民币大写",
+				"enablePullDownRefresh": false
+			}
 		}
 	],
 	"globalStyle": {
