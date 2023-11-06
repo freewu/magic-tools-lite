@@ -3,7 +3,7 @@
 		<view class="time-line">
 			<!-- 标题 -->
 			<view class="time-line-title">
-				{{title}}
+				{{ title }}
 			</view>
 			<!-- 时间轴 -->
 			<view class="time-line-container" :class="addTypeClass">
@@ -18,9 +18,14 @@
 						<view class="line-info-content" >
 							
 							<!-- 时间轴圆点 -->
-							<view class="line-on-round" :style="{ opacity: current[index]&&current[index].is=='ok'?1:0,top:'50px'}" :class="current[index]&&current[index].is=='ok'?comeani:''"></view>
+							<view class="line-on-round aaa" 
+								:style="{ opacity: current[index]&&current[index].is=='ok'?1:0,top:'50px'}" 
+								:class="current[index]&&current[index].is=='ok'? comeani : ''" >
+							</view>
 							
-							<view class="info-content-wrap" :style="{ opacity: current[index]&&current[index].is=='ok'?1:0}" :class="current[index]&&current[index].is=='ok'?comeani:''">
+							<view class="info-content-wrap" 
+								:style="{ opacity: current[index]&&current[index].is=='ok'?1:0}" 
+								:class="current[index]&&current[index].is=='ok'?comeani:''">
 								<!-- 标题 -->
 								<view class="info-title">
 									{{ item.date }} <span>{{ item.title }}</span>
@@ -49,7 +54,8 @@
 				result:[],//监听的结果
 				current:[],//当前在屏幕内的
 				sum:0,//加载完成个数
-				comeani:'come-ani',//入场动画
+				comeani:'',//入场动画 
+				// comeani:'come-ani',//入场动画
 				isScroll:true,//是否加载动画
 			}
 		},
@@ -78,7 +84,6 @@
 			}
 		},
 		mounted() {
-			console.log(this.data);
 			this.init();
 		},
 		methods:{
@@ -155,6 +160,10 @@
 </script>
 
 <style lang="scss">
+	.aaa {
+		left: 5rpx;
+		border: 1px dotted red;
+	}
 	.time-line-wrap{
 		width: 100%;
 		overflow-x: hidden;
@@ -194,13 +203,13 @@
 							display: flex;
 							flex-direction: column;
 							.line-on-round{
-								height: 20px;
-								width: 20px;
+								height: 10px;
+								width: 10px;
 								border: 4px solid #1177dd;
 								border-radius: 50%;
 								background: #fff;
 								position: absolute;
-								left: 0;
+								left: 15rpx;
 								right: 0;
 								margin: 0 auto;
 								top: 50px;
@@ -277,7 +286,7 @@
 						.line-info-content{
 							width: auto;
 							.line-on-round{
-								left: 0;
+								left: 5px;
 								margin: 0;
 							}
 							.info-content-wrap{
