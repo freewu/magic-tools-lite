@@ -11,9 +11,16 @@
 		<hr />
 		<uni-card style="padding-top: 12rpx;">
 			<view class="uni-input-wrapper" >
-				<input 
+				<!-- #ifdef H5 -->
+				<input
 					@click="copyToClipboard"
 					class="uni-input" :value="result" readonly placeholder="点击复制结果到粘贴板"  />
+				<!-- #endif -->
+				<!-- #ifndef H5 -->
+				<input
+				   	@click="copyToClipboard"
+				   	class="uni-input" :value="result" disabled placeholder="点击复制结果到粘贴板"  />
+				<!-- #endif -->
 			</view>
 		</uni-card>
 	</view>

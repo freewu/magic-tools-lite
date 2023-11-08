@@ -1,7 +1,7 @@
 <template>
 	<view>
 		<view class="uni-flex uni-row" style="-webkit-flex-wrap: wrap;flex-wrap: wrap;">
-			<view class="flex-item" v-for="(item,index) in app_list">
+			<view class="flex-item" v-for="(item,index) in app_list" :key="index">
 				
 				<view class="app" @tap="navigateTo(item.path)">
 					<view v-if="false">
@@ -15,40 +15,6 @@
 				</view>
 
 			</view>
-			
-<!-- 			<view class="flex-item">
-				
-				<view class="app" @tap="navigateTo('default/index1')">
-					<uni-badge class="uni-badge-left-margin" text="new" absolute="rightTop" :offset="[-30, 0]" size="small">
-						<view >BMI计算</view>
-					</uni-badge>
-				</view>
-
-			</view>
-			<view class="flex-item" @tap="navigateTo('ad/ad')">
-				<view class="app">距离换算</view>
-			</view>
-			<view class="flex-item">
-				<view class="app">C</view>
-			</view>
-			<view class="flex-item">
-				<view class="app">A</view>
-			</view>
-			<view class="flex-item">
-				<view class="app">B</view>
-			</view>
-			<view class="flex-item">
-				<view class="app">C</view>
-			</view>
-			<view class="flex-item">
-				<view class="app">A</view>
-			</view>
-			<view class="flex-item">
-				<view class="app">B</view>
-			</view>
-			<view class="flex-item">
-				<view class="app">C</view>
-			</view> -->
 		</view>
 	</view>
 </template>
