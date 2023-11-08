@@ -54,19 +54,17 @@
 </template>
 
 <script>
-import * as app from "../app"
+import { app_list } from "../app/index.ts"
 
 	export default {
 		
 		data() {
-			console.log(app);
 			return {
-				app_list: app.default.app_list
+				app_list: app_list
 			}
 		},
 		methods: {
 			navigateTo(path) {
-				console.log(path)
 				uni.navigateTo({
 					url: "../app/" + path
 				})
