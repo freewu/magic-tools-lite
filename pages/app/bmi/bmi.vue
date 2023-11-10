@@ -9,8 +9,9 @@
 								type="number"
 								v-model="data.weight" placeholder="请输入体重" />
 						</view>
-						<view class="flex-item">
+						<view class="flex-item" s>
 							<uni-data-picker 
+								style="width: 100px;"
 								v-model="data.weightUint" :localdata="weightUintList" 
 								popup-title="选择体重单位" :clearIcon="false"/>
 						</view>
@@ -26,6 +27,7 @@
 						</view>
 						<view class="flex-item">
 							<uni-data-picker 
+								style="width: 100px;"
 								v-model="data.lengthUint" :localdata="lengthUintList" 
 								popup-title="选择身高单位" :clearIcon="false"/>
 						</view>
