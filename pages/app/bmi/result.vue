@@ -6,7 +6,7 @@
 			<span class="zb-3" style="width: 30%">30%</span>
 			<span class="zb-4" style="width: 25%">25%</span>
 			-->
-			<span :class="genClass(result)">{{ result.toFixed(1) }}</span>
+			<span :class='color'>{{ result.toFixed(1) }}</span>
 		</view>
 	</view>
 </template>
@@ -15,14 +15,10 @@
 import { weightUnitList } from './data';
 export default {
 	name: 'bmi-result',
-	props: {
-		result: {
-			type: Number,
-			default: 0,
-		},
-	},
+	props:[ 'result' ],
 	data () {
 		return {
+			color : "zb-4"
 			//result: 0
 		}
 	},
@@ -31,8 +27,17 @@ export default {
 		// console.log(this.length);
 		//this.calcBMI();
 	},
+	
+	watch: {
+		result(newVal, oldVal) {
+			// 监听文本框值的改变
+			if (newVal !== oldVal) {
+				this.color = this.genColor(newVal);
+			}
+		}
+	},
 	methods: {
-		genClass: function(v) {
+		genColor: function(v) {
 			/**
 			 * ＜18.5 偏瘦 低(但其他疾病危险性增加)
 
@@ -46,6 +51,7 @@ export default {
 			if(v >= 18.5 && v < 23.9) return "zb-2";
 			if(v >= 24 && v < 27.9) return "zb-3";
 			if(v >= 28) return "zb-4";
+			return "";
 		}
 	}
 }
