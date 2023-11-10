@@ -5,7 +5,7 @@
 				<view class="flex-item">
 					<uni-data-picker 
 						@change="weightChange"
-						v-model="data.weightUint" :localdata="weightUintList" 
+						v-model="data.weightUnit" :localdata="weightUnitList" 
 						popup-title="选择体重单位" :clearIcon="false"/>
 				</view>
 			</uni-forms-item>
@@ -14,7 +14,7 @@
 				<view class="flex-item">
 					<uni-data-picker 
 						@change="lengthChange"
-						v-model="data.lengthUint" :localdata="lengthUintList" 
+						v-model="data.lengthUnit" :localdata="lengthUnitList" 
 						popup-title="选择身高单位" :clearIcon="false"/>
 				</view>
 			</uni-forms-item>
@@ -23,7 +23,7 @@
 </template>
 
 <script>
-	import { lengthUintList, weightUintList } from "./data"
+	import { lengthUnitList, weightUnitList } from "./data"
 	import { getDefaultLengthUnit, setDefaultLengthUnit, getDefaultWeightUnit, setDefaultWeightUnit } from "./lib"
 	 
 	export default {
@@ -33,12 +33,12 @@
 				// 表单数据
 				data: {
 					length: '', // 身高
-					lengthUint: getDefaultLengthUnit(), // 身高单位
+					lengthUnit: getDefaultLengthUnit(), // 身高单位
 					weight: '', // 体重
-					weightUint: getDefaultWeightUnit(), // 体重单位
+					weightUnit: getDefaultWeightUnit(), // 体重单位
 				},
-				lengthUintList: lengthUintList,
-				weightUintList: weightUintList
+				lengthUnitList: lengthUnitList,
+				weightUnitList: weightUnitList
 			}
 		},
 		methods: {

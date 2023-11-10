@@ -6,13 +6,14 @@
 					<view class="uni-flex uni-row">
 						<view class="flex-item">
 							<uni-easyinput
-								type="number"
+								@input="inputWeight"
+								maxlength="3" type="number"
 								v-model="data.weight" placeholder="请输入体重" />
 						</view>
-						<view class="flex-item" s>
+						<view class="flex-item">
 							<uni-data-picker 
-								style="width: 100px;"
-								v-model="data.weightUint" :localdata="weightUintList" 
+								@change="changeWeightUnit"
+								v-model="data.weightUnit" :localdata="weightUnitList" 
 								popup-title="选择体重单位" :clearIcon="false"/>
 						</view>
 					</view>	
@@ -22,13 +23,14 @@
 					<view class="uni-flex uni-row">
 						<view class="flex-item">
 							<uni-easyinput
-								type="number"
+								@input="inputLength"
+								maxlength="4" type="number"
 								v-model="data.length" placeholder="请输入身高" />
 						</view>
 						<view class="flex-item">
 							<uni-data-picker 
-								style="width: 100px;"
-								v-model="data.lengthUint" :localdata="lengthUintList" 
+								@change="changeLengthUnit"
+								v-model="data.lengthUnit" :localdata="lengthUnitList" 
 								popup-title="选择身高单位" :clearIcon="false"/>
 						</view>
 					</view>	
@@ -36,33 +38,104 @@
 
 			</uni-forms>
 		</uni-card>
+		<uni-card style="padding-top: 12rpx;" v-show="result > 0">
+			<bmi-result  :result="result" />
+		</uni-card>
 	</view>
 </template>
 
 <script>
-	import { lengthUintList, weightUintList } from "./data"
+	import { lengthUnitList, weightUnitList } from "./data"
 	import { getDefaultLengthUnit, getDefaultWeightUnit } from "./lib"
+	import BmiResult from "./result.vue"
 	
 	export default {
+		components : {
+			BmiResult
+		},
 		data() {
 			return {
+				result: 0,
 				// 表单数据
 				data: {
 					length: '', // 身高
-					lengthUint: getDefaultLengthUnit(), // 身高单位
+					lengthUnit: getDefaultLengthUnit(), // 身高单位
 					weight: '', // 体重
-					weightUint: getDefaultWeightUnit(), // 体重单位
+					weightUnit: getDefaultWeightUnit(), // 体重单位
 				},
-				lengthUintList: lengthUintList,
-				weightUintList: weightUintList
+				lengthUnitList: lengthUnitList,
+				weightUnitList: weightUnitList
 			}
 		},
 		methods: {
-			
+			inputLength: function(e) {
+				this.calcBMI(
+					this.data.weight,
+					this.data.weightUnit,
+					e,
+					this.data.lengthUnit
+				);
+			},
+			inputWeight: function(e) {
+				this.calcBMI(
+					e,
+					this.data.weightUnit,
+					this.data.length,
+					this.data.lengthUnit
+				);
+			},
+			changeLengthUnit: function(e) {
+				if(e.detail.value && e.detail.value.length == 1) {
+					this.data.lengthUnit = e.detail.value[0].value;
+					this.calcBMI(
+						this.data.weight,
+						this.data.weightUnit,
+						this.data.length,
+						e.detail.value[0].value
+					);
+				}
+			},
+			changeWeightUnit: function(e) {
+				if(e.detail.value && e.detail.value.length == 1) {
+					this.calcBMI(
+						this.data.weight,
+						e.detail.value[0].value,
+						this.data.length,
+						this.data.lengthUnit
+					);
+				}
+			},
+			calcBMI(weight,weightUnit,length,lengthUnit) {
+				this.result = 0;
+				if(weight == '' || length == '') return 0;
+				// BMI = 体重(kg）/身高(m^2)
+				let w = parseFloat(weight);
+				let l = parseFloat(length);
+				// 处理体重 统一处理成 kg
+				switch (weightUnit) {
+					case 'kg': w = w; break;
+					case 'jin': w = w * 2; break;
+					case 'lb': w = w * 0.45359237; break; // 磅 => 公斤
+					default: return;
+				}
+				// 处理身高 统一处理成 m
+				switch (lengthUnit) {
+					case 'm':  l = l; break;
+					case 'cm': l = l / 100; break;
+					case 'ft': l = l * 0.3048; break;// 英尺 => 米
+					default: return;
+				}
+				if(w <= 0 || l <= 0) return ;
+				console.log("weight: " + w);
+				console.log("length: " +l);
+				let bmi = w / ( l * l);
+				console.log("bmi: " + bmi);
+				this.result = bmi;
+			}
 		}
 	}
 </script>
 
-<style>
+<style lang="scss">
 
 </style>
