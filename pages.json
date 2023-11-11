@@ -126,6 +126,14 @@
 				"navigationBarTitleText": "人民币大写",
 				"enablePullDownRefresh": false
 			}
+		},
+		{
+			"path" : "pages/app/qrcode/qrcode",
+			"style" : 
+			{
+				"navigationBarTitleText" : "二维码生成",
+				"enablePullDownRefresh" : false
+			}
 		}
 	],
 	"globalStyle": {
