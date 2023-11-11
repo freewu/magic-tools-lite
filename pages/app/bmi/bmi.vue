@@ -40,6 +40,7 @@
 		</uni-card>
 		<uni-card style="padding-top: 12rpx;" v-show="result > 0">
 			<bmi-result  :result="result" />
+			<view v-show="tips != ''" v-html="tips"></view>
 		</uni-card>
 	</view>
 </template>
@@ -47,6 +48,7 @@
 <script>
 	import { lengthUnitList, weightUnitList } from "./data"
 	import { getDefaultLengthUnit, getDefaultWeightUnit } from "./lib"
+	import { calcStandardValue, genTips } from "./lib"
 	import BmiResult from "./result.vue"
 	
 	export default {
@@ -56,6 +58,7 @@
 		data() {
 			return {
 				result: 0,
+				tips: '',
 				// 表单数据
 				data: {
 					length: '', // 身高
@@ -106,7 +109,6 @@
 				}
 			},
 			calcBMI(weight,weightUnit,length,lengthUnit) {
-				this.result = 0;
 				if(weight == '' || length == '') return 0;
 				// BMI = 体重(kg）/身高(m^2)
 				let w = parseFloat(weight);
@@ -114,7 +116,7 @@
 				// 处理体重 统一处理成 kg
 				switch (weightUnit) {
 					case 'kg': w = w; break;
-					case 'jin': w = w * 2; break;
+					case 'jin': w = w / 2; break;
 					case 'lb': w = w * 0.45359237; break; // 磅 => 公斤
 					default: return;
 				}
@@ -126,12 +128,20 @@
 					default: return;
 				}
 				if(w <= 0 || l <= 0) return ;
-				console.log("weight: " + w);
-				console.log("length: " +l);
+
 				let bmi = w / ( l * l);
-				console.log("bmi: " + bmi);
+				// 数值异常就不显示了
+				if(bmi > 50 || bmi < 10) return ;
 				this.result = bmi;
-			}
+				
+				// 计算合理值 18.5-23.9
+				let sv = calcStandardValue(l,weightUnit);
+				// 生成需要的数据 增重 / 保持 / 减重
+				this.tips =  "身高: " + length + " " + lengthUnit + "<br/>" +
+					   "标准的体重在 " + sv[0]+ " " + weightUnit +" - " + sv[1] + " " + weightUnit + " 之间<br/>"  +
+					   genTips(sv,weight,weightUnit)
+			},
+			
 		}
 	}
 </script>

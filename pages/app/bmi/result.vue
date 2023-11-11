@@ -6,7 +6,7 @@
 			<span class="zb-3" style="width: 30%">30%</span>
 			<span class="zb-4" style="width: 25%">25%</span>
 			-->
-			<span :class='color'>{{ result.toFixed(1) }}</span>
+			<span :class='color'>{{ genResult(result.toFixed(1)) }}</span>
 		</view>
 	</view>
 </template>
@@ -40,18 +40,22 @@ export default {
 		genColor: function(v) {
 			/**
 			 * ＜18.5 偏瘦 低(但其他疾病危险性增加)
-
-18.5-23.9 正常 平均水平
-
-24-27.9 超重 增加
-
-≥28 肥胖 中度增加
+				18.5-23.9 正常 平均水平
+				24-27.9 超重 
+				≥28 肥胖 
 			 */
 			if(v < 18.5) return "zb-1";
 			if(v >= 18.5 && v < 23.9) return "zb-2";
 			if(v >= 24 && v < 27.9) return "zb-3";
 			if(v >= 28) return "zb-4";
 			return "";
+		},
+		genResult: function(v) {
+			if(v < 18.5) return v + "  偏瘦";
+			if(v >= 18.5 && v < 23.9) return v + "  正常";
+			if(v >= 24 && v < 27.9) return v + "  超重";
+			if(v >= 28) return v + "  肥胖";
+			return v;
 		}
 	}
 }
