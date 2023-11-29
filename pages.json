@@ -101,6 +101,7 @@
 				}
 			}
 		},
+		// == app 的 path 定义在下方=============================================
 		{
 			"path": "pages/app/bmi/bmi",
 			"style" : 
@@ -134,6 +135,14 @@
 				"navigationBarTitleText" : "二维码生成",
 				"enablePullDownRefresh" : false
 			}
+		},
+		{
+			"path" : "pages/app/holiday2024/holiday2024",
+			"style" : 
+			{
+				"navigationBarTitleText" : "2024 放假",
+				"enablePullDownRefresh" : false
+			}
 		}
 	],
 	"globalStyle": {
@@ -151,8 +160,10 @@
 			"maxWidth": 1190,
 			"navigationBarTextStyle": "black",
 			"navigationBarBackgroundColor": "#F1F1F1"
+		},
+		"usingComponts": true,
+		"usingComponents": { // 这里为方便，全局引入了所有组件，也可以在某个page下单独引用某个组件
 		}
-	
 	},
 	"tabBar": {
 		"color": "#7A7E83",
@@ -192,4 +203,11 @@
 			}
 		]
 	}
+	// "easycom": {
+	// 	// "autoscan": true,
+	// 	// "custom": {
+	// 	// 	//"^van-(.*)": "@/components/vant/$1/index.vue"
+	// 	// 	//"^el-(.*)": "/node_modules/element-ui/packages/$1/src/$1.vue"
+	// 	// }
+	// }
 }
