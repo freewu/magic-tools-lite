@@ -7,26 +7,26 @@
 			</text>
 		</uni-card>
 		<uni-card>
-			<time-line ref="TimeLine" location="left" title="更新内容" :data="updateData"  />
+			<time-line ref="timeLine" location="left" title="更新内容" :data="updateData"  />
 		</uni-card>
 	</view>
 </template>
 
 <script>
 	import TimeLine from '../../components/timeline/timeline.vue'
-	import * as d from "./data.js"
+	import { update_logs } from "./data.ts"
 	
 	export default {
 		data() {
 			return {
-				updateData: d.default.updateData
+				updateData: update_logs
 			}
 		},
 		components:{
 			TimeLine
 		},
 		onPageScroll() {
-			this.$refs.timeline.getScroll();
+			this.$refs.timeLine.getScroll();
 		},
 		methods: {
 

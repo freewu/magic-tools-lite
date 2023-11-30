@@ -9,20 +9,21 @@
 	},
 	"repository": "https://github.com/freewu/magic-tools-lite.git",
 	"keywords": [
-        "magic-tools",
-        "工具集",
-        "工具集小程序"
-    ],
+		"magic-tools",
+		"工具集",
+		"工具集小程序"
+	],
 	"author": "",
 	"license": "MIT",
 	"bugs": {
 		"url": "https://github.com/freewu/magic-tools-lite/issues"
 	},
 	"homepage": "https://github.com/freewu/magic-tools-lite#readme",
-	"dependencies": {},
+	"dependencies": {
+		"@vant/weapp": "^1.11.1"
+	},
 	"dcloudext": {
-		"category": [
-		],
+		"category": [],
 		"sale": {
 			"regular": {
 				"price": "0.00"
@@ -81,19 +82,18 @@
 				"快应用": {
 					"华为": "y",
 					"联盟": "y"
-                },
-                "Vue": {
-                    "vue2": "y",
-                    "vue3": "y"
-                }
+				},
+				"Vue": {
+					"vue2": "y",
+					"vue3": "y"
+				}
 			}
 		}
 	},
-
 	"uni-app": {
 		"scripts": {
 			"mp-dingtalk": {
-				"title": "钉钉小程序",
+				"title": "Magic Tools Lite",
 				"env": {
 					"UNI_PLATFORM": "mp-alipay"
 				},
@@ -101,8 +101,8 @@
 					"MP-DINGTALK": true
 				}
 			},
-			"hello-uniapp-demo": {
-				"title": "hello-uniapp 演示网站",
+			"magic-tools-lite": {
+				"title": "Magic Tools Lite",
 				"env": {
 					"UNI_PLATFORM": "h5"
 				},
