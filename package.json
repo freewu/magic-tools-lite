@@ -19,7 +19,9 @@
 		"url": "https://github.com/freewu/magic-tools-lite/issues"
 	},
 	"homepage": "https://github.com/freewu/magic-tools-lite#readme",
-	"dependencies": {},
+	"dependencies": {
+		"@vant/weapp": "^1.11.1"
+	},
 	"dcloudext": {
 		"category": [],
 		"sale": {
