@@ -19,8 +19,10 @@
 		"url": "https://github.com/freewu/magic-tools-lite/issues"
 	},
 	"homepage": "https://github.com/freewu/magic-tools-lite#readme",
-	"dependencies": {
-		"@vant/weapp": "^1.11.1"
+	"dependencies": {},
+	"devDependencies": {
+		"eslint": "^8.2.0",
+		"eslint-config-airbnb": "^19.0.0"
 	},
 	"dcloudext": {
 		"category": [],
