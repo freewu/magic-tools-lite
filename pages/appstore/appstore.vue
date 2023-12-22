@@ -50,6 +50,7 @@ import { app_list } from "../app/index.ts"
 		width: 33.3%;
 		height: 200rpx;
 		margin-top: 10px;
+		float: left;
 		
 		text-align: center;
 		line-height: 200rpx;
