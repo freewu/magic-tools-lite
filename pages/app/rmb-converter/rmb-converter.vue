@@ -5,10 +5,12 @@
 				<input 
 					:value="value" @input="valueInput" maxlength="14"
 					class="uni-input" focus type="digit" placeholder="输入需要转换的金额"  />
-				<text class="uni-icon" v-if="showClearIcon" @click="clearIcon">&#xe434;</text>
+				<text class="uni-icon" v-if="showClearIcon" @click="clearIcon">
+					<u-icon name="close-circle" size="40" color="#909399"></u-icon>
+				</text>
 			</view>
 		</uni-card>
-		<hr />
+		<u-divider type="primary" borderColor="success" halfWidth="95%">转换结果</u-divider>
 		<uni-card style="padding-top: 12rpx;">
 			<view class="uni-input-wrapper" >
 				<!-- #ifdef H5 -->

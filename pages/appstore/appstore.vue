@@ -48,12 +48,12 @@ import { app_list } from "../app/index.ts"
 <style>
 	.flex-item {
 		width: 33.3%;
-		height: 200rpx;
+		height: 150rpx;
 		margin-top: 10px;
 		float: left;
 		
 		text-align: center;
-		line-height: 200rpx;
+		line-height: 160rpx;
 	}
 	
 	.app {
