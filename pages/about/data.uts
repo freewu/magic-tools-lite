@@ -1,0 +1,20 @@
+// 关于页面数据：更新日志
+
+export type UpdateLogItem = {
+	date: string
+	title: string
+	content: string[]
+}
+
+export const updateLogs: UpdateLogItem[] = [
+	{
+		date: '2023.11.08',
+		title: '新增',
+		content: ['人民币大写', '世界时钟', 'BMI 计算器']
+	},
+	{
+		date: '',
+		title: '重构',
+		content: ['升级为 uni-app x 架构', '新增支持 HarmonyOS 平台（同时支持 Android / iOS / Web）']
+	}
+]

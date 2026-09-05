@@ -1,0 +1,99 @@
+// BMI 计算的业务逻辑与默认单位存取
+
+import { weightUnitShortName } from './data.uts'
+
+const LENGTH_UNIT_KEY = 'bmi-default-length-unit'
+const WEIGHT_UNIT_KEY = 'bmi-default-weight-unit'
+
+// 设置默认身高单位
+export function setDefaultLengthUnit(unit: string): void {
+	uni.setStorageSync(LENGTH_UNIT_KEY, unit)
+}
+
+// 获取默认身高单位
+export function getDefaultLengthUnit(): string {
+	const value = uni.getStorageSync(LENGTH_UNIT_KEY)
+	if (value == null) {
+		return 'cm'
+	}
+	const str = value as string
+	if (str == '') {
+		return 'cm'
+	}
+	return str
+}
+
+// 设置默认体重单位
+export function setDefaultWeightUnit(unit: string): void {
+	uni.setStorageSync(WEIGHT_UNIT_KEY, unit)
+}
+
+// 获取默认体重单位
+export function getDefaultWeightUnit(): string {
+	const value = uni.getStorageSync(WEIGHT_UNIT_KEY)
+	if (value == null) {
+		return 'kg'
+	}
+	const str = value as string
+	if (str == '') {
+		return 'kg'
+	}
+	return str
+}
+
+// 把输入值换算成公斤（无法识别的单位返回 -1）
+export function toKilograms(value: number, unit: string): number {
+	if (unit == 'kg') {
+		return value
+	}
+	if (unit == 'jin') {
+		return value / 2
+	}
+	if (unit == 'lb') {
+		return value * 0.45359237
+	}
+	return -1
+}
+
+// 把输入值换算成米（无法识别的单位返回 -1）
+export function toMeters(value: number, unit: string): number {
+	if (unit == 'm') {
+		return value
+	}
+	if (unit == 'cm') {
+		return value / 100
+	}
+	if (unit == 'ft') {
+		return value * 0.3048
+	}
+	return -1
+}
+
+// 计算标准体重区间（按中国标准 BMI 18.5 - 23.9 反推，返回的是用户所选体重单位）
+export function calcStandardValue(lengthM: number, weightUnit: string): string[] {
+	const min = 18.5 * lengthM * lengthM
+	const max = 23.9 * lengthM * lengthM
+	if (weightUnit == 'jin') {
+		return [(min * 2).toFixed(1), (max * 2).toFixed(1)]
+	}
+	if (weightUnit == 'lb') {
+		return [(min / 0.45359237).toFixed(1), (max / 0.45359237).toFixed(1)]
+	}
+	return [min.toFixed(1), max.toFixed(1)]
+}
+
+// 生成建议文案
+export function genTips(standard: string[], weight: number, weightUnit: string): string {
+	const min = parseFloat(standard[0])
+	const max = parseFloat(standard[1])
+	if (weight >= min && weight <= max) {
+		return '很好！请继续保持'
+	}
+	if (weight < min) {
+		return '需要增重 ' + Math.abs(weight - min).toFixed(1) + ' ' + weightUnitShortName(weightUnit) + ' 才能达标'
+	}
+	if (weight > max) {
+		return '需要减重 ' + Math.abs(max - weight).toFixed(1) + ' ' + weightUnitShortName(weightUnit) + ' 才能达标'
+	}
+	return ''
+}

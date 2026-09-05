@@ -1,0 +1,11 @@
+<script>
+	export default {
+		onLaunch() {
+			console.log('magic-tools-lite (uni-app x) launched')
+		}
+	}
+</script>
+
+<style>
+	/* 全局样式（页面内通过 class 引用） */
+</style>

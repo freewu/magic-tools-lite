@@ -1,147 +1,57 @@
 {
-	// "leftWindow": {
-	// 	"path": "windows/left-window.vue",
-	// 	"style": {
-	// 		"width": "350px"
-	// 	}
-	// },
-	// "topWindow": {
-	// 	"path": "windows/top-window.vue",
-	// 	"style": {
-	// 		"height": "60px"
-	// 	}
-	// },
 	"pages": [
-		// pages数组中第一项表示应用启动页，参考：https://uniapp.dcloud.io/collocation/pages
-		// {
-		// 	"path": "pages/default/default",
-		// 	"style": {
-		// 		"navigationBarTitleText": "默认",
-		// 		"app-plus": {
-		// 			"bounce": "vertical",
-		// 			"titleNView": {
-		// 				"buttons": [{
-		// 					"text": "\ue534",
-		// 					"fontSrc": "/static/uni.ttf",
-		// 					"fontSize": "22px",
-		// 					"color": "#FFFFFF"
-		// 				}]
-		// 			}
-		// 		}
-		// 	}
-		// },
 		{
 			"path": "pages/appstore/appstore",
 			"style": {
-				"navigationBarTitleText": "应用",
-				"app-plus": {
-					"bounce": "vertical",
-					"titleNView": {
-						"buttons": [{
-							"text": "\ue534",
-							"fontSrc": "/static/uni.ttf",
-							"fontSize": "22px",
-							"color": "#FFFFFF"
-						}]
-					}
-				}
+				"navigationBarTitleText": "应用"
 			}
 		},
 		{
-			"path" : "pages/settings/settings",
-			"style" : 
-			{
-				"navigationBarTitleText": "设置",
-				"app-plus": {
-					"bounce": "vertical",
-					"titleNView": {
-						"buttons": [{
-							"text": "\ue534",
-							"fontSrc": "/static/uni.ttf",
-							"fontSize": "22px",
-							"color": "#FFFFFF"
-						}]
-					}
-				}
+			"path": "pages/settings/settings",
+			"style": {
+				"navigationBarTitleText": "设置"
 			}
 		},
 		{
-			"path" : "pages/ad/ad",
-			"style" : 
-			{
-				"navigationBarTitleText": "广告",
-				"app-plus": {
-					"bounce": "vertical",
-					"titleNView": {
-						"buttons": [{
-							"text": "\ue534",
-							"fontSrc": "/static/uni.ttf",
-							"fontSize": "22px",
-							"color": "#FFFFFF"
-						}]
-					}
-				}
+			"path": "pages/ad/ad",
+			"style": {
+				"navigationBarTitleText": "广告"
 			}
 		},
 		{
-			"path" : "pages/about/about",
-			"style" : 
-			{
-				"navigationBarTitleText": "关于",
-				"app-plus": {
-					"bounce": "vertical",
-					"titleNView": {
-						"buttons": [{
-							"text": "\ue534",
-							"fontSrc": "/static/uni.ttf",
-							"fontSize": "22px",
-							"color": "#FFFFFF"
-						}]
-					}
-				}
+			"path": "pages/about/about",
+			"style": {
+				"navigationBarTitleText": "关于"
 			}
 		},
-		// == app 的 path 定义在下方=============================================
 		{
 			"path": "pages/app/bmi/bmi",
-			"style" : 
-			{
-				"navigationBarTitleText": "BMI 计算",
-				"enablePullDownRefresh": false
+			"style": {
+				"navigationBarTitleText": "BMI 计算"
 			}
 		},
 		{
 			"path": "pages/app/world-time/world-time",
-			"style" : 
-			{
-		
-				"navigationBarTitleText": "世界时间",
-				"enablePullDownRefresh": false
+			"style": {
+				"navigationBarTitleText": "世界时间"
 			}
 		},
 		{
 			"path": "pages/app/rmb-converter/rmb-converter",
-			"style" : 
-			{
-		
-				"navigationBarTitleText": "人民币大写",
-				"enablePullDownRefresh": false
+			"style": {
+				"navigationBarTitleText": "人民币大写"
 			}
 		},
 		{
-			"path" : "pages/app/qrcode/qrcode",
-			"style" : 
-			{
-				"navigationBarTitleText" : "二维码生成",
-				"enablePullDownRefresh" : false
+			"path": "pages/app/qrcode/qrcode",
+			"style": {
+				"navigationBarTitleText": "二维码生成"
 			}
 		},
 		{
-			"path" : "pages/app/holiday2024/holiday2024",
-			"style" : 
-			{
-				"navigationBarTitleText" : "2024 放假",
-				"enablePullDownRefresh" : false
+			"path": "pages/app/holiday2024/holiday2024",
+			"style": {
+				"navigationBarTitleText": "2024 放假"
 			}
 		}
 	],
@@ -150,20 +60,7 @@
 		"navigationBarTitleText": "MagicToolsLite",
 		"navigationBarTextStyle": "white",
 		"navigationBarBackgroundColor": "#007AFF",
-		"backgroundColor": "#F8F8F8",
-		"backgroundColorTop": "#F4F5F6",
-		"backgroundColorBottom": "#F4F5F6",
-		"mp-360": {
-			"navigationStyle": "custom"
-		},
-		"h5": {
-			"maxWidth": 1190,
-			"navigationBarTextStyle": "black",
-			"navigationBarBackgroundColor": "#F1F1F1"
-		},
-		"usingComponts": true,
-		"usingComponents": { // 这里为方便，全局引入了所有组件，也可以在某个page下单独引用某个组件
-		}
+		"backgroundColor": "#F8F8F8"
 	},
 	"tabBar": {
 		"color": "#7A7E83",
@@ -171,24 +68,18 @@
 		"borderStyle": "black",
 		"backgroundColor": "#F8F8F8",
 		"list": [
-			// {
-			// 	"pagePath": "pages/default/default",
-			// 	"iconPath": "static/component.png",
-			// 	"selectedIconPath": "static/componentHL.png",
-			// 	"text": "默认"
-			// },
 			{
 				"pagePath": "pages/appstore/appstore",
 				"iconPath": "static/app-deactive.png",
 				"selectedIconPath": "static/app-active.png",
 				"text": "应用"
-			}, 
+			},
 			{
 				"pagePath": "pages/ad/ad",
 				"iconPath": "static/ad-deactive.png",
 				"selectedIconPath": "static/ad-active.png",
 				"text": "广告"
-			}, 
+			},
 			{
 				"pagePath": "pages/settings/settings",
 				"iconPath": "static/setting-deactive.png",
@@ -202,8 +93,5 @@
 				"text": "关于"
 			}
 		]
-	},
-	"easycom": {
-		"^u-(.*)": "@/uview-ui/components/u-$1/u-$1.vue"
 	}
 }

@@ -1,0 +1,181 @@
+<template>
+	<scroll-view class="page">
+		<view class="container">
+			<!-- 输入区 -->
+			<view class="card">
+				<view class="field-row">
+					<input class="amount-input" type="digit" maxlength="14" placeholder="请输入金额，如 12345.67"
+						:value="amount" @input="onAmountInput" />
+					<text v-if="showClear" class="clear-btn" @click="clearAll">×</text>
+				</view>
+			</view>
+
+			<!-- 分隔标题 -->
+			<view class="divider-row">
+				<view class="divider-line"></view>
+				<text class="divider-text">转换结果</text>
+				<view class="divider-line"></view>
+			</view>
+
+			<!-- 结果区 -->
+			<view class="card">
+				<view class="result-box" @click="copyResult">
+					<text v-if="resultText != ''" class="result-text" selectable="true">{{ resultText }}</text>
+					<text v-else class="result-text result-placeholder">转换结果将显示在这里</text>
+				</view>
+				<text class="tip">轻点结果即可复制到剪贴板</text>
+			</view>
+		</view>
+	</scroll-view>
+</template>
+
+<script setup>
+	import { convertCurrency } from './lib.uts'
+
+	let amount = ref('')
+	let showClear = ref(false)
+	let resultText = ref('')
+
+	// 去掉千分位逗号、空格等字符，仅保留数字与一个小数点（不允许以小数点开头）
+	function sanitizeDecimal(raw: string): string {
+		let out = ''
+		let hasDot = false
+		for (let i = 0; i < raw.length; i++) {
+			const c = raw.substr(i, 1)
+			if (c >= '0' && c <= '9') {
+				out += c
+			} else if (c == '.' && !hasDot && out.length > 0) {
+				hasDot = true
+				out += c
+			}
+		}
+		return out
+	}
+
+	const onAmountInput = (event: UniInputEvent) => {
+		amount.value = sanitizeDecimal(event.detail.value)
+		showClear.value = amount.value.length > 0
+		convert()
+	}
+
+	function convert() {
+		resultText.value = ''
+		if (amount.value == '') {
+			return
+		}
+		resultText.value = convertCurrency(amount.value)
+	}
+
+	const clearAll = () => {
+		amount.value = ''
+		resultText.value = ''
+		showClear.value = false
+	}
+
+	const copyResult = () => {
+		if (resultText.value == '') {
+			uni.showToast({
+				title: '暂无转换结果'
+			})
+			return
+		}
+		uni.setClipboardData({
+			data: resultText.value,
+			success: () => {
+				uni.showToast({
+					title: '已复制到剪贴板'
+				})
+			},
+			fail: () => {
+				uni.showToast({
+					title: '复制失败'
+				})
+			}
+		})
+	}
+</script>
+
+<style>
+	.page {
+		flex: 1;
+		background-color: #F8F8F8;
+	}
+
+	.container {
+		padding: 24rpx;
+	}
+
+	.card {
+		background-color: #FFFFFF;
+		border-radius: 16rpx;
+		padding: 24rpx;
+		margin-bottom: 24rpx;
+	}
+
+	.field-row {
+		flex-direction: row;
+		align-items: center;
+	}
+
+	.amount-input {
+		flex: 1;
+		height: 80rpx;
+		font-size: 32rpx;
+		color: #333333;
+	}
+
+	.clear-btn {
+		margin-left: 16rpx;
+		width: 48rpx;
+		height: 48rpx;
+		line-height: 48rpx;
+		text-align: center;
+		font-size: 40rpx;
+		color: #909399;
+	}
+
+	.divider-row {
+		flex-direction: row;
+		align-items: center;
+		margin-bottom: 24rpx;
+	}
+
+	.divider-line {
+		flex: 1;
+		height: 1rpx;
+		background-color: #C6E2FF;
+	}
+
+	.divider-text {
+		margin-left: 20rpx;
+		margin-right: 20rpx;
+		font-size: 26rpx;
+		color: #007AFF;
+	}
+
+	.result-box {
+		min-height: 120rpx;
+		justify-content: center;
+		background-color: #F5F6F7;
+		border-radius: 12rpx;
+		padding: 20rpx;
+	}
+
+	.result-text {
+		font-size: 34rpx;
+		color: #333333;
+		line-height: 52rpx;
+	}
+
+	.result-placeholder {
+		color: #BBBBBB;
+		font-size: 28rpx;
+	}
+
+	.tip {
+		display: block;
+		margin-top: 16rpx;
+		font-size: 24rpx;
+		color: #999999;
+	}
+</style>

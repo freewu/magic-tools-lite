@@ -1,49 +1,57 @@
-# 项目说明
-	
-	一个基于 uniapp 开发的工具集小程序
+# magic-tools-lite（uni-app x）
 
-# 功能
+一个基于 **uni-app x** 开发的常用工具应用合集，原生渲染，支持 **HarmonyOS / Android / iOS / Web** 等平台。
 
-	* RMB大小写
-	* BMI值计算
-	* 二维码生成
-	* 世界时钟
-	* 温度换算
-	* 距离换算
-	* 面积换算
-	* 质量换算
-	* 体积换算
-	
-	
-	
-# 组件说明
+> uni-app x 是 uni-app 的下一代跨端引擎，使用 `.uvue` / `.uts`（Vue3 组合式 API + UTS 语言）编写，页面由各平台原生组件渲染。
+> 本项目已从旧的 uni-app（Vue2 + uview-ui）架构迁移而来，不再依赖 uview-ui 与 uni_modules。
 
-	<a target="_blank" href="https://uniapp.dcloud.net.cn/">uniapp</a>    
-	<a target="_blank" href="https://ext.dcloud.net.cn/">uniapp 插件</a>    
-	<a target="_blank" href="https://uqrcode.cn/">uqrcode</a>    
+## 功能
 
+- 人民币大写（数字金额转中文大写）
+- BMI 计算（支持 kg / 斤 / 磅，m / cm / ft 与单位换算、标准体重区间建议）
+- 世界时间（北京 / 东京 / 伦敦 / 纽约 / 悉尼，按固定 UTC 偏移换算）
+- 2024 放假安排查询
+- 二维码生成（开发中，占位页）
 
-# 目录说明
+## 项目结构
+
 ```
-├── common        # 公共文件  css样式 / 方法 / 数据
-├── components    # 第三方公共组件 (第三方公用插件)
-├── pages         # 本项目主要代码
-│   ├── about     # 关于页 
-│   ├── ad        # 广告页
-│   ├── app       # 所有应用
-│   ├── appstore  # 应用列表页
-│   ├── default   # 默认页(没有使用)
-│   └── settings  # 设置页 
-├── static        # 图标资源
-│   ├── app-plus
-│   ├── icons
-│   └── image
-├── uni_modules   # uniapp 提供的官方组件
-└── unpackage     # 发布内容页
+├── App.uvue            # 应用入口组件
+├── main.uts            # 应用启动（createSSRApp）
+├── manifest.json       # 应用配置（uni-app x）
+├── pages.json          # 页面路由与 tabBar 配置
+├── pages
+│   ├── appstore        # 应用商店（tab 首页）
+│   ├── ad              # 广告页（tab，占位）
+│   ├── settings        # 设置页（tab：BMI 默认单位）
+│   ├── about           # 关于页（tab：应用说明 + 更新记录）
+│   └── app
+│       ├── rmb-converter   # 人民币大写（lib.uts 为转换逻辑）
+│       ├── bmi             # BMI 计算（lib.uts / data.uts）
+│       ├── holiday2024     # 2024 放假（data.uts 数据）
+│       ├── world-time      # 世界时间
+│       └── qrcode          # 二维码（占位）
+└── static             # tabBar 图标（8 张 PNG）
 ```
 
-# 功能截图
-* 人民币大写
-![](./docs/images/rmb-converter.png)   
-* BMI计算
-![](./docs/images/bmi.png)   
+## 运行方式
+
+使用 **HBuilderX（uni-app x 版）** 打开本目录：
+
+1. 菜单 `运行 -> 运行到手机或模拟器 -> 运行到鸿蒙模拟器 / Android 模拟器`（需配置好各平台开发环境）
+2. 或 `运行 -> 运行到浏览器`（Web 端）
+3. HarmonyOS 打包：`发行 -> 原生App-云打包`，平台勾选 HarmonyOS
+
+> 注意：`manifest.json` 中的 `appid` 留空，首次打包时请在 HBuilderX 中获取并填入你自己的 appid。
+
+## 开发约定（迁移要点）
+
+- 页面为 `.uvue`，业务逻辑 / 类型放在同目录 `.uts` 文件中
+- 页面均以 `<scroll-view style="flex:1">` 包裹以支持整页滚动（App 端页面默认不滚动）
+- 使用 Vue3 组合式 API，`ref` / `computed` 与页面生命周期（`onLoad`/`onShow` 等）无需 import
+- 每个 `<text>` 需显式设置 `color`；组件数据通过 `:value` + `@change` / `@input`（`UniPickerChangeEvent` / `UniInputEvent`）绑定
+- 剪贴板写入使用 `uni.setClipboardData`（HarmonyOS 上读取剪贴板属敏感权限，写入无碍）
+
+## License
+
+[MIT](./LICENSE)

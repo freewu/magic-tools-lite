@@ -1,0 +1,71 @@
+<template>
+	<scroll-view class="page">
+		<view class="grid">
+			<view class="app-item" v-for="app in appList" :key="app.path" hover-class="app-item-hover" @click="openApp(app.path)">
+				<text class="app-name">{{ app.name }}</text>
+				<text class="app-date">{{ app.date }}</text>
+			</view>
+		</view>
+		<text class="footer-tip">更多小工具开发中，敬请期待</text>
+	</scroll-view>
+</template>
+
+<script setup>
+	import { appList } from '../app/index.uts'
+
+	const openApp = (path: string) => {
+		uni.navigateTo({
+			url: '/pages/app/' + path
+		})
+	}
+</script>
+
+<style>
+	.page {
+		flex: 1;
+		background-color: #F8F8F8;
+	}
+
+	.grid {
+		flex-direction: row;
+		flex-wrap: wrap;
+		padding-top: 20rpx;
+		padding-bottom: 20rpx;
+	}
+
+	.app-item {
+		width: 226rpx;
+		height: 150rpx;
+		margin: 10rpx;
+		background-color: #FFFFFF;
+		border-width: 1rpx;
+		border-style: solid;
+		border-color: #E5E5E5;
+		border-radius: 16rpx;
+		align-items: center;
+		justify-content: center;
+	}
+
+	.app-item-hover {
+		opacity: 0.7;
+	}
+
+	.app-name {
+		font-size: 30rpx;
+		color: #333333;
+	}
+
+	.app-date {
+		margin-top: 10rpx;
+		font-size: 20rpx;
+		color: #999999;
+	}
+
+	.footer-tip {
+		display: block;
+		text-align: center;
+		margin-top: 40rpx;
+		font-size: 24rpx;
+		color: #BBBBBB;
+	}
+</style>

@@ -1,0 +1,84 @@
+<template>
+	<scroll-view class="page">
+		<view class="container">
+			<view class="card">
+				<text class="card-title">广告</text>
+				<text class="card-text">此处为广告位预留区域，当前未接入任何广告 SDK，以下按钮为 uni-app x 原生按钮的样式演示。</text>
+			</view>
+
+			<view class="card">
+				<text class="card-title">按钮样式预览</text>
+				<view class="btn-row" v-for="(name, index) in buttonNames" :key="index">
+					<view class="demo-btn" :style="'background-color:' + buttonColors[index]" hover-class="demo-btn-hover"
+						@click="onDemoTap(name)">
+						<text class="demo-btn-text">{{ name }}</text>
+					</view>
+				</view>
+			</view>
+		</view>
+	</scroll-view>
+</template>
+
+<script setup>
+	const buttonNames: string[] = ['主要按钮', '成功按钮', '信息按钮', '警告按钮', '危险按钮']
+	const buttonColors: string[] = ['#2979FF', '#19BE6B', '#909399', '#FF9900', '#FA3534']
+
+	const onDemoTap = (name: string) => {
+		uni.showToast({
+			title: name + '（示例）'
+		})
+	}
+</script>
+
+<style>
+	.page {
+		flex: 1;
+		background-color: #F8F8F8;
+	}
+
+	.container {
+		padding: 24rpx;
+	}
+
+	.card {
+		background-color: #FFFFFF;
+		border-radius: 16rpx;
+		padding: 24rpx;
+		margin-bottom: 24rpx;
+	}
+
+	.card-title {
+		display: block;
+		font-size: 30rpx;
+		font-weight: bold;
+		color: #333333;
+		margin-bottom: 16rpx;
+	}
+
+	.card-text {
+		display: block;
+		font-size: 28rpx;
+		color: #555555;
+		line-height: 44rpx;
+	}
+
+	.btn-row {
+		margin-top: 20rpx;
+	}
+
+	.demo-btn {
+		height: 80rpx;
+		border-radius: 12rpx;
+		align-items: center;
+		justify-content: center;
+	}
+
+	.demo-btn-hover {
+		opacity: 0.8;
+	}
+
+	.demo-btn-text {
+		font-size: 30rpx;
+		color: #FFFFFF;
+	}
+</style>

@@ -1,0 +1,156 @@
+<template>
+	<scroll-view class="page">
+		<view class="container">
+			<view class="card">
+				<text class="card-title">世界时间</text>
+				<text class="card-tip">显示为固定时区（UTC 偏移），未考虑夏令时，仅供参考。</text>
+			</view>
+
+			<view class="city-card" v-for="(name, index) in cityNames" :key="index">
+				<view class="city-info">
+					<text class="city-name">{{ name }}</text>
+					<text class="city-code">{{ cityCodes[index] }}</text>
+					<text class="city-offset">UTC{{ cityOffsets[index] >= 0 ? '+' : '' }}{{ cityOffsets[index] }}</text>
+				</view>
+				<view class="city-time-box">
+					<text class="city-time">{{ timeLines[index] }}</text>
+					<text class="city-date">{{ dateLines[index] }}</text>
+				</view>
+			</view>
+		</view>
+	</scroll-view>
+</template>
+
+<script setup>
+	const cityNames: string[] = ['北京', '东京', '伦敦', '纽约', '悉尼']
+	const cityCodes: string[] = ['CST', 'JST', 'GMT', 'EST', 'AEDT']
+	const cityOffsets: number[] = [8, 9, 0, -5, 11]
+	const weekNames: string[] = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六']
+
+	let timeLines = ref<string[]>(['--:--:--', '--:--:--', '--:--:--', '--:--:--', '--:--:--'])
+	let dateLines = ref<string[]>(['', '', '', '', ''])
+
+	let timerId = 0
+
+	function pad2(num: number): string {
+		if (num < 10) {
+			return '0' + num
+		}
+		return '' + num
+	}
+
+	function refresh() {
+		const now = new Date()
+		const times: string[] = []
+		const dates: string[] = []
+		for (let i = 0; i < cityNames.length; i++) {
+			const shifted = new Date(now.getTime() + cityOffsets[i] * 3600 * 1000)
+			const h = pad2(shifted.getUTCHours())
+			const m = pad2(shifted.getUTCMinutes())
+			const s = pad2(shifted.getUTCSeconds())
+			times.push(h + ':' + m + ':' + s)
+			dates.push(shifted.getUTCFullYear() + '-' + pad2(shifted.getUTCMonth() + 1) + '-' + pad2(shifted.getUTCDate()) + ' ' + weekNames[shifted.getUTCDay()])
+		}
+		timeLines.value = times
+		dateLines.value = dates
+	}
+
+	onShow(() => {
+		refresh()
+		timerId = setInterval(() => {
+			refresh()
+		}, 1000)
+	})
+
+	onHide(() => {
+		if (timerId != 0) {
+			clearInterval(timerId)
+			timerId = 0
+		}
+	})
+</script>
+
+<style>
+	.page {
+		flex: 1;
+		background-color: #F8F8F8;
+	}
+
+	.container {
+		padding: 24rpx;
+	}
+
+	.card {
+		background-color: #FFFFFF;
+		border-radius: 16rpx;
+		padding: 24rpx;
+		margin-bottom: 24rpx;
+	}
+
+	.card-title {
+		display: block;
+		font-size: 30rpx;
+		font-weight: bold;
+		color: #333333;
+		margin-bottom: 12rpx;
+	}
+
+	.card-tip {
+		display: block;
+		font-size: 24rpx;
+		color: #999999;
+		line-height: 36rpx;
+	}
+
+	.city-card {
+		flex-direction: row;
+		align-items: center;
+		justify-content: space-between;
+		background-color: #FFFFFF;
+		border-radius: 16rpx;
+		padding-left: 28rpx;
+		padding-right: 28rpx;
+		padding-top: 24rpx;
+		padding-bottom: 24rpx;
+		margin-bottom: 20rpx;
+	}
+
+	.city-info {
+		flex-direction: column;
+	}
+
+	.city-name {
+		font-size: 32rpx;
+		font-weight: bold;
+		color: #333333;
+	}
+
+	.city-code {
+		margin-top: 6rpx;
+		font-size: 24rpx;
+		color: #666666;
+	}
+
+	.city-offset {
+		margin-top: 6rpx;
+		font-size: 22rpx;
+		color: #999999;
+	}
+
+	.city-time-box {
+		flex-direction: column;
+		align-items: flex-end;
+	}
+
+	.city-time {
+		font-size: 48rpx;
+		font-weight: bold;
+		color: #007AFF;
+	}
+
+	.city-date {
+		margin-top: 6rpx;
+		font-size: 22rpx;
+		color: #999999;
+	}
+</style>

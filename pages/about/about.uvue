@@ -1,0 +1,103 @@
+<template>
+	<scroll-view class="page">
+		<view class="container">
+			<view class="card">
+				<text class="card-title">应用说明</text>
+				<text class="card-text">Magic Tools Lite 是一个常用工具应用合集，目前包含人民币大写、BMI 计算、世界时间、2024 放假查询等小工具。</text>
+				<text class="card-text">本应用由 uni-app x 构建，可运行在 HarmonyOS、Android、iOS 以及 Web 平台。</text>
+				<text class="card-text">有想法或发现 bug，欢迎联系作者 freewu@github 反馈。</text>
+			</view>
+
+			<view class="card">
+				<text class="card-title">更新记录</text>
+				<view class="log-item" v-for="(log, index) in updateLogs" :key="index">
+					<view class="log-head">
+						<text class="log-title">{{ log.title }}</text>
+						<text v-if="log.date != ''" class="log-date">{{ log.date }}</text>
+					</view>
+					<view class="log-line" v-for="(line, lineIndex) in log.content" :key="lineIndex">
+						<text class="log-dot">•</text>
+						<text class="log-text">{{ line }}</text>
+					</view>
+				</view>
+			</view>
+		</view>
+	</scroll-view>
+</template>
+
+<script setup>
+	import { updateLogs } from './data.uts'
+</script>
+
+<style>
+	.page {
+		flex: 1;
+		background-color: #F8F8F8;
+	}
+
+	.container {
+		padding: 24rpx;
+	}
+
+	.card {
+		background-color: #FFFFFF;
+		border-radius: 16rpx;
+		padding: 24rpx;
+		margin-bottom: 24rpx;
+	}
+
+	.card-title {
+		display: block;
+		font-size: 30rpx;
+		font-weight: bold;
+		color: #333333;
+		margin-bottom: 16rpx;
+	}
+
+	.card-text {
+		display: block;
+		font-size: 28rpx;
+		color: #555555;
+		line-height: 44rpx;
+		margin-top: 8rpx;
+	}
+
+	.log-item {
+		margin-top: 20rpx;
+	}
+
+	.log-head {
+		flex-direction: row;
+		align-items: center;
+	}
+
+	.log-title {
+		font-size: 28rpx;
+		font-weight: bold;
+		color: #007AFF;
+	}
+
+	.log-date {
+		margin-left: 16rpx;
+		font-size: 24rpx;
+		color: #999999;
+	}
+
+	.log-line {
+		flex-direction: row;
+		align-items: flex-start;
+		margin-top: 8rpx;
+		padding-left: 8rpx;
+	}
+
+	.log-dot {
+		font-size: 24rpx;
+		color: #BBBBBB;
+		margin-right: 12rpx;
+	}
+
+	.log-text {
+		font-size: 26rpx;
+		color: #666666;
+	}
+</style>
