@@ -21,5 +21,9 @@ export const appList: AppItem[] = [
 	{ name: '利率计算', path: 'rate-calc/rate-calc', date: '2026.09.09' },
 	{ name: '历史朝代', path: 'dynasties/dynasties', date: '2026.09.09' },
 	{ name: '退休年龄', path: 'retirement-age/retirement-age', date: '2026.09.09' },
-	{ name: '退休金计算', path: 'pension/pension', date: '2026.09.09' }
+	{ name: '退休金计算', path: 'pension/pension', date: '2026.09.09' },
+	{ name: '抽奖转盘', path: 'lucky-wheel/lucky-wheel', date: '2026.09.09' },
+	{ name: '血型遗传', path: 'blood-type/blood-type', date: '2026.09.09' },
+	{ name: '车牌城市', path: 'plate-city/plate-city', date: '2026.09.09' },
+	{ name: '身份证号码解析', path: 'id-card/id-card', date: '2026.09.09' }
 ]

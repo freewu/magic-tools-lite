@@ -22,6 +22,10 @@
 - 历史朝代（年份查询 + 朝代年表）
 - 退休年龄（渐进式延迟法定退休年龄测算）
 - 退休金计算（基础养老金 + 个人账户养老金估算）
+- 抽奖转盘（自定义奖项随机抽取）
+- 血型遗传（ABO 遗传概率估算）
+- 车牌城市（省份简称 + 字母查归属地）
+- 身份证号码解析（18 位校验位 / 出生 / 性别）
 - 二维码生成（开发中，占位页）
 
 ## 项目结构
@@ -52,6 +56,10 @@
 │       ├── dynasties         # 历史朝代（lib.uts / data.uts）
 │       ├── retirement-age    # 退休年龄（lib.uts）
 │       ├── pension           # 退休金计算（lib.uts）
+│       ├── lucky-wheel       # 抽奖转盘（lib.uts）
+│       ├── blood-type        # 血型遗传（lib.uts）
+│       ├── plate-city        # 车牌城市（lib.uts / data.uts）
+│       ├── id-card           # 身份证号码解析（lib.uts）
 │       └── qrcode          # 二维码（占位）
 └── static             # tabBar 图标（8 张 PNG）
 ```

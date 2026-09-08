@@ -1,0 +1,59 @@
+// 车牌城市解析逻辑
+import { plateProvinces } from './data.uts'
+
+export type PlateResult = {
+	matched: boolean
+	provinceName: string
+	prefix: string
+	letter: string
+	detail: string
+	note: string
+}
+
+export function lookupPlate(plate: string): PlateResult {
+	const raw = plate.trim().toUpperCase()
+	if (raw.length == 0) {
+		return { matched: false, provinceName: '', prefix: '', letter: '', detail: '', note: '请输入车牌号或省份简称+字母' }
+	}
+	// 取前 1~2 位：省份简称（可能两个汉字，如“黑龙江”→“黑”）
+	const candidates: string[] = []
+	for (let i = 0; i < plateProvinces.length; i++) {
+		const p = plateProvinces[i]
+		if (raw.indexOf(p.prefix) == 0) {
+			candidates.push(p.prefix)
+		}
+	}
+	if (candidates.length == 0) {
+		return { matched: false, provinceName: '', prefix: '', letter: '', detail: '', note: '未识别到省份简称（如 京、浙、粤）' }
+	}
+	const prefix = candidates[0]
+	const rest = raw.substr(prefix.length)
+	let letter = ''
+	for (let i = 0; i < rest.length; i++) {
+		const ch = rest.charAt(i)
+		if ((ch >= 'A' && ch <= 'Z') || (ch >= '0' && ch <= '9')) {
+			letter = ch
+			break
+		}
+	}
+
+	for (let i = 0; i < plateProvinces.length; i++) {
+		const prov = plateProvinces[i]
+		if (prov.prefix == prefix) {
+			if (letter == '') {
+				return { matched: true, provinceName: prov.name, prefix: prefix, letter: '', detail: prov.name, note: prov.note }
+			}
+			if (prov.cities.length == 0) {
+				return { matched: true, provinceName: prov.name, prefix: prefix, letter: letter, detail: prov.name, note: prov.note }
+			}
+			for (let j = 0; j < prov.cities.length; j++) {
+				const c = prov.cities[j]
+				if (c.letter == letter) {
+					return { matched: true, provinceName: prov.name, prefix: prefix, letter: letter, detail: c.city, note: '' }
+				}
+			}
+			return { matched: true, provinceName: prov.name, prefix: prefix, letter: letter, detail: '未收录（' + prov.name + '，该字母或为新增号段）', note: '' }
+		}
+	}
+	return { matched: false, provinceName: '', prefix: '', letter: '', detail: '', note: '未找到对应省份' }
+}

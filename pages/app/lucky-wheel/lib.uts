@@ -1,0 +1,17 @@
+// 抽奖转盘逻辑：奖品解析（支持换行 / 顿号 / 逗号分隔）与随机抽取
+
+export function parsePrizes(raw: string): string[] {
+	const list: string[] = []
+	const parts = raw.replace(/[、，,]/g, '\n').split('\n')
+	for (let i = 0; i < parts.length; i++) {
+		const t = parts[i].trim()
+		if (t != '' && list.indexOf(t) < 0) {
+			list.push(t)
+		}
+	}
+	return list
+}
+
+export function pickPrize(count: number): number {
+	return Math.floor(Math.random() * count)
+}

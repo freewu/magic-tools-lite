@@ -119,6 +119,30 @@
 			"style": {
 				"navigationBarTitleText": "退休金计算"
 			}
+		},
+		{
+			"path": "pages/app/lucky-wheel/lucky-wheel",
+			"style": {
+				"navigationBarTitleText": "抽奖转盘"
+			}
+		},
+		{
+			"path": "pages/app/blood-type/blood-type",
+			"style": {
+				"navigationBarTitleText": "血型遗传"
+			}
+		},
+		{
+			"path": "pages/app/plate-city/plate-city",
+			"style": {
+				"navigationBarTitleText": "车牌城市"
+			}
+		},
+		{
+			"path": "pages/app/id-card/id-card",
+			"style": {
+				"navigationBarTitleText": "身份证号码解析"
+			}
 		}
 	],
 	"globalStyle": {

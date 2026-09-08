@@ -1,0 +1,183 @@
+<template>
+	<scroll-view class="page">
+		<view class="container">
+			<view class="card">
+				<text class="card-title">输入车牌</text>
+				<view class="field-row">
+					<text class="field-label">车牌号</text>
+					<input class="input-box" type="text" maxlength="10" placeholder="如 浙A12345 / 粤B"
+						:value="plateInput" @input="onPlateInput" />
+				</view>
+				<view class="chips">
+					<view class="chip" v-for="(s, index) in samples" :key="index" @click="onChip(s)">
+						<text class="chip-text">{{ s }}</text>
+					</view>
+				</view>
+			</view>
+
+			<view class="card" v-if="matched">
+				<text class="card-title">查询结果</text>
+				<view class="metric-row">
+					<text class="metric-label">号牌归属</text>
+					<text class="metric-value accent">{{ detailText }}</text>
+				</view>
+				<view class="metric-row">
+					<text class="metric-label">所在省份</text>
+					<text class="metric-value">{{ provinceText }}</text>
+				</view>
+				<view class="metric-row">
+					<text class="metric-label">号牌前缀</text>
+					<text class="metric-value">{{ prefixText }}</text>
+				</view>
+				<text v-if="noteText != ''" class="tip-text" style="margin-top:16rpx">{{ noteText }}</text>
+			</view>
+			<view class="card" v-if="!matched && inputDone">
+				<text class="card-title">查询结果</text>
+				<text class="tip-text">{{ missText }}</text>
+			</view>
+
+			<text class="tip-text page-tip">收录常见 92 式号牌编排（以当地交管为准）；部分市合并、撤地设市或新发字母号段可能未及更新，仅供参考。</text>
+		</view>
+	</scroll-view>
+</template>
+
+<script setup>
+	import { lookupPlate } from './lib.uts'
+
+	const samples: string[] = ['浙A', '粤B', '京A12345', '苏E', '川A']
+
+	let plateInput = ref('')
+	let matched = ref(false)
+	let inputDone = ref(false)
+	let detailText = ref('')
+	let provinceText = ref('')
+	let prefixText = ref('')
+	let noteText = ref('')
+	let missText = ref('')
+
+	function recalc() {
+		const r = lookupPlate(plateInput.value)
+		inputDone.value = true
+		if (r.matched) {
+			matched.value = true
+			detailText.value = r.detail
+			provinceText.value = r.provinceName
+			prefixText.value = r.prefix + (r.letter == '' ? '' : r.letter)
+			noteText.value = r.note
+		} else {
+			matched.value = false
+			missText.value = r.note
+		}
+	}
+
+	const onPlateInput = (event: UniInputEvent) => {
+		plateInput.value = event.detail.value
+		recalc()
+	}
+
+	const onChip = (s: string) => {
+		plateInput.value = s
+		recalc()
+	}
+</script>
+
+<style>
+	.page {
+		flex: 1;
+		background-color: #F8F8F8;
+	}
+
+	.container {
+		padding: 24rpx;
+	}
+
+	.card {
+		background-color: #FFFFFF;
+		border-radius: 16rpx;
+		padding: 24rpx;
+		margin-bottom: 24rpx;
+	}
+
+	.card-title {
+		font-size: 30rpx;
+		font-weight: bold;
+		color: #333333;
+	}
+
+	.field-row {
+		flex-direction: row;
+		align-items: center;
+		margin-top: 16rpx;
+	}
+
+	.field-label {
+		width: 140rpx;
+		font-size: 28rpx;
+		color: #333333;
+	}
+
+	.input-box {
+		flex: 1;
+		height: 80rpx;
+		font-size: 32rpx;
+		color: #333333;
+	}
+
+	.chips {
+		flex-direction: row;
+		flex-wrap: wrap;
+		margin-top: 16rpx;
+	}
+
+	.chip {
+		height: 56rpx;
+		padding-left: 24rpx;
+		padding-right: 24rpx;
+		border-radius: 28rpx;
+		background-color: #E8F3FF;
+		align-items: center;
+		justify-content: center;
+		margin-right: 16rpx;
+		margin-top: 12rpx;
+	}
+
+	.chip-text {
+		font-size: 26rpx;
+		color: #007AFF;
+	}
+
+	.metric-row {
+		flex-direction: row;
+		align-items: center;
+		justify-content: space-between;
+		margin-top: 16rpx;
+	}
+
+	.metric-label {
+		font-size: 28rpx;
+		color: #666666;
+	}
+
+	.metric-value {
+		font-size: 28rpx;
+		color: #333333;
+	}
+
+	.accent {
+		color: #007AFF;
+		font-weight: bold;
+		font-size: 34rpx;
+	}
+
+	.tip-text {
+		font-size: 24rpx;
+		color: #999999;
+		line-height: 36rpx;
+	}
+
+	.page-tip {
+		display: block;
+		padding-left: 8rpx;
+		padding-right: 8rpx;
+	}
+</style>

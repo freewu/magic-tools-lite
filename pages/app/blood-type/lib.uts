@@ -1,0 +1,85 @@
+// 血型遗传（ABO 系统）估算
+// 用中国人群大致基因频率（IA≈0.21 / IB≈0.14 / i≈0.65）按孟德尔方式推算子代表型概率；
+// 罕见亚型 / 孟买型等特殊情形忽略不计
+
+export const TYPE_NAMES: string[] = ['A 型', 'B 型', 'AB 型', 'O 型']
+
+export type BloodChild = {
+	typeName: string
+	pct: number
+}
+
+const pA = 0.21
+const pB = 0.14
+const pO = 0.65
+
+// 表型 0=A 1=B 2=AB 3=O -> 基因型权重列表（未归一）
+function genotypesOf(phen: number): number[][] {
+	if (phen == 0) {
+		return [[pA * pA, 2 * pA * pO]]
+	} else if (phen == 1) {
+		return [[pB * pB, 2 * pB * pO]]
+	} else if (phen == 2) {
+		return [[2 * pA * pB]]
+	}
+	return [[pO * pO]]
+}
+
+export function calcChildren(father: number, mother: number): BloodChild[] {
+	const pGens: number[][] = genotypesOf(father)
+	const mGens: number[][] = genotypesOf(mother)
+	const pSum = pGens[0].reduce((a, b) => a + b, 0)
+	const mSum = mGens[0].reduce((a, b) => a + b, 0)
+
+	// 子代表型计数：0=A 1=B 2=AB 3=O
+	const child = [0, 0, 0, 0]
+
+	for (let pi = 0; pi < pGens[0].length; pi++) {
+		for (let mi = 0; mi < mGens[0].length; mi++) {
+			const w = pGens[0][pi] / pSum * mGens[0][mi] / mSum
+			// 父基因型贡献等位基因分布
+			let pa: number[] = [0, 0, 0]
+			let ma: number[] = [0, 0, 0]
+			if (father == 3) {
+				pa = [0, 0, 1]
+			} else if (father == 2) {
+				pa = [0.5, 0.5, 0]
+			} else {
+				pa = pi == 0 ? [1, 0, 0] : [0.5, 0, 0.5]
+				if (father == 1) {
+					pa = pi == 0 ? [0, 1, 0] : [0, 0.5, 0.5]
+				}
+			}
+			if (mother == 3) {
+				ma = [0, 0, 1]
+			} else if (mother == 2) {
+				ma = [0.5, 0.5, 0]
+			} else {
+				ma = mi == 0 ? [1, 0, 0] : [0.5, 0, 0.5]
+				if (mother == 1) {
+					ma = mi == 0 ? [0, 1, 0] : [0, 0.5, 0.5]
+				}
+			}
+			// 等位基因组合
+			const gAA = pa[0] * ma[0]
+			const gAB = pa[0] * ma[1] + pa[1] * ma[0]
+			const gAi = pa[0] * ma[2] + pa[2] * ma[0]
+			const gBB = pa[1] * ma[1]
+			const gBi = pa[1] * ma[2] + pa[2] * ma[1]
+			const gii = pa[2] * ma[2]
+			child[0] += (gAA + gAi) * w
+			child[1] += (gBB + gBi) * w
+			child[2] += gAB * w
+			child[3] += gii * w
+		}
+	}
+
+	// 汇总排序
+	const result: BloodChild[] = []
+	const order: number[] = [0, 1, 2, 3]
+	order.sort((a, b) => child[b] - child[a])
+	for (let i = 0; i < order.length; i++) {
+		result.push({ typeName: TYPE_NAMES[order[i]], pct: Math.round(child[order[i]] * 1000) / 10 })
+	}
+	return result
+}
