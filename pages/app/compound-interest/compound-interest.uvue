@@ -1,0 +1,292 @@
+<template>
+	<scroll-view class="page">
+		<view class="container">
+			<!-- 输入区 -->
+			<view class="card">
+				<text class="card-title">投入与利率</text>
+
+				<view class="field-row">
+					<text class="field-label">初始本金</text>
+					<input class="input-box" type="digit" maxlength="10" placeholder="请输入本金（元）"
+						:value="principalInput" @input="onPrincipalInput" />
+				</view>
+				<view class="field-row">
+					<text class="field-label">年利率</text>
+					<input class="input-box" type="digit" maxlength="6" placeholder="如 4（%）"
+						:value="rateInput" @input="onRateInput" />
+				</view>
+				<view class="field-row">
+					<text class="field-label">期限</text>
+					<input class="input-box" type="number" maxlength="3" placeholder="请输入年数，如 10"
+						:value="yearsInput" @input="onYearsInput" />
+				</view>
+				<view class="field-row">
+					<text class="field-label">计息周期</text>
+					<picker mode="selector" :range="periodTexts" :value="periodIndex" @change="onPeriodChange">
+						<view class="pick-box">
+							<text class="pick-text">{{ periodTexts[periodIndex] }}</text>
+							<text class="pick-arrow">▾</text>
+						</view>
+					</picker>
+				</view>
+				<view class="field-row">
+					<text class="field-label">每期追加</text>
+					<input class="input-box" type="digit" maxlength="8" placeholder="定期追加金额（元），选填"
+						:value="contributionInput" @input="onContributionInput" />
+				</view>
+				<text class="tip-text">期限支持 1-100 年（整数）；每期追加默认为每期期末投入（普通年金）。</text>
+			</view>
+
+			<!-- 结果区 -->
+			<view class="card" v-if="resultVisible">
+				<text class="card-title">到期结果</text>
+
+				<view class="metric-row">
+					<text class="metric-label">复利期数</text>
+					<text class="metric-value">{{ metricTexts[0] }}</text>
+				</view>
+				<view class="metric-row">
+					<text class="metric-label">累计投入</text>
+					<text class="metric-value">{{ metricTexts[1] }}</text>
+				</view>
+				<view class="metric-row">
+					<text class="metric-label">总收益</text>
+					<text class="metric-value metric-accent">{{ metricTexts[2] }}</text>
+				</view>
+				<view class="metric-row">
+					<text class="metric-label">到期本息</text>
+					<text class="metric-value">{{ metricTexts[3] }}</text>
+				</view>
+				<view class="metric-row">
+					<text class="metric-label">收益率</text>
+					<text class="metric-value">{{ metricTexts[4] }}</text>
+				</view>
+
+				<text class="tip-text">以上为复利测算结果，不构成任何投资建议；实际收益以产品条款为准。</text>
+			</view>
+		</view>
+	</scroll-view>
+</template>
+
+<script setup>
+	import { calcCompound } from './lib.uts'
+
+	const periodTexts: string[] = ['每月', '每季', '每半年', '每年']
+	const periodValues: number[] = [12, 4, 2, 1]
+
+	let principalInput = ref('')
+	let rateInput = ref('')
+	let yearsInput = ref('')
+	let contributionInput = ref('')
+	let periodIndex = ref(3)
+
+	let resultVisible = ref(false)
+	let metricTexts = ref<string[]>(['', '', '', '', ''])
+
+	function toNum(raw: string): number {
+		if (raw == '') {
+			return 0
+		}
+		const n = parseFloat(raw)
+		if (isNaN(n)) {
+			return 0
+		}
+		return n
+	}
+
+	// 仅保留数字与一个小数点（不允许以小数点开头）
+	function sanitizeDecimal(raw: string): string {
+		let out = ''
+		let hasDot = false
+		for (let i = 0; i < raw.length; i++) {
+			const c = raw.substr(i, 1)
+			if (c >= '0' && c <= '9') {
+				out += c
+			} else if (c == '.' && !hasDot && out.length > 0) {
+				hasDot = true
+				out += c
+			}
+		}
+		return out
+	}
+
+	// 期限只保留正整数
+	function sanitizeInt(raw: string): string {
+		let out = ''
+		for (let i = 0; i < raw.length; i++) {
+			const c = raw.substr(i, 1)
+			if (c >= '0' && c <= '9') {
+				out += c
+			}
+		}
+		return out
+	}
+
+	const onPrincipalInput = (event: UniInputEvent) => {
+		principalInput.value = sanitizeDecimal(event.detail.value)
+		recalc()
+	}
+
+	const onRateInput = (event: UniInputEvent) => {
+		rateInput.value = sanitizeDecimal(event.detail.value)
+		recalc()
+	}
+
+	const onYearsInput = (event: UniInputEvent) => {
+		yearsInput.value = sanitizeInt(event.detail.value)
+		recalc()
+	}
+
+	const onContributionInput = (event: UniInputEvent) => {
+		contributionInput.value = sanitizeDecimal(event.detail.value)
+		recalc()
+	}
+
+	const onPeriodChange = (event: UniPickerChangeEvent) => {
+		periodIndex.value = event.detail.value as number
+		recalc()
+	}
+
+	function fmtMoney(v: number): string {
+		const neg = v < 0
+		let x = Math.abs(v)
+		const r = Math.round(x * 100) / 100
+		const intv = Math.floor(r)
+		const dec = Math.round((r - intv) * 100)
+		let s = '' + intv
+		let out = ''
+		let cnt = 0
+		for (let i = s.length - 1; i >= 0; i--) {
+			out = s.substr(i, 1) + out
+			cnt++
+			if (cnt % 3 == 0 && i > 0) {
+				out = ',' + out
+			}
+		}
+		const d = dec < 10 ? '0' + dec : '' + dec
+		return (neg ? '-' : '') + out + '.' + d
+	}
+
+	function fmtPct(v: number): string {
+		const r = Math.round(v * 100) / 100
+		return '' + r + '%'
+	}
+
+	function recalc() {
+		resultVisible.value = false
+		const principal = toNum(principalInput.value)
+		const annualRate = toNum(rateInput.value)
+		const years = Math.round(toNum(yearsInput.value))
+		if (!(principal > 0) || !(annualRate >= 0) || !(years >= 1 && years <= 100)) {
+			return
+		}
+		const contribution = toNum(contributionInput.value)
+		const r = calcCompound(principal, annualRate, years, periodValues[periodIndex.value], contribution)
+		metricTexts.value = [
+			'' + r[0] + ' 期',
+			fmtMoney(r[2]) + ' 元',
+			r[3] <= 0 ? '0.00 元' : fmtMoney(r[3]) + ' 元',
+			fmtMoney(r[1]) + ' 元',
+			fmtPct(r[4])
+		]
+		resultVisible.value = true
+	}
+</script>
+
+<style>
+	.page {
+		flex: 1;
+		background-color: #F8F8F8;
+	}
+
+	.container {
+		padding: 24rpx;
+	}
+
+	.card {
+		background-color: #FFFFFF;
+		border-radius: 16rpx;
+		padding: 24rpx;
+		margin-bottom: 24rpx;
+	}
+
+	.card-title {
+		font-size: 30rpx;
+		font-weight: bold;
+		color: #333333;
+	}
+
+	.field-row {
+		flex-direction: row;
+		align-items: center;
+		margin-top: 20rpx;
+	}
+
+	.field-label {
+		width: 160rpx;
+		font-size: 28rpx;
+		color: #333333;
+	}
+
+	.input-box {
+		flex: 1;
+		height: 80rpx;
+		font-size: 32rpx;
+		color: #333333;
+	}
+
+	.pick-box {
+		height: 60rpx;
+		padding-left: 24rpx;
+		padding-right: 16rpx;
+		border-width: 1rpx;
+		border-style: solid;
+		border-color: #E5E5E5;
+		border-radius: 10rpx;
+		background-color: #F5F6F7;
+		flex-direction: row;
+		align-items: center;
+	}
+
+	.pick-text {
+		font-size: 28rpx;
+		color: #333333;
+	}
+
+	.pick-arrow {
+		margin-left: 12rpx;
+		font-size: 24rpx;
+		color: #909399;
+	}
+
+	.metric-row {
+		flex-direction: row;
+		align-items: center;
+		justify-content: space-between;
+		margin-top: 20rpx;
+	}
+
+	.metric-label {
+		font-size: 28rpx;
+		color: #666666;
+	}
+
+	.metric-value {
+		font-size: 28rpx;
+		color: #333333;
+	}
+
+	.metric-accent {
+		font-size: 36rpx;
+		font-weight: bold;
+		color: #FA5151;
+	}
+
+	.tip-text {
+		display: block;
+		margin-top: 20rpx;
+		font-size: 24rpx;
+		color: #999999;
+		line-height: 36rpx;
+	}
+</style>

@@ -8,6 +8,11 @@ export type UpdateLogItem = {
 
 export const updateLogs: UpdateLogItem[] = [
 	{
+		date: '2026.09.09',
+		title: '新增',
+		content: ['模糊昵称', '个人所得税计算器', '房贷计算器', '复利计算器']
+	},
+	{
 		date: '2023.11.08',
 		title: '新增',
 		content: ['人民币大写', '世界时钟', 'BMI 计算器']

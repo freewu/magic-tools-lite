@@ -11,6 +11,10 @@
 - BMI 计算（支持 kg / 斤 / 磅，m / cm / ft 与单位换算、标准体重区间建议）
 - 世界时间（北京 / 东京 / 伦敦 / 纽约 / 悉尼，按固定 UTC 偏移换算）
 - 2024 放假安排查询
+- 模糊昵称（昵称加组合修饰符，支持模糊 / 雪点 / 雨点效果与强度切换）
+- 个人所得税（工资薪金，按全年综合所得均摊到月测算）
+- 房贷计算器（等额本息 / 等额本金）
+- 复利计算器（支持定期追加投入）
 - 二维码生成（开发中，占位页）
 
 ## 项目结构
@@ -30,6 +34,10 @@
 │       ├── bmi             # BMI 计算（lib.uts / data.uts）
 │       ├── holiday2024     # 2024 放假（data.uts 数据）
 │       ├── world-time      # 世界时间
+│       ├── fuzzy-nickname  # 模糊昵称（lib.uts / data.uts）
+│       ├── income-tax      # 个人所得税（lib.uts）
+│       ├── mortgage        # 房贷计算器（lib.uts）
+│       ├── compound-interest # 复利计算器（lib.uts）
 │       └── qrcode          # 二维码（占位）
 └── static             # tabBar 图标（8 张 PNG）
 ```

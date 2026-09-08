@@ -11,5 +11,8 @@ export const appList: AppItem[] = [
 	{ name: 'BMI 计算', path: 'bmi/bmi', date: '2023.11.11' },
 	{ name: '2024 放假', path: 'holiday2024/holiday2024', date: '2023.12.14' },
 	{ name: '世界时间', path: 'world-time/world-time', date: '2023.11.15' },
-	{ name: '模糊昵称', path: 'fuzzy-nickname/fuzzy-nickname', date: '2026.09.09' }
+	{ name: '模糊昵称', path: 'fuzzy-nickname/fuzzy-nickname', date: '2026.09.09' },
+	{ name: '个人所得税', path: 'income-tax/income-tax', date: '2026.09.09' },
+	{ name: '房贷计算器', path: 'mortgage/mortgage', date: '2026.09.09' },
+	{ name: '复利计算器', path: 'compound-interest/compound-interest', date: '2026.09.09' }
 ]

@@ -59,6 +59,24 @@
 			"style": {
 				"navigationBarTitleText": "模糊昵称"
 			}
+		},
+		{
+			"path": "pages/app/income-tax/income-tax",
+			"style": {
+				"navigationBarTitleText": "个人所得税"
+			}
+		},
+		{
+			"path": "pages/app/mortgage/mortgage",
+			"style": {
+				"navigationBarTitleText": "房贷计算器"
+			}
+		},
+		{
+			"path": "pages/app/compound-interest/compound-interest",
+			"style": {
+				"navigationBarTitleText": "复利计算器"
+			}
 		}
 	],
 	"globalStyle": {
