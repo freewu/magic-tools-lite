@@ -10,5 +10,6 @@ export const appList: AppItem[] = [
 	{ name: '人民币大写', path: 'rmb-converter/rmb-converter', date: '2023.11.07' },
 	{ name: 'BMI 计算', path: 'bmi/bmi', date: '2023.11.11' },
 	{ name: '2024 放假', path: 'holiday2024/holiday2024', date: '2023.12.14' },
-	{ name: '世界时间', path: 'world-time/world-time', date: '2023.11.15' }
+	{ name: '世界时间', path: 'world-time/world-time', date: '2023.11.15' },
+	{ name: '模糊昵称', path: 'fuzzy-nickname/fuzzy-nickname', date: '2026.09.09' }
 ]

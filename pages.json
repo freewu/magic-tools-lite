@@ -53,6 +53,12 @@
 			"style": {
 				"navigationBarTitleText": "2024 放假"
 			}
+		},
+		{
+			"path": "pages/app/fuzzy-nickname/fuzzy-nickname",
+			"style": {
+				"navigationBarTitleText": "模糊昵称"
+			}
 		}
 	],
 	"globalStyle": {

@@ -1,0 +1,10 @@
+// 模糊昵称 - 选项数据
+// 效果下标与 lib.uts 中的 POOLS 顺序一一对应
+
+export const effectNames: string[] = ['模糊', '雪点', '雨点']
+
+export const strengthTexts: string[] = ['1 层', '2 层', '3 层', '4 层']
+
+export const DEFAULT_EFFECT = 0
+
+export const DEFAULT_STRENGTH = 0

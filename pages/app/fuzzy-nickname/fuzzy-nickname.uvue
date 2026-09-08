@@ -1,0 +1,245 @@
+<template>
+	<scroll-view class="page">
+		<view class="container">
+			<!-- 昵称输入 -->
+			<view class="card">
+				<text class="card-title">昵称</text>
+				<view class="field-row">
+					<input class="name-input" maxlength="20" placeholder="请输入昵称，如 bluefrog"
+						:value="nickInput" @input="onNickInput" />
+					<text v-if="showClear" class="clear-btn" @click="clearAll">×</text>
+				</view>
+				<view class="hint-row" v-if="nickInput != ''">
+					<text class="hint-label">原色昵称</text>
+					<text class="hint-value">{{ nickInput }}</text>
+				</view>
+			</view>
+
+			<!-- 效果设置 -->
+			<view class="card">
+				<text class="card-title">模糊效果</text>
+				<view class="field-row">
+					<text class="field-label">效果</text>
+					<picker mode="selector" :range="effectNames" :value="effectIndex" @change="onEffectChange">
+						<view class="pick-box">
+							<text class="pick-text">{{ effectNames[effectIndex] }}</text>
+							<text class="pick-arrow">▾</text>
+						</view>
+					</picker>
+				</view>
+				<view class="field-row">
+					<text class="field-label">强度</text>
+					<picker mode="selector" :range="strengthTexts" :value="strengthIndex" @change="onStrengthChange">
+						<view class="pick-box">
+							<text class="pick-text">{{ strengthTexts[strengthIndex] }}</text>
+							<text class="pick-arrow">▾</text>
+						</view>
+					</picker>
+				</view>
+				<text class="tip-text">「模糊」在每个字符后加 ҈（如 b҈l҈u҈e҈…）；「雪点」「雨点」分别在字符上方、下方叠加组合符，强度越高叠加越多。</text>
+			</view>
+
+			<!-- 结果 -->
+			<view class="card" v-if="resultVisible">
+				<text class="card-title">模糊昵称</text>
+				<view class="result-box" @click="copyResult">
+					<text class="result-text" selectable="true">{{ resultText }}</text>
+				</view>
+				<text class="tip-text">共 {{ resultLength }} 个字符（含组合符）。轻点结果即可复制，实际观感取决于聊天软件字体对组合符的支持。</text>
+			</view>
+		</view>
+	</scroll-view>
+</template>
+
+<script setup>
+	import { effectNames, strengthTexts, DEFAULT_EFFECT, DEFAULT_STRENGTH } from './data.uts'
+	import { fuzzyNickname } from './lib.uts'
+
+	// 输入
+	let nickInput = ref('')
+	let showClear = ref(false)
+	// 选项
+	let effectIndex = ref(DEFAULT_EFFECT)
+	let strengthIndex = ref(DEFAULT_STRENGTH)
+	// 结果
+	let resultVisible = ref(false)
+	let resultText = ref('')
+	let resultLength = ref(0)
+
+	const onNickInput = (event: UniInputEvent) => {
+		nickInput.value = event.detail.value
+		showClear.value = nickInput.value.length > 0
+		recalc()
+	}
+
+	const onEffectChange = (event: UniPickerChangeEvent) => {
+		effectIndex.value = event.detail.value as number
+		recalc()
+	}
+
+	const onStrengthChange = (event: UniPickerChangeEvent) => {
+		strengthIndex.value = event.detail.value as number
+		recalc()
+	}
+
+	const clearAll = () => {
+		nickInput.value = ''
+		showClear.value = false
+		resultVisible.value = false
+		resultText.value = ''
+		resultLength.value = 0
+	}
+
+	function recalc() {
+		const nick = nickInput.value
+		if (nick == '') {
+			resultVisible.value = false
+			resultText.value = ''
+			resultLength.value = 0
+			return
+		}
+		const text = fuzzyNickname(nick, effectIndex.value, strengthIndex.value + 1)
+		resultText.value = text
+		resultLength.value = text.length
+		resultVisible.value = true
+	}
+
+	const copyResult = () => {
+		if (resultText.value == '') {
+			uni.showToast({
+				title: '暂无结果'
+			})
+			return
+		}
+		uni.setClipboardData({
+			data: resultText.value,
+			success: () => {
+				uni.showToast({
+					title: '已复制到剪贴板'
+				})
+			},
+			fail: () => {
+				uni.showToast({
+					title: '复制失败'
+				})
+			}
+		})
+	}
+</script>
+
+<style>
+	.page {
+		flex: 1;
+		background-color: #F8F8F8;
+	}
+
+	.container {
+		padding: 24rpx;
+	}
+
+	.card {
+		background-color: #FFFFFF;
+		border-radius: 16rpx;
+		padding: 24rpx;
+		margin-bottom: 24rpx;
+	}
+
+	.card-title {
+		font-size: 30rpx;
+		font-weight: bold;
+		color: #333333;
+	}
+
+	.field-row {
+		flex-direction: row;
+		align-items: center;
+		margin-top: 20rpx;
+	}
+
+	.field-label {
+		width: 120rpx;
+		font-size: 28rpx;
+		color: #333333;
+	}
+
+	.name-input {
+		flex: 1;
+		height: 80rpx;
+		font-size: 32rpx;
+		color: #333333;
+	}
+
+	.clear-btn {
+		margin-left: 16rpx;
+		width: 48rpx;
+		height: 48rpx;
+		line-height: 48rpx;
+		text-align: center;
+		font-size: 40rpx;
+		color: #909399;
+	}
+
+	.pick-box {
+		height: 60rpx;
+		padding-left: 24rpx;
+		padding-right: 16rpx;
+		border-width: 1rpx;
+		border-style: solid;
+		border-color: #E5E5E5;
+		border-radius: 10rpx;
+		background-color: #F5F6F7;
+		flex-direction: row;
+		align-items: center;
+	}
+
+	.pick-text {
+		font-size: 28rpx;
+		color: #333333;
+	}
+
+	.pick-arrow {
+		margin-left: 12rpx;
+		font-size: 24rpx;
+		color: #909399;
+	}
+
+	.hint-row {
+		flex-direction: row;
+		align-items: center;
+		margin-top: 12rpx;
+	}
+
+	.hint-label {
+		margin-right: 16rpx;
+		font-size: 24rpx;
+		color: #999999;
+	}
+
+	.hint-value {
+		font-size: 24rpx;
+		color: #333333;
+	}
+
+	.tip-text {
+		display: block;
+		margin-top: 16rpx;
+		font-size: 24rpx;
+		color: #999999;
+		line-height: 36rpx;
+	}
+
+	.result-box {
+		min-height: 120rpx;
+		justify-content: center;
+		background-color: #F5F6F7;
+		border-radius: 12rpx;
+		padding: 20rpx;
+		margin-top: 16rpx;
+	}
+
+	.result-text {
+		font-size: 36rpx;
+		color: #333333;
+		line-height: 56rpx;
+	}
+</style>
