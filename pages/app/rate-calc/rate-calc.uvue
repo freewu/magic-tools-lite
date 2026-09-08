@@ -1,0 +1,215 @@
+<template>
+	<scroll-view class="page">
+		<view class="container">
+			<view class="card">
+				<text class="card-title">存款信息</text>
+				<view class="field-row">
+					<text class="field-label">本金</text>
+					<input class="input-box" type="digit" placeholder="10000（元）"
+						:value="principalInput" @input="onPrincipalInput" />
+				</view>
+				<view class="field-row">
+					<text class="field-label">年利率</text>
+					<input class="input-box" type="digit" placeholder="2.0（%）"
+						:value="rateInput" @input="onRateInput" />
+				</view>
+				<view class="field-row">
+					<text class="field-label">存期</text>
+					<input class="input-box" type="digit" placeholder="1"
+						:value="periodInput" @input="onPeriodInput" />
+					<picker :range="unitNames" :value="unitIndex" @change="onUnitChange">
+						<view class="pick-box">
+							<text class="pick-text">{{ unitNames[unitIndex] }}</text>
+							<text class="pick-arrow">▾</text>
+						</view>
+					</picker>
+				</view>
+			</view>
+
+			<view class="card" v-if="visible">
+				<text class="card-title">计算结果</text>
+				<view class="metric-row">
+					<text class="metric-label">存期（折年）</text>
+					<text class="metric-value">{{ resultYears }}</text>
+				</view>
+				<view class="metric-row">
+					<text class="metric-label">到期利息</text>
+					<text class="metric-value accent">{{ resultInterest }}</text>
+				</view>
+				<view class="metric-row">
+					<text class="metric-label">本息合计</text>
+					<text class="metric-value">{{ resultTotal }}</text>
+				</view>
+			</view>
+
+			<text class="tip-text page-tip">单利估算（利息 = 本金 × 年利率 × 存期）。整存整取到期一次还本付息；天数口径按银行“1 年 360 天”惯例估算，仅供参考。利率请以银行挂牌为准。</text>
+		</view>
+	</scroll-view>
+</template>
+
+<script setup>
+	import { calcSavingsInterest } from './lib.uts'
+
+	const unitNames: string[] = ['年', '月', '天']
+
+	let principalInput = ref('')
+	let rateInput = ref('')
+	let periodInput = ref('')
+	let unitIndex = ref(0)
+	let visible = ref(false)
+	let resultYears = ref('')
+	let resultInterest = ref('')
+	let resultTotal = ref('')
+
+	function fmtMoney(n: number): string {
+		if (!isFinite(n) || n < 0) {
+			return '-'
+		}
+		const s = n.toFixed(2)
+		const parts = s.split('.')
+		let int = parts[0]
+		let out = ''
+		while (int.length > 3) {
+			out = ',' + int.substr(int.length - 3) + out
+			int = int.substr(0, int.length - 3)
+		}
+		return int + out + '.' + parts[1]
+	}
+
+	function recalc() {
+		const p = parseFloat(principalInput.value)
+		const r = parseFloat(rateInput.value)
+		const t = parseFloat(periodInput.value)
+		if (!isFinite(p) || !isFinite(r) || !isFinite(t) || p <= 0 || r < 0 || t <= 0) {
+			visible.value = false
+			return
+		}
+		const res = calcSavingsInterest(p, r, t, unitIndex.value)
+		visible.value = true
+		resultYears.value = res.yearsText
+		resultInterest.value = '¥ ' + fmtMoney(res.interest)
+		resultTotal.value = '¥ ' + fmtMoney(res.total)
+	}
+
+	const onPrincipalInput = (event: UniInputEvent) => {
+		principalInput.value = event.detail.value
+		recalc()
+	}
+
+	const onRateInput = (event: UniInputEvent) => {
+		rateInput.value = event.detail.value
+		recalc()
+	}
+
+	const onPeriodInput = (event: UniInputEvent) => {
+		periodInput.value = event.detail.value
+		recalc()
+	}
+
+	const onUnitChange = (event: UniPickerChangeEvent) => {
+		unitIndex.value = parseInt(event.detail.value)
+		recalc()
+	}
+</script>
+
+<style>
+	.page {
+		flex: 1;
+		background-color: #F8F8F8;
+	}
+
+	.container {
+		padding: 24rpx;
+	}
+
+	.card {
+		background-color: #FFFFFF;
+		border-radius: 16rpx;
+		padding: 24rpx;
+		margin-bottom: 24rpx;
+	}
+
+	.card-title {
+		font-size: 30rpx;
+		font-weight: bold;
+		color: #333333;
+	}
+
+	.field-row {
+		flex-direction: row;
+		align-items: center;
+		margin-top: 16rpx;
+	}
+
+	.field-label {
+		width: 140rpx;
+		font-size: 28rpx;
+		color: #333333;
+	}
+
+	.input-box {
+		flex: 1;
+		height: 80rpx;
+		font-size: 32rpx;
+		color: #333333;
+	}
+
+	.pick-box {
+		height: 60rpx;
+		padding-left: 24rpx;
+		padding-right: 16rpx;
+		border-width: 1rpx;
+		border-style: solid;
+		border-color: #E5E5E5;
+		border-radius: 10rpx;
+		background-color: #F5F6F7;
+		flex-direction: row;
+		align-items: center;
+	}
+
+	.pick-text {
+		font-size: 28rpx;
+		color: #333333;
+	}
+
+	.pick-arrow {
+		margin-left: 12rpx;
+		font-size: 24rpx;
+		color: #909399;
+	}
+
+	.metric-row {
+		flex-direction: row;
+		align-items: center;
+		justify-content: space-between;
+		margin-top: 16rpx;
+	}
+
+	.metric-label {
+		font-size: 28rpx;
+		color: #666666;
+	}
+
+	.metric-value {
+		font-size: 28rpx;
+		color: #333333;
+	}
+
+	.accent {
+		color: #007AFF;
+		font-weight: bold;
+		font-size: 34rpx;
+	}
+
+	.tip-text {
+		font-size: 24rpx;
+		color: #999999;
+		line-height: 36rpx;
+	}
+
+	.page-tip {
+		display: block;
+		padding-left: 8rpx;
+		padding-right: 8rpx;
+	}
+</style>

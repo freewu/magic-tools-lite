@@ -1,0 +1,103 @@
+// 预产期计算（Naegele 法则：末次月经 + 280 天）
+
+export type DueResult = {
+	dueDate: string
+	weekday: string
+	weeks: number
+	daysInWeek: number
+	remaining: number
+	sign: string
+	valid: boolean
+	status: string
+}
+
+function isLeap(y: number): boolean {
+	return (y % 4 == 0 && y % 100 != 0) || y % 400 == 0
+}
+
+export function daysFrom1900(y: number, m: number, d: number): number {
+	let days = 0
+	for (let year = 1900; year < y; year++) {
+		days += isLeap(year) ? 366 : 365
+	}
+	const mon: number[] = [31, isLeap(y) ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
+	for (let i = 0; i < m - 1; i++) {
+		days += mon[i]
+	}
+	return days + d - 1
+}
+
+export function fromDays(n: number): number[] {
+	let y = 1900
+	while (n >= (isLeap(y) ? 366 : 365)) {
+		n -= isLeap(y) ? 366 : 365
+		y++
+	}
+	const mon: number[] = [31, isLeap(y) ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
+	for (let i = 0; i < 12; i++) {
+		if (n < mon[i]) {
+			return [y, i + 1, n + 1]
+		}
+		n -= mon[i]
+	}
+	return [y, 12, 31]
+}
+
+function pad2(n: number): string {
+	return n < 10 ? '0' + n : '' + n
+}
+
+function fmt(p: number[]): string {
+	return '' + p[0] + '-' + pad2(p[1]) + '-' + pad2(p[2])
+}
+
+// 星座（按预产期当月日期边界）
+const signDays: number[] = [20, 19, 21, 20, 21, 22, 23, 23, 23, 24, 23, 22]
+const signNames: string[] = ['水瓶座', '双鱼座', '白羊座', '金牛座', '双子座', '巨蟹座', '狮子座', '处女座', '天秤座', '天蝎座', '射手座', '摩羯座']
+
+export function zodiacSign(m: number, d: number): string {
+	if (d >= signDays[m - 1]) {
+		return signNames[m - 1]
+	}
+	return signNames[(m + 10) % 12]
+}
+
+export function calcDueDate(lmpY: number, lmpM: number, lmpD: number, todayY: number, todayM: number, todayD: number): DueResult {
+	const due = fromDays(daysFrom1900(lmpY, lmpM, lmpD) + 280)
+	const dueN = daysFrom1900(due[0], due[1], due[2])
+	const todayN = daysFrom1900(todayY, todayM, todayD)
+	const lmpN = daysFrom1900(lmpY, lmpM, lmpD)
+
+	const weekNames: string[] = ['周一', '周二', '周三', '周四', '周五', '周六', '周日']
+	const weekday = weekNames[dueN % 7]
+
+	let weeks = 0
+	let daysInWeek = 0
+	let remaining = dueN - todayN
+	let valid = true
+	let status = ''
+	if (lmpN > todayN) {
+		valid = false
+		status = '末次月经日期不能晚于今天'
+	} else {
+		const gone = todayN - lmpN
+		weeks = Math.floor(gone / 7)
+		daysInWeek = gone % 7
+		if (remaining < 0) {
+			status = '已超过预产期 ' + -remaining + ' 天，请咨询医生'
+		} else {
+			status = ''
+		}
+	}
+
+	return {
+		dueDate: fmt(due),
+		weekday: weekday,
+		weeks: weeks,
+		daysInWeek: daysInWeek,
+		remaining: remaining,
+		sign: zodiacSign(due[1], due[2]),
+		valid: valid,
+		status: status
+	}
+}

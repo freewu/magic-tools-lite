@@ -14,5 +14,12 @@ export const appList: AppItem[] = [
 	{ name: '模糊昵称', path: 'fuzzy-nickname/fuzzy-nickname', date: '2026.09.09' },
 	{ name: '个人所得税', path: 'income-tax/income-tax', date: '2026.09.09' },
 	{ name: '房贷计算器', path: 'mortgage/mortgage', date: '2026.09.09' },
-	{ name: '复利计算器', path: 'compound-interest/compound-interest', date: '2026.09.09' }
+	{ name: '复利计算器', path: 'compound-interest/compound-interest', date: '2026.09.09' },
+	{ name: '日期天干地支', path: 'ganzhi/ganzhi', date: '2026.09.09' },
+	{ name: '安全期计算', path: 'safe-period/safe-period', date: '2026.09.09' },
+	{ name: '预产期计算', path: 'due-date/due-date', date: '2026.09.09' },
+	{ name: '利率计算', path: 'rate-calc/rate-calc', date: '2026.09.09' },
+	{ name: '历史朝代', path: 'dynasties/dynasties', date: '2026.09.09' },
+	{ name: '退休年龄', path: 'retirement-age/retirement-age', date: '2026.09.09' },
+	{ name: '退休金计算', path: 'pension/pension', date: '2026.09.09' }
 ]

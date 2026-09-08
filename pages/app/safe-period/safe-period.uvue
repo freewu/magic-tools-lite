@@ -1,0 +1,197 @@
+<template>
+	<scroll-view class="page">
+		<view class="container">
+			<view class="card">
+				<text class="card-title">周期信息</text>
+				<view class="field-row">
+					<text class="field-label">末次月经</text>
+					<picker mode="date" :value="lmpStr" @change="onLmpChange">
+						<view class="pick-box">
+							<text class="pick-text">{{ lmpStr }}</text>
+							<text class="pick-arrow">▾</text>
+						</view>
+					</picker>
+				</view>
+				<view class="field-row">
+					<text class="field-label">月经周期</text>
+					<input class="input-box" type="number" maxlength="2" placeholder="28（天）"
+						:value="cycleInput" @input="onCycleInput" />
+				</view>
+				<view class="field-row">
+					<text class="field-label">经期天数</text>
+					<input class="input-box" type="number" maxlength="2" placeholder="5（天）"
+						:value="periodInput" @input="onPeriodInput" />
+				</view>
+			</view>
+
+			<view class="card">
+				<text class="card-title">推算结果（按本轮周期）</text>
+				<view class="metric-row" v-for="(label, index) in metricLabels" :key="index">
+					<text class="metric-label">{{ label }}</text>
+					<text class="metric-value" :class="index == 2 ? 'accent' : ''">{{ metrics[index] }}</text>
+				</view>
+				<text class="tip-text" style="margin-top:16rpx">{{ stateText }}</text>
+			</view>
+
+			<text class="tip-text page-tip">按“下次月经前 14 天排卵、排卵前 5 天 + 排卵后 4 天为易孕期”的日历法估算；安全期并不绝对安全，不适用于避孕决策，身体异常请咨询医生。</text>
+		</view>
+	</scroll-view>
+</template>
+
+<script setup>
+	import { calcSafePeriod, addDays } from './lib.uts'
+
+	let lmpStr = ref('')
+	let cycleInput = ref('28')
+	let periodInput = ref('5')
+	let metricLabels = ref<string[]>(['排卵日', '危险期（易孕）', '前安全期', '后安全期'])
+	let metrics = ref<string[]>(['', '', '', ''])
+	let stateText = ref('')
+
+	function pad2(n: number): string {
+		return n < 10 ? '0' + n : '' + n
+	}
+
+	function parseDate(s: string): number[] {
+		return [parseInt(s.substr(0, 4)), parseInt(s.substr(5, 2)), parseInt(s.substr(8, 2))]
+	}
+
+	function recalc() {
+		const cycle = parseInt(cycleInput.value)
+		const plen = parseInt(periodInput.value)
+		const lmp = parseDate(lmpStr.value)
+		if (cycle < 15 || cycle > 60 || plen < 1 || plen > 15) {
+			stateText.value = '请检查周期（15–60 天）与经期（1–15 天）'
+			return
+		}
+		const t = new Date()
+		const p = calcSafePeriod(lmp[0], lmp[1], lmp[2], cycle, plen, t.getFullYear(), t.getMonth() + 1, t.getDate())
+		metrics.value = [p.ovulation, p.danger, p.safe1, p.safe2]
+		stateText.value = p.todayState
+	}
+
+	const onLmpChange = (event: UniPickerChangeEvent) => {
+		lmpStr.value = event.detail.value
+		recalc()
+	}
+
+	const onCycleInput = (event: UniInputEvent) => {
+		cycleInput.value = event.detail.value
+		recalc()
+	}
+
+	const onPeriodInput = (event: UniInputEvent) => {
+		periodInput.value = event.detail.value
+		recalc()
+	}
+
+	// 默认：今天往前推一个周期，便于打开即演示
+	{
+		const t = new Date()
+		const back = addDays(t.getFullYear(), t.getMonth() + 1, t.getDate(), -28)
+		lmpStr.value = '' + back[0] + '-' + pad2(back[1]) + '-' + pad2(back[2])
+	}
+	recalc()
+</script>
+
+<style>
+	.page {
+		flex: 1;
+		background-color: #F8F8F8;
+	}
+
+	.container {
+		padding: 24rpx;
+	}
+
+	.card {
+		background-color: #FFFFFF;
+		border-radius: 16rpx;
+		padding: 24rpx;
+		margin-bottom: 24rpx;
+	}
+
+	.card-title {
+		font-size: 30rpx;
+		font-weight: bold;
+		color: #333333;
+	}
+
+	.field-row {
+		flex-direction: row;
+		align-items: center;
+		margin-top: 16rpx;
+	}
+
+	.field-label {
+		width: 150rpx;
+		font-size: 28rpx;
+		color: #333333;
+	}
+
+	.input-box {
+		flex: 1;
+		height: 80rpx;
+		font-size: 32rpx;
+		color: #333333;
+	}
+
+	.pick-box {
+		align-self: flex-start;
+		height: 60rpx;
+		padding-left: 24rpx;
+		padding-right: 16rpx;
+		border-width: 1rpx;
+		border-style: solid;
+		border-color: #E5E5E5;
+		border-radius: 10rpx;
+		background-color: #F5F6F7;
+		flex-direction: row;
+		align-items: center;
+	}
+
+	.pick-text {
+		font-size: 28rpx;
+		color: #333333;
+	}
+
+	.pick-arrow {
+		margin-left: 12rpx;
+		font-size: 24rpx;
+		color: #909399;
+	}
+
+	.metric-row {
+		flex-direction: row;
+		align-items: center;
+		justify-content: space-between;
+		margin-top: 16rpx;
+	}
+
+	.metric-label {
+		font-size: 28rpx;
+		color: #666666;
+	}
+
+	.metric-value {
+		font-size: 28rpx;
+		color: #333333;
+	}
+
+	.accent {
+		color: #007AFF;
+		font-weight: bold;
+	}
+
+	.tip-text {
+		font-size: 24rpx;
+		color: #999999;
+		line-height: 36rpx;
+	}
+
+	.page-tip {
+		display: block;
+		padding-left: 8rpx;
+		padding-right: 8rpx;
+	}
+</style>

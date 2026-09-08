@@ -1,0 +1,216 @@
+<template>
+	<scroll-view class="page">
+		<view class="container">
+			<!-- 日期 -->
+			<view class="card">
+				<text class="card-title">公历日期</text>
+				<view class="field-row">
+					<picker mode="date" :value="dateStr" @change="onDateChange">
+						<view class="pick-box">
+							<text class="pick-text">{{ dateStr }}</text>
+							<text class="pick-arrow">▾</text>
+						</view>
+					</picker>
+				</view>
+				<view class="metric-row" v-if="dateMetricLabels.length > 0"
+					v-for="(label, index) in dateMetricLabels" :key="index">
+					<text class="metric-label">{{ label }}</text>
+					<text class="metric-value">{{ dateMetrics[index] }}</text>
+				</view>
+			</view>
+
+			<!-- 只填年份 -->
+			<view class="card">
+				<text class="card-title">只填年份</text>
+				<view class="field-row">
+					<text class="field-label">年份</text>
+					<input class="input-box" type="number" maxlength="4" placeholder="如 2026"
+						:value="yearInput" @input="onYearInput" />
+				</view>
+				<view class="metric-row" v-if="yearVisible"
+					v-for="(label, index) in yearMetricLabels" :key="index">
+					<text class="metric-label">{{ label }}</text>
+					<text class="metric-value">{{ yearMetrics[index] }}</text>
+				</view>
+			</view>
+
+			<text class="tip-text page-tip">日干支按公历逐日连续计算，可直接用于择日；年干支与生肖的“换年”实际在立春前后（年份输入按公历元旦粗略划分，春节前出生需自行核对农历）。</text>
+		</view>
+	</scroll-view>
+</template>
+
+<script setup>
+	import { dayGanzhi, yearGanzhi, zodiacOfYear, daysFrom1900 } from './lib.uts'
+
+	const weekNames: string[] = ['星期一', '星期二', '星期三', '星期四', '星期五', '星期六', '星期日']
+	const monthLen: number[] = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
+
+	let dateStr = ref('')
+	let yearInput = ref('')
+	let dateMetricLabels = ref<string[]>(['', ''])
+	let dateMetrics = ref<string[]>(['', ''])
+	let yearMetricLabels = ref<string[]>(['', ''])
+	let yearMetrics = ref<string[]>(['', ''])
+	let yearVisible = ref(false)
+
+	function pad2(n: number): string {
+		return n < 10 ? '0' + n : '' + n
+	}
+
+	function todayStr(): string {
+		const d = new Date()
+		return '' + d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate())
+	}
+
+	function parseDate(s: string): number[] {
+		return [parseInt(s.substr(0, 4)), parseInt(s.substr(5, 2)), parseInt(s.substr(8, 2))]
+	}
+
+	function isLeap(y: number): boolean {
+		return (y % 4 == 0 && y % 100 != 0) || y % 400 == 0
+	}
+
+	function weekdayName(s: string): string {
+		const p = parseDate(s)
+		const mon: number[] = monthLen
+		let days = 0
+		for (let y = 1900; y < p[0]; y++) {
+			days += isLeap(y) ? 366 : 365
+		}
+		for (let i = 0; i < p[1] - 1; i++) {
+			days += mon[i] + (i == 1 && isLeap(p[0]) ? 1 : 0)
+		}
+		days += p[2] - 1
+		return weekNames[days % 7]
+	}
+
+	function recalcDate() {
+		const p = parseDate(dateStr.value)
+		const y = p[0]
+		const m = p[1]
+		const d = p[2]
+		dateMetricLabels.value = ['日干支', '公历干支年', '生肖']
+		dateMetrics.value = [dayGanzhi(y, m, d), yearGanzhi(y), zodiacOfYear(y)]
+	}
+
+	function recalcYear() {
+		if (yearInput.value == '') {
+			yearVisible.value = false
+			return
+		}
+		const y = parseInt(yearInput.value)
+		yearVisible.value = true
+		yearMetricLabels.value = ['干支纪年', '生肖']
+		yearMetrics.value = [yearGanzhi(y), zodiacOfYear(y)]
+	}
+
+	const onDateChange = (event: UniPickerChangeEvent) => {
+		dateStr.value = event.detail.value
+		recalcDate()
+	}
+
+	const onYearInput = (event: UniInputEvent) => {
+		yearInput.value = event.detail.value
+		recalcYear()
+	}
+
+	dateStr.value = todayStr()
+	recalcDate()
+</script>
+
+<style>
+	.page {
+		flex: 1;
+		background-color: #F8F8F8;
+	}
+
+	.container {
+		padding: 24rpx;
+	}
+
+	.card {
+		background-color: #FFFFFF;
+		border-radius: 16rpx;
+		padding: 24rpx;
+		margin-bottom: 24rpx;
+	}
+
+	.card-title {
+		font-size: 30rpx;
+		font-weight: bold;
+		color: #333333;
+	}
+
+	.field-row {
+		flex-direction: row;
+		align-items: center;
+		margin-top: 16rpx;
+	}
+
+	.field-label {
+		width: 120rpx;
+		font-size: 28rpx;
+		color: #333333;
+	}
+
+	.input-box {
+		flex: 1;
+		height: 80rpx;
+		font-size: 32rpx;
+		color: #333333;
+	}
+
+	.pick-box {
+		align-self: flex-start;
+		height: 60rpx;
+		padding-left: 24rpx;
+		padding-right: 16rpx;
+		border-width: 1rpx;
+		border-style: solid;
+		border-color: #E5E5E5;
+		border-radius: 10rpx;
+		background-color: #F5F6F7;
+		flex-direction: row;
+		align-items: center;
+	}
+
+	.pick-text {
+		font-size: 28rpx;
+		color: #333333;
+	}
+
+	.pick-arrow {
+		margin-left: 12rpx;
+		font-size: 24rpx;
+		color: #909399;
+	}
+
+	.metric-row {
+		flex-direction: row;
+		align-items: center;
+		justify-content: space-between;
+		margin-top: 16rpx;
+	}
+
+	.metric-label {
+		font-size: 28rpx;
+		color: #666666;
+	}
+
+	.metric-value {
+		font-size: 28rpx;
+		color: #333333;
+	}
+
+	.tip-text {
+		font-size: 24rpx;
+		color: #999999;
+		line-height: 36rpx;
+	}
+
+	.page-tip {
+		display: block;
+		padding-left: 8rpx;
+		padding-right: 8rpx;
+	}
+</style>

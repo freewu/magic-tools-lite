@@ -1,0 +1,33 @@
+// 存款利息（单利）计算
+// 存期单位：0=年 1=月 2=天（天按银行惯例 1 年 = 360 天估算）
+
+export type RateResult = {
+	years: number
+	interest: number
+	total: number
+	yearsText: string
+}
+
+export function calcSavingsInterest(principal: number, ratePct: number, period: number, unit: number): RateResult {
+	let years = period
+	if (unit == 1) {
+		years = period / 12
+	} else if (unit == 2) {
+		years = period / 360
+	}
+	const interest = principal * ratePct / 100 * years
+	let yearsText = ''
+	if (unit == 0) {
+		yearsText = period + ' 年'
+	} else if (unit == 1) {
+		yearsText = period + ' 个月（' + years + ' 年）'
+	} else {
+		yearsText = period + ' 天（' + years + ' 年）'
+	}
+	return {
+		years: years,
+		interest: interest,
+		total: principal + interest,
+		yearsText: yearsText
+	}
+}

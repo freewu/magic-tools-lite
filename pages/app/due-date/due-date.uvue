@@ -1,0 +1,169 @@
+<template>
+	<scroll-view class="page">
+		<view class="container">
+			<view class="card">
+				<text class="card-title">末次月经（LMP）</text>
+				<view class="field-row">
+					<text class="field-label">开始日期</text>
+					<picker mode="date" :value="lmpStr" @change="onLmpChange">
+						<view class="pick-box">
+							<text class="pick-text">{{ lmpStr }}</text>
+							<text class="pick-arrow">▾</text>
+						</view>
+					</picker>
+				</view>
+			</view>
+
+			<view class="card">
+				<text class="card-title">推算结果</text>
+				<view class="metric-row">
+					<text class="metric-label">预产期</text>
+					<text class="metric-value accent">{{ dueDate }}</text>
+				</view>
+				<view class="metric-row" v-for="(label, index) in metricLabels" :key="index">
+					<text class="metric-label">{{ label }}</text>
+					<text class="metric-value">{{ metrics[index] }}</text>
+				</view>
+				<text class="tip-text" style="margin-top:16rpx" v-if="status != ''">{{ status }}</text>
+			</view>
+
+			<text class="tip-text page-tip">按 Naegele 法则“末次月经 + 280 天（40 周）”推算，适用于月经周期约 28 天者；若周期不准或已有 B 超核对，应以医生评估为准。</text>
+		</view>
+	</scroll-view>
+</template>
+
+<script setup>
+	import { calcDueDate } from './lib.uts'
+
+	let lmpStr = ref('')
+	let dueDate = ref('')
+	let metricLabels = ref<string[]>(['预产期星期', '当前孕周', '已孕天数', '距预产期', '预产期星座'])
+	let metrics = ref<string[]>(['', '', '', '', ''])
+	let status = ref('')
+
+	function pad2(n: number): string {
+		return n < 10 ? '0' + n : '' + n
+	}
+
+	function recalc() {
+		const p = [parseInt(lmpStr.value.substr(0, 4)), parseInt(lmpStr.value.substr(5, 2)), parseInt(lmpStr.value.substr(8, 2))]
+		const t = new Date()
+		const r = calcDueDate(p[0], p[1], p[2], t.getFullYear(), t.getMonth() + 1, t.getDate())
+		dueDate.value = r.dueDate
+		metrics.value = [
+			r.weekday,
+			r.weeks >= 0 ? r.weeks + ' 周 ' + r.daysInWeek + ' 天' : '-',
+			r.weeks >= 0 ? '' + (r.weeks * 7 + r.daysInWeek) : '-',
+			r.remaining >= 0 ? r.remaining + ' 天' : '已过 ' + (-r.remaining) + ' 天',
+			r.sign
+		]
+		status.value = r.status
+	}
+
+	const onLmpChange = (event: UniPickerChangeEvent) => {
+		lmpStr.value = event.detail.value
+		recalc()
+	}
+
+	{
+		const t = new Date()
+		lmpStr.value = '' + t.getFullYear() + '-' + pad2(t.getMonth() + 1) + '-' + pad2(t.getDate())
+	}
+	recalc()
+</script>
+
+<style>
+	.page {
+		flex: 1;
+		background-color: #F8F8F8;
+	}
+
+	.container {
+		padding: 24rpx;
+	}
+
+	.card {
+		background-color: #FFFFFF;
+		border-radius: 16rpx;
+		padding: 24rpx;
+		margin-bottom: 24rpx;
+	}
+
+	.card-title {
+		font-size: 30rpx;
+		font-weight: bold;
+		color: #333333;
+	}
+
+	.field-row {
+		flex-direction: row;
+		align-items: center;
+		margin-top: 16rpx;
+	}
+
+	.field-label {
+		width: 150rpx;
+		font-size: 28rpx;
+		color: #333333;
+	}
+
+	.pick-box {
+		align-self: flex-start;
+		height: 60rpx;
+		padding-left: 24rpx;
+		padding-right: 16rpx;
+		border-width: 1rpx;
+		border-style: solid;
+		border-color: #E5E5E5;
+		border-radius: 10rpx;
+		background-color: #F5F6F7;
+		flex-direction: row;
+		align-items: center;
+	}
+
+	.pick-text {
+		font-size: 28rpx;
+		color: #333333;
+	}
+
+	.pick-arrow {
+		margin-left: 12rpx;
+		font-size: 24rpx;
+		color: #909399;
+	}
+
+	.metric-row {
+		flex-direction: row;
+		align-items: center;
+		justify-content: space-between;
+		margin-top: 16rpx;
+	}
+
+	.metric-label {
+		font-size: 28rpx;
+		color: #666666;
+	}
+
+	.metric-value {
+		font-size: 28rpx;
+		color: #333333;
+	}
+
+	.accent {
+		color: #007AFF;
+		font-weight: bold;
+		font-size: 34rpx;
+	}
+
+	.tip-text {
+		font-size: 24rpx;
+		color: #999999;
+		line-height: 36rpx;
+	}
+
+	.page-tip {
+		display: block;
+		padding-left: 8rpx;
+		padding-right: 8rpx;
+	}
+</style>

@@ -1,0 +1,55 @@
+// 天干地支查询逻辑
+// 日干支：公历逐日连续计，锚点 1900-01-01 = 甲戌日（1949-10-01 = 甲子日，交叉验证一致）
+// 年干支/生肖：按公历年份粗略推算（真正“换年”在立春前后，见页面说明）
+
+export const STEMS: string[] = ['甲', '乙', '丙', '丁', '戊', '己', '庚', '辛', '壬', '癸']
+
+export const BRANCHES: string[] = ['子', '丑', '寅', '卯', '辰', '巳', '午', '未', '申', '酉', '戌', '亥']
+
+export const ZODIACS: string[] = ['鼠', '牛', '虎', '兔', '龙', '蛇', '马', '羊', '猴', '鸡', '狗', '猪']
+
+export function isLeapYear(y: number): boolean {
+	return (y % 4 == 0 && y % 100 != 0) || y % 400 == 0
+}
+
+// 该公历日期距 1900-01-01 的天数（仅 1900 年及以后）
+export function daysFrom1900(y: number, m: number, d: number): number {
+	let days = 0
+	for (let year = 1900; year < y; year++) {
+		if (isLeapYear(year)) {
+			days += 366
+		} else {
+			days += 365
+		}
+	}
+	const mon: number[] = [31, isLeapYear(y) ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
+	for (let i = 0; i < m - 1; i++) {
+		days += mon[i]
+	}
+	return days + d - 1
+}
+
+// 干支序号(0-59) -> 名称，负值自动归一
+export function ganzhiName(idx: number): string {
+	const i = ((idx % 60) + 60) % 60
+	return STEMS[i % 10] + BRANCHES[i % 12]
+}
+
+// 公历日期 -> 日干支（精确，跨年/月连续）
+export function dayGanzhi(y: number, m: number, d: number): string {
+	return ganzhiName(daysFrom1900(y, m, d) + 10)
+}
+
+// 公历年份 -> 干支纪年（1900 为庚子；按元旦粗略，立春后为准）
+export function yearGanzhi(year: number): string {
+	return ganzhiName((year - 1900 + 36) % 60)
+}
+
+// 公历年份 -> 生肖（1900 为鼠年；按元旦粗略，除夕/立春前后有差异）
+export function zodiacOfYear(year: number): string {
+	let i = (year - 4) % 12
+	if (i < 0) {
+		i += 12
+	}
+	return ZODIACS[i]
+}

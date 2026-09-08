@@ -1,0 +1,112 @@
+// 安全期计算逻辑（日历法，仅供估算）
+
+export type SafePeriodResult = {
+	ovulation: string
+	danger: string
+	menses: string
+	safe1: string
+	safe2: string
+	todayState: string
+}
+
+function isLeap(y: number): boolean {
+	return (y % 4 == 0 && y % 100 != 0) || y % 400 == 0
+}
+
+export function daysFrom1900(y: number, m: number, d: number): number {
+	let days = 0
+	for (let year = 1900; year < y; year++) {
+		days += isLeap(year) ? 366 : 365
+	}
+	const mon: number[] = [31, isLeap(y) ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
+	for (let i = 0; i < m - 1; i++) {
+		days += mon[i]
+	}
+	return days + d - 1
+}
+
+export function fromDays(n: number): number[] {
+	let y = 1900
+	while (n >= (isLeap(y) ? 366 : 365)) {
+		n -= isLeap(y) ? 366 : 365
+		y++
+	}
+	const mon: number[] = [31, isLeap(y) ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
+	for (let i = 0; i < 12; i++) {
+		if (n < mon[i]) {
+			return [y, i + 1, n + 1]
+		}
+		n -= mon[i]
+	}
+	return [y, 12, 31]
+}
+
+export function addDays(y: number, m: number, d: number, n: number): number[] {
+	return fromDays(daysFrom1900(y, m, d) + n)
+}
+
+function pad2(n: number): string {
+	return n < 10 ? '0' + n : '' + n
+}
+
+function fmt(p: number[]): string {
+	return '' + p[0] + '-' + pad2(p[1]) + '-' + pad2(p[2])
+}
+
+function fmtMD(p: number[]): string {
+	return pad2(p[1]) + '-' + pad2(p[2])
+}
+
+// lmp: 最近一次月经开始日期；cycle: 周期天数；periodLen: 经期天数；today: 今日
+export function calcSafePeriod(lmpY: number, lmpM: number, lmpD: number, cycle: number, periodLen: number, todayY: number, todayM: number, todayD: number): SafePeriodResult {
+	const next = addDays(lmpY, lmpM, lmpD, cycle)
+	const ovu = addDays(next[0], next[1], next[2], -14)
+	const dangerEnd = addDays(ovu[0], ovu[1], ovu[2], 4)
+	const dangerStart = addDays(ovu[0], ovu[1], ovu[2], -5)
+	const mensesEnd = addDays(lmpY, lmpM, lmpD, periodLen - 1)
+	const safe1Start = addDays(mensesEnd[0], mensesEnd[1], mensesEnd[2], 1)
+	const safe1End = addDays(dangerStart[0], dangerStart[1], dangerStart[2], -1)
+	const safe2Start = addDays(dangerEnd[0], dangerEnd[1], dangerEnd[2], 1)
+	const safe2End = addDays(next[0], next[1], next[2], -1)
+
+	let menses = rng([lmpY, lmpM, lmpD], mensesEnd)
+	// 格式化区间
+	const rng = (a: number[], b: number[]): string => fmtMD(a) + ' ~ ' + fmtMD(b)
+	let s1 = ''
+	if (daysFrom1900(safe1Start[0], safe1Start[1], safe1Start[2]) <= daysFrom1900(safe1End[0], safe1End[1], safe1End[2])) {
+		s1 = rng(safe1Start, safe1End)
+	} else {
+		s1 = '无（经期后即入危险期）'
+	}
+	let s2 = ''
+	if (daysFrom1900(safe2Start[0], safe2Start[1], safe2Start[2]) <= daysFrom1900(safe2End[0], safe2End[1], safe2End[2])) {
+		s2 = rng(safe2Start, safe2End)
+	} else {
+		s2 = '无'
+	}
+
+	const todayN = daysFrom1900(todayY, todayM, todayD)
+	const lmpN = daysFrom1900(lmpY, lmpM, lmpD)
+	const nextN = daysFrom1900(next[0], next[1], next[2])
+	let state = ''
+	if (todayN < lmpN) {
+		state = '今日早于末次月经，请检查日期'
+	} else if (todayN > nextN) {
+		state = '该周期已结束，请更新为最近一次月经日期'
+	} else if (todayN <= daysFrom1900(mensesEnd[0], mensesEnd[1], mensesEnd[2])) {
+		state = '今日处于【月经期】'
+	} else if (todayN >= daysFrom1900(dangerStart[0], dangerStart[1], dangerStart[2]) && todayN <= daysFrom1900(dangerEnd[0], dangerEnd[1], dangerEnd[2])) {
+		state = '今日处于【危险期（易孕期）】'
+	} else {
+		state = '今日处于【安全期】'
+	}
+
+	return {
+		ovulation: fmt(ovu),
+		danger: rng(dangerStart, dangerEnd),
+		menses: fmtMD(mensesEnd) + ' ~ ' + fmtMD(mensesEnd),
+		safe1: s1,
+		safe2: s2,
+		todayState: state
+	}
+}

@@ -1,0 +1,213 @@
+<template>
+	<scroll-view class="page">
+		<view class="container">
+			<view class="card">
+				<text class="card-title">年份查询</text>
+				<view class="field-row">
+					<text class="field-label">年份</text>
+					<input class="input-box" type="text" maxlength="6"
+						placeholder="如 2026；公元前填负号，如 -221"
+						:value="yearInput" @input="onYearInput" />
+				</view>
+				<view v-if="hitVisible">
+					<view class="metric-row">
+						<text class="metric-label">朝代</text>
+						<text class="metric-value accent">{{ hitName }}</text>
+					</view>
+					<view class="metric-row" v-for="(label, index) in hitLabels" :key="index">
+						<text class="metric-label">{{ label }}</text>
+						<text class="metric-value">{{ hitValues[index] }}</text>
+					</view>
+				</view>
+				<text v-if="missVisible" class="tip-text" style="margin-top:16rpx">{{ missText }}</text>
+			</view>
+
+			<view class="card">
+				<text class="card-title">朝代年表</text>
+				<view class="row" v-for="(item, index) in dynasties" :key="index">
+					<view class="row-left">
+						<text class="row-name">{{ item.name }}</text>
+						<text class="row-sub">{{ fmtRange(item.startYear, item.endYear) }}</text>
+					</view>
+					<text class="row-right">{{ item.capital }}</text>
+				</view>
+			</view>
+
+			<text class="tip-text page-tip">年份对照采用常用历史分期近似（含并立政权区间），都城为主要建都地；详细纪年请以权威年表为准。</text>
+		</view>
+	</scroll-view>
+</template>
+
+<script setup>
+	import { findDynasty, getDynasties, getDynasty, fmtRange } from './lib.uts'
+
+	const dynasties = getDynasties()
+
+	let yearInput = ref('')
+	let hitVisible = ref(false)
+	let missVisible = ref(false)
+	let missText = ref('')
+	let hitName = ref('')
+	let hitLabels = ref<string[]>([])
+	let hitValues = ref<string[]>([])
+
+	function recalc() {
+		const raw = yearInput.value.trim()
+		if (raw == '' || raw == '-') {
+			hitVisible.value = false
+			missVisible.value = false
+			return
+		}
+		const year = parseInt(raw)
+		if (!isFinite(year)) {
+			missVisible.value = true
+			hitVisible.value = false
+			missText.value = '请输入整数年份（公元前用负号）'
+			return
+		}
+		const idx = findDynasty(year)
+		if (idx < 0) {
+			missVisible.value = true
+			hitVisible.value = false
+			missText.value = '' + year + ' 年不在收录分期内，可能处于割据/过渡时期'
+			return
+		}
+		missVisible.value = false
+		hitVisible.value = true
+		const item = getDynasty(idx)
+		hitName.value = item.name
+		const labels: string[] = ['起止时间', '主要都城']
+		const values: string[] = [fmtRange(item.startYear, item.endYear), item.capital]
+		if (item.endYear != 0) {
+			labels.push('距今')
+			values.push('约 ' + (2026 - year) + ' 年')
+		}
+		hitLabels.value = labels
+		hitValues.value = values
+	}
+
+	const onYearInput = (event: UniInputEvent) => {
+		let v = event.detail.value.replace(/[^0-9-]/g, '')
+		if ((v.match(/-/g) || []).length > 1) {
+			v = v.replace(/-/g, '')
+		}
+		if (v.indexOf('-') > 0) {
+			v = v.replace(/-/g, '')
+		}
+		yearInput.value = v
+		recalc()
+	}
+</script>
+
+<style>
+	.page {
+		flex: 1;
+		background-color: #F8F8F8;
+	}
+
+	.container {
+		padding: 24rpx;
+	}
+
+	.card {
+		background-color: #FFFFFF;
+		border-radius: 16rpx;
+		padding: 24rpx;
+		margin-bottom: 24rpx;
+	}
+
+	.card-title {
+		font-size: 30rpx;
+		font-weight: bold;
+		color: #333333;
+	}
+
+	.field-row {
+		flex-direction: row;
+		align-items: center;
+		margin-top: 16rpx;
+	}
+
+	.field-label {
+		width: 140rpx;
+		font-size: 28rpx;
+		color: #333333;
+	}
+
+	.input-box {
+		flex: 1;
+		height: 80rpx;
+		font-size: 30rpx;
+		color: #333333;
+	}
+
+	.metric-row {
+		flex-direction: row;
+		align-items: center;
+		justify-content: space-between;
+		margin-top: 16rpx;
+	}
+
+	.metric-label {
+		font-size: 28rpx;
+		color: #666666;
+	}
+
+	.metric-value {
+		font-size: 28rpx;
+		color: #333333;
+	}
+
+	.accent {
+		color: #007AFF;
+		font-weight: bold;
+		font-size: 34rpx;
+	}
+
+	.row {
+		flex-direction: row;
+		align-items: center;
+		justify-content: space-between;
+		padding-top: 16rpx;
+		padding-bottom: 16rpx;
+		border-bottom-width: 1rpx;
+		border-bottom-style: solid;
+		border-bottom-color: #F2F2F2;
+	}
+
+	.row-left {
+		flex-direction: column;
+	}
+
+	.row-name {
+		font-size: 30rpx;
+		font-weight: bold;
+		color: #333333;
+	}
+
+	.row-sub {
+		font-size: 24rpx;
+		color: #999999;
+		margin-top: 4rpx;
+	}
+
+	.row-right {
+		flex: 1;
+		margin-left: 20rpx;
+		font-size: 24rpx;
+		color: #909399;
+		text-align: right;
+	}
+
+	.tip-text {
+		font-size: 24rpx;
+		color: #999999;
+		line-height: 36rpx;
+	}
+
+	.page-tip {
+		display: block;
+		padding-left: 8rpx;
+		padding-right: 8rpx;
+	}
+</style>

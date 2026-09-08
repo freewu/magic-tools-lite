@@ -1,0 +1,35 @@
+// 历史朝代查询逻辑
+import { dynasties } from './data.uts'
+
+// 返回命中索引；未命中返回 -1（从晚到早匹配，重叠区间取更细化时段）
+export function findDynasty(year: number): number {
+	for (let i = dynasties.length - 1; i >= 0; i--) {
+		const item = dynasties[i]
+		if (year >= item.startYear && (item.endYear == 0 || year <= item.endYear)) {
+			return i
+		}
+	}
+	return -1
+}
+
+export function getDynasty(index: number) {
+	return dynasties[index]
+}
+
+export function getDynasties() {
+	return dynasties
+}
+
+export function fmtYear(y: number): string {
+	if (y == 0) {
+		return '至今'
+	}
+	if (y < 0) {
+		return '公元前 ' + (-y) + ' 年'
+	}
+	return y + ' 年'
+}
+
+export function fmtRange(startYear: number, endYear: number): string {
+	return fmtYear(startYear) + ' ~ ' + fmtYear(endYear)
+}

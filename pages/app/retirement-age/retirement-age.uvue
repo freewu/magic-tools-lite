@@ -1,0 +1,211 @@
+<template>
+	<scroll-view class="page">
+		<view class="container">
+			<view class="card">
+				<text class="card-title">出生信息</text>
+				<view class="field-row">
+					<text class="field-label">出生年份</text>
+					<input class="input-box" type="number" maxlength="4" placeholder="如 1975"
+						:value="yearInput" @input="onYearInput" />
+				</view>
+				<view class="field-row">
+					<text class="field-label">出生月份</text>
+					<picker :range="monthNames" :value="monthIndex" @change="onMonthChange">
+						<view class="pick-box">
+							<text class="pick-text">{{ monthNames[monthIndex] }}</text>
+							<text class="pick-arrow">▾</text>
+						</view>
+					</picker>
+				</view>
+				<view class="field-row">
+					<text class="field-label">人员身份</text>
+					<picker :range="GROUP_NAMES" :value="groupIndex" @change="onGroupChange">
+						<view class="pick-box">
+							<text class="pick-text">{{ GROUP_NAMES[groupIndex] }}</text>
+							<text class="pick-arrow">▾</text>
+						</view>
+					</picker>
+				</view>
+			</view>
+
+			<view class="card" v-if="visible">
+				<text class="card-title">测算结果</text>
+				<view class="metric-row">
+					<text class="metric-label">原法定退休年龄</text>
+					<text class="metric-value">{{ originalText }}</text>
+				</view>
+				<view class="metric-row">
+					<text class="metric-label">延迟月数</text>
+					<text class="metric-value">{{ delayText }}</text>
+				</view>
+				<view class="metric-row">
+					<text class="metric-label">新法定退休年龄</text>
+					<text class="metric-value accent">{{ ageText }}</text>
+				</view>
+				<view class="metric-row">
+					<text class="metric-label">法定退休时间</text>
+					<text class="metric-value">{{ retireText }}</text>
+				</view>
+				<view class="metric-row">
+					<text class="metric-label">最低缴费年限</text>
+					<text class="metric-value">{{ minYears }}</text>
+				</view>
+			</view>
+
+			<text class="tip-text page-tip">按《实施渐进式延迟法定退休年龄的决定》测算：2025 年 1 月起男职工原 60 岁每 4 个月延迟 1 个月至 63；女 55 岁档同规则至 58；女 50 岁档每 2 个月延迟 1 个月至 55。灵活就业、特殊工种及提前退休另有规定，结果仅供参考。</text>
+		</view>
+	</scroll-view>
+</template>
+
+<script setup>
+	import { calcRetirement, GROUP_NAMES } from './lib.uts'
+
+	const monthNames: string[] = ['1 月', '2 月', '3 月', '4 月', '5 月', '6 月', '7 月', '8 月', '9 月', '10 月', '11 月', '12 月']
+
+	let yearInput = ref('')
+	let monthIndex = ref(0)
+	let groupIndex = ref(0)
+	let visible = ref(false)
+	let originalText = ref('')
+	let delayText = ref('')
+	let ageText = ref('')
+	let retireText = ref('')
+	let minYears = ref('')
+
+	function recalc() {
+		if (yearInput.value.length < 4) {
+			visible.value = false
+			return
+		}
+		const y = parseInt(yearInput.value)
+		if (!isFinite(y) || y < 1940 || y > 2010) {
+			visible.value = false
+			return
+		}
+		const r = calcRetirement(y, monthIndex.value + 1, groupIndex.value)
+		visible.value = true
+		originalText.value = r.originalAge + ' 岁'
+		delayText.value = r.delayMonths + ' 个月'
+		ageText.value = r.newAgeText
+		retireText.value = r.retireYear + ' 年 ' + r.retireMonth + ' 月'
+		minYears.value = r.minYearsText
+	}
+
+	const onYearInput = (event: UniInputEvent) => {
+		yearInput.value = event.detail.value
+		recalc()
+	}
+
+	const onMonthChange = (event: UniPickerChangeEvent) => {
+		monthIndex.value = parseInt(event.detail.value)
+		recalc()
+	}
+
+	const onGroupChange = (event: UniPickerChangeEvent) => {
+		groupIndex.value = parseInt(event.detail.value)
+		recalc()
+	}
+</script>
+
+<style>
+	.page {
+		flex: 1;
+		background-color: #F8F8F8;
+	}
+
+	.container {
+		padding: 24rpx;
+	}
+
+	.card {
+		background-color: #FFFFFF;
+		border-radius: 16rpx;
+		padding: 24rpx;
+		margin-bottom: 24rpx;
+	}
+
+	.card-title {
+		font-size: 30rpx;
+		font-weight: bold;
+		color: #333333;
+	}
+
+	.field-row {
+		flex-direction: row;
+		align-items: center;
+		margin-top: 16rpx;
+	}
+
+	.field-label {
+		width: 170rpx;
+		font-size: 28rpx;
+		color: #333333;
+	}
+
+	.input-box {
+		flex: 1;
+		height: 80rpx;
+		font-size: 32rpx;
+		color: #333333;
+	}
+
+	.pick-box {
+		align-self: flex-start;
+		height: 60rpx;
+		padding-left: 24rpx;
+		padding-right: 16rpx;
+		border-width: 1rpx;
+		border-style: solid;
+		border-color: #E5E5E5;
+		border-radius: 10rpx;
+		background-color: #F5F6F7;
+		flex-direction: row;
+		align-items: center;
+	}
+
+	.pick-text {
+		font-size: 28rpx;
+		color: #333333;
+	}
+
+	.pick-arrow {
+		margin-left: 12rpx;
+		font-size: 24rpx;
+		color: #909399;
+	}
+
+	.metric-row {
+		flex-direction: row;
+		align-items: center;
+		justify-content: space-between;
+		margin-top: 16rpx;
+	}
+
+	.metric-label {
+		font-size: 28rpx;
+		color: #666666;
+	}
+
+	.metric-value {
+		font-size: 28rpx;
+		color: #333333;
+	}
+
+	.accent {
+		color: #007AFF;
+		font-weight: bold;
+		font-size: 34rpx;
+	}
+
+	.tip-text {
+		font-size: 24rpx;
+		color: #999999;
+		line-height: 36rpx;
+	}
+
+	.page-tip {
+		display: block;
+		padding-left: 8rpx;
+		padding-right: 8rpx;
+	}
+</style>

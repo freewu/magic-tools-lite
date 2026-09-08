@@ -77,6 +77,48 @@
 			"style": {
 				"navigationBarTitleText": "复利计算器"
 			}
+		},
+		{
+			"path": "pages/app/ganzhi/ganzhi",
+			"style": {
+				"navigationBarTitleText": "日期天干地支"
+			}
+		},
+		{
+			"path": "pages/app/safe-period/safe-period",
+			"style": {
+				"navigationBarTitleText": "安全期计算"
+			}
+		},
+		{
+			"path": "pages/app/due-date/due-date",
+			"style": {
+				"navigationBarTitleText": "预产期计算"
+			}
+		},
+		{
+			"path": "pages/app/rate-calc/rate-calc",
+			"style": {
+				"navigationBarTitleText": "利率计算"
+			}
+		},
+		{
+			"path": "pages/app/dynasties/dynasties",
+			"style": {
+				"navigationBarTitleText": "历史朝代"
+			}
+		},
+		{
+			"path": "pages/app/retirement-age/retirement-age",
+			"style": {
+				"navigationBarTitleText": "退休年龄"
+			}
+		},
+		{
+			"path": "pages/app/pension/pension",
+			"style": {
+				"navigationBarTitleText": "退休金计算"
+			}
 		}
 	],
 	"globalStyle": {
