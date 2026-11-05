@@ -1,0 +1,253 @@
+// 时薪计算：月薪 ÷（月工作天数 × 每日工作时长）。纯逻辑，不依赖界面。
+//
+// 工作日制度写成对象（WorkSchedule），天数与每日工时都是对象的字段，
+// 换一种制度只需在 WORK_SCHEDULES 里加一行。
+// 历史记录也是对象（HourlyRecord）：自带 encode / 解析，方便存到本地缓存。
+
+// 月计薪天数（双休）：人社部口径 21.75 天
+export const BASE_WORK_DAYS = 21.75
+
+// 历史记录最多保留多少条
+export const HOURLY_HISTORY_LIMIT = 20
+
+// 本地缓存里存历史记录的键
+const HOURLY_HISTORY_KEY = 'hourly-history'
+
+// 工作日制度
+export class WorkSchedule {
+	// 稳定标识，用于选择器与历史记录回查
+	code: string = ''
+	label: string = ''
+	// 每月工作天数
+	daysPerMonth: number = 0
+	// 这种制度常见的每日工作时长（选制度时自动填入）
+	hoursPerDay: number = 8
+
+	constructor(code: string, label: string, daysPerMonth: number, hoursPerDay: number) {
+		this.code = code
+		this.label = label
+		this.daysPerMonth = daysPerMonth
+		this.hoursPerDay = hoursPerDay
+	}
+}
+
+// 双休 / 大小周 / 996 / 995
+export const WORK_SCHEDULES: WorkSchedule[] = [
+	new WorkSchedule('standard', '双休', BASE_WORK_DAYS, 8),
+	new WorkSchedule('alternate', '大小周', BASE_WORK_DAYS + 2, 8),
+	new WorkSchedule('overtime', '996', BASE_WORK_DAYS + 4, 10),
+	new WorkSchedule('nine_five_five', '995', BASE_WORK_DAYS, 10)
+]
+
+// 按标识查制度，找不到返回 null
+export function scheduleByCode(code: string): WorkSchedule | null {
+	for (let i = 0; i < WORK_SCHEDULES.length; i++) {
+		if (WORK_SCHEDULES[i].code == code) {
+			return WORK_SCHEDULES[i]
+		}
+	}
+	return null
+}
+
+// 一次计算结果
+export class HourlyResult {
+	// 月薪（元）
+	monthlySalary: number = 0
+	scheduleCode: string = ''
+	// 每天工作几小时
+	hoursPerDay: number = 8
+
+	constructor(monthlySalary: number, scheduleCode: string, hoursPerDay: number) {
+		this.monthlySalary = monthlySalary
+		this.scheduleCode = scheduleCode
+		this.hoursPerDay = hoursPerDay
+	}
+
+	// 每月工作天数（制度决定）
+	workDays(): number {
+		const schedule = scheduleByCode(this.scheduleCode)
+		if (schedule == null) {
+			return BASE_WORK_DAYS
+		}
+		return schedule.daysPerMonth
+	}
+
+	// 每月工作小时数
+	monthlyHours(): number {
+		return this.workDays() * this.hoursPerDay
+	}
+
+	// 时薪
+	hourly(): number {
+		const hours = this.monthlyHours()
+		if (hours <= 0) {
+			return 0
+		}
+		return this.monthlySalary / hours
+	}
+
+	// 日薪（月薪 ÷ 工作天数）
+	dailyWage(): number {
+		const days = this.workDays()
+		if (days <= 0) {
+			return 0
+		}
+		return this.monthlySalary / days
+	}
+}
+
+// 计算时薪；月薪不在 0–10 亿、每日工时不在 0–24 小时时返回 null
+export function calculateHourly(monthlySalary: number, scheduleCode: string, hoursPerDay: number): HourlyResult | null {
+	if (!isFinite(monthlySalary) || monthlySalary <= 0 || monthlySalary > 1000000000) {
+		return null
+	}
+	if (!isFinite(hoursPerDay) || hoursPerDay <= 0 || hoursPerDay > 24) {
+		return null
+	}
+	if (scheduleByCode(scheduleCode) == null) {
+		return null
+	}
+	return new HourlyResult(monthlySalary, scheduleCode, hoursPerDay)
+}
+
+// 一条历史记录：算出的时薪 + 当时的输入，用于横向对比
+export class HourlyRecord {
+	// 时薪（元）
+	hourly: number = 0
+	monthlySalary: number = 0
+	scheduleCode: string = ''
+	hoursPerDay: number = 8
+	// 保存时间（毫秒时间戳）
+	savedAt: number = 0
+
+	constructor(hourly: number, monthlySalary: number, scheduleCode: string, hoursPerDay: number, savedAt: number) {
+		this.hourly = hourly
+		this.monthlySalary = monthlySalary
+		this.scheduleCode = scheduleCode
+		this.hoursPerDay = hoursPerDay
+		this.savedAt = savedAt
+	}
+
+	// 从计算结果生成记录
+	static fromResult(result: HourlyResult): HourlyRecord {
+		const now = new Date()
+		return new HourlyRecord(result.hourly(), result.monthlySalary, result.scheduleCode, result.hoursPerDay,
+			now.getTime())
+	}
+
+	// 月工时：记录里没存，按制度天数重新算
+	monthlyHours(): number {
+		const schedule = scheduleByCode(this.scheduleCode)
+		const days = schedule == null ? BASE_WORK_DAYS : schedule.daysPerMonth
+		return days * this.hoursPerDay
+	}
+
+	// 制度名称
+	scheduleLabel(): string {
+		const schedule = scheduleByCode(this.scheduleCode)
+		if (schedule == null) {
+			return this.scheduleCode
+		}
+		return schedule.label
+	}
+
+	// 与另一条记录是不是同一组输入（避免重复记录）
+	sameInputAs(other: HourlyRecord): boolean {
+		return this.monthlySalary == other.monthlySalary && this.scheduleCode == other.scheduleCode &&
+			this.hoursPerDay == other.hoursPerDay
+	}
+
+	// 序列化成一行文本：时薪,月薪,制度,每日工时,时间戳
+	encode(): string {
+		return this.hourly.toString() + ',' + this.monthlySalary.toString() + ',' + this.scheduleCode + ',' +
+			this.hoursPerDay.toString() + ',' + this.savedAt.toString()
+	}
+
+	// 解析一行文本；字段缺失或越界时返回 null
+	static decode(raw: string): HourlyRecord | null {
+		if (raw == '') {
+			return null
+		}
+		const parts = raw.split(',')
+		if (parts.length < 5) {
+			return null
+		}
+		const hourly = parseFloat(parts[0])
+		const salary = parseFloat(parts[1])
+		const hours = parseFloat(parts[3])
+		const savedAt = parseFloat(parts[4])
+		if (!isPositive(hourly) || !isPositive(salary) || !isPositive(hours)) {
+			return null
+		}
+		if (hours > 24 || scheduleByCode(parts[2]) == null) {
+			return null
+		}
+		return new HourlyRecord(hourly, salary, parts[2], hours, isFinite(savedAt) ? savedAt : 0)
+	}
+}
+
+function isPositive(value: number): boolean {
+	return isFinite(value) && value > 0
+}
+
+// 历史列表的一行（纯展示数据，避免把类实例放进响应式状态）
+export type HistoryRow = {
+	// 时薪，如「¥ 42.35 / 小时」
+	hourlyText: string
+	// 输入摘要，如「月薪 8000 · 双休 · 8 小时」
+	detailText: string
+	// 保存时间
+	timeText: string
+	// 与当前结果的对比，如「比现在高 12.5%」
+	diffText: string
+	// 是否与当前结果一致（高亮）
+	highlight: boolean
+}
+
+// 读取历史记录（最多 HOURLY_HISTORY_LIMIT 条，按保存时间倒序）
+export function loadHourlyHistory(): HourlyRecord[] {
+	const raw = uni.getStorageSync(HOURLY_HISTORY_KEY)
+	const out: HourlyRecord[] = []
+	if (raw == null) {
+		return out
+	}
+	const text = raw as string
+	if (text == '') {
+		return out
+	}
+	const lines = text.split('\n')
+	for (let i = 0; i < lines.length; i++) {
+		const record = HourlyRecord.decode(lines[i])
+		if (record != null) {
+			out.push(record)
+		}
+	}
+	return out
+}
+
+// 写入历史记录：新的放最前，最多保留 HOURLY_HISTORY_LIMIT 条
+export function saveHourlyHistory(records: HourlyRecord[]) {
+	const lines: string[] = []
+	const limit = records.length < HOURLY_HISTORY_LIMIT ? records.length : HOURLY_HISTORY_LIMIT
+	for (let i = 0; i < limit; i++) {
+		lines.push(records[i].encode())
+	}
+	uni.setStorageSync(HOURLY_HISTORY_KEY, lines.join('\n'))
+}
+
+// 记录保存时间 → 「MM-DD HH:mm」
+export function formatSavedAt(savedAt: number): string {
+	if (!isFinite(savedAt) || savedAt <= 0) {
+		return ''
+	}
+	const date = new Date(savedAt)
+	return pad2(date.getMonth() + 1) + '-' + pad2(date.getDate()) + ' ' + pad2(date.getHours()) + ':' +
+		pad2(date.getMinutes())
+}
+
+function pad2(value: number): string {
+	if (value < 10) {
+		return '0' + value.toString()
+	}
+	return value.toString()
+}

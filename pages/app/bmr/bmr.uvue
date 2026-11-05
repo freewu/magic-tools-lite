@@ -1,0 +1,352 @@
+<template>
+	<scroll-view class="page">
+		<view class="container">
+			<view class="card">
+				<text class="card-title">身体信息</text>
+				<view class="field-row">
+					<text class="field-label">性别</text>
+					<view class="segments">
+						<view class="segment" v-for="(gender, index) in genderLabels" :key="gender"
+							@click="selectGender(index)">
+							<text class="segment-text"
+								:style="index == genderIndex ? 'color:#FFFFFF' : 'color:#666666'">{{ gender }}</text>
+						</view>
+					</view>
+				</view>
+				<view class="field-row">
+					<text class="field-label">年龄</text>
+					<input class="input-box" type="number" placeholder="30（岁）" :value="ageInput" @input="onAgeInput" />
+					<text class="unit-suffix">岁</text>
+				</view>
+				<view class="field-row">
+					<text class="field-label">身高</text>
+					<input class="input-box" type="digit" placeholder="175（厘米）" :value="heightInput"
+						@input="onHeightInput" />
+					<text class="unit-suffix">cm</text>
+				</view>
+				<view class="field-row">
+					<text class="field-label">体重</text>
+					<input class="input-box" type="digit" placeholder="70（千克）" :value="weightInput"
+						@input="onWeightInput" />
+					<text class="unit-suffix">kg</text>
+				</view>
+				<view class="field-row">
+					<text class="field-label">活动</text>
+					<picker mode="selector" :range="activityLabels" :value="activityIndex" @change="onActivityChange">
+						<view class="pick-box">
+							<text class="pick-text">{{ activityLabels[activityIndex] }}</text>
+							<text class="pick-arrow">▾</text>
+						</view>
+					</picker>
+				</view>
+				<text class="hint-text">身高填 1.75 也可（小于 3 按米理解）；年龄按整岁计算。</text>
+			</view>
+
+			<view class="card" v-if="hasResult">
+				<text class="card-title">计算结果</text>
+				<view class="metric-row">
+					<text class="metric-label">基础代谢 BMR</text>
+					<text class="metric-value">{{ bmrText }}</text>
+				</view>
+				<view class="metric-row">
+					<text class="metric-label">每日总消耗 TDEE</text>
+					<text class="metric-value accent">{{ tdeeText }}</text>
+				</view>
+				<view class="metric-row">
+					<text class="metric-label">活动消耗</text>
+					<text class="metric-value">{{ activityText }}</text>
+				</view>
+			</view>
+			<view class="card" v-else>
+				<text class="empty-text">填完性别、年龄、身高、体重后显示结果</text>
+			</view>
+
+			<view class="card" v-if="hasResult">
+				<text class="card-title">不同活动水平</text>
+				<view class="tdee-row" v-for="(row, index) in tdeeRows" :key="index">
+					<text class="tdee-label" :style="row.highlight ? 'color:#007AFF' : 'color:#666666'">{{ row.label }}</text>
+					<text class="tdee-value" :style="row.highlight ? 'color:#007AFF' : 'color:#333333'">{{ row.text }}</text>
+				</view>
+				<text class="hint-text">计算公式：Mifflin-St Jeor，结果为估算值，仅供参考。</text>
+			</view>
+		</view>
+	</scroll-view>
+</template>
+
+<script setup>
+	import { BMR_ACTIVITIES, BMR_GENDERS, ActivityLevel, BmrResult, TdeeRow, calculateBmr } from './lib.uts'
+	import { formatFixed } from '../../../common/format.uts'
+
+	let genderLabels = ref<string[]>([])
+	let genderIndex = ref(0)
+	let activityLabels = ref<string[]>([])
+	let activityIndex = ref(1)
+	let ageInput = ref('')
+	let heightInput = ref('')
+	let weightInput = ref('')
+	let hasResult = ref(false)
+	let bmrText = ref('')
+	let tdeeText = ref('')
+	let activityText = ref('')
+	let tdeeRows = ref<TdeeRow[]>([])
+
+	// 选项对象在模块里只建一次，页面只存下标
+	function initOptions() {
+		const gLabels: string[] = []
+		for (let i = 0; i < BMR_GENDERS.length; i++) {
+			gLabels.push(BMR_GENDERS[i].label)
+		}
+		genderLabels.value = gLabels
+		const aLabels: string[] = []
+		for (let i = 0; i < BMR_ACTIVITIES.length; i++) {
+			aLabels.push(BMR_ACTIVITIES[i].label)
+		}
+		activityLabels.value = aLabels
+	}
+
+	function parseInput(text: string): number {
+		if (text == '') {
+			return -1
+		}
+		return parseFloat(text)
+	}
+
+	function sanitizeDecimal(raw: string): string {
+		let out = ''
+		let hasDot = false
+		for (let i = 0; i < raw.length; i++) {
+			const c = raw.substr(i, 1)
+			if (c >= '0' && c <= '9') {
+				out += c
+			} else if (c == '.' && !hasDot && out.length > 0) {
+				hasDot = true
+				out += c
+			}
+		}
+		return out
+	}
+
+	function sanitizeInteger(raw: string): string {
+		let out = ''
+		for (let i = 0; i < raw.length; i++) {
+			const c = raw.substr(i, 1)
+			if (c >= '0' && c <= '9') {
+				out += c
+			}
+		}
+		return out
+	}
+
+	function recalc() {
+		const age = parseInput(ageInput.value)
+		const height = parseInput(heightInput.value)
+		const weight = parseInput(weightInput.value)
+		const result = calculateBmr(BMR_GENDERS[genderIndex.value].code, age, height, weight,
+			BMR_ACTIVITIES[activityIndex.value].code)
+		if (result == null) {
+			hasResult.value = false
+			bmrText.value = ''
+			tdeeText.value = ''
+			activityText.value = ''
+			tdeeRows.value = []
+			return
+		}
+		renderResult(result)
+	}
+
+	// result 已确认有效，这里只做展示映射
+	function renderResult(result: BmrResult) {
+		hasResult.value = true
+		bmrText.value = formatFixed(result.bmr, 1) + ' 千卡 / 天'
+		tdeeText.value = formatFixed(result.tdee(), 1) + ' 千卡 / 天'
+		activityText.value = formatFixed(result.activityCalories(), 1) + ' 千卡 / 天'
+		const values = result.tdeeByActivity()
+		const rows: TdeeRow[] = []
+		for (let i = 0; i < BMR_ACTIVITIES.length; i++) {
+			const activity: ActivityLevel = BMR_ACTIVITIES[i]
+			rows.push({
+				label: activity.label,
+				text: formatFixed(values[i], 1) + ' 千卡',
+				highlight: activity.code == result.activityCode
+			})
+		}
+		tdeeRows.value = rows
+	}
+
+	function selectGender(index: number) {
+		genderIndex.value = index
+		recalc()
+	}
+
+	function onAgeInput(event: UniInputEvent) {
+		ageInput.value = sanitizeInteger(event.detail.value)
+		recalc()
+	}
+
+	function onHeightInput(event: UniInputEvent) {
+		heightInput.value = sanitizeDecimal(event.detail.value)
+		recalc()
+	}
+
+	function onWeightInput(event: UniInputEvent) {
+		weightInput.value = sanitizeDecimal(event.detail.value)
+		recalc()
+	}
+
+	function onActivityChange(event: UniPickerChangeEvent) {
+		activityIndex.value = event.detail.value as number
+		recalc()
+	}
+
+	initOptions()
+	recalc()
+</script>
+
+<style>
+	.page {
+		flex: 1;
+		background-color: #F8F8F8;
+	}
+
+	.container {
+		padding: 24rpx;
+	}
+
+	.card {
+		background-color: #FFFFFF;
+		border-radius: 16rpx;
+		padding: 24rpx;
+		margin-bottom: 24rpx;
+	}
+
+	.card-title {
+		display: block;
+		font-size: 30rpx;
+		font-weight: bold;
+		color: #333333;
+		margin-bottom: 8rpx;
+	}
+
+	.field-row {
+		flex-direction: row;
+		align-items: center;
+		margin-top: 16rpx;
+	}
+
+	.field-label {
+		width: 96rpx;
+		font-size: 28rpx;
+		color: #666666;
+	}
+
+	.input-box {
+		flex: 1;
+		height: 76rpx;
+		background-color: #F7F8FA;
+		border-radius: 12rpx;
+		padding: 0 20rpx;
+		font-size: 30rpx;
+		color: #333333;
+	}
+
+	.unit-suffix {
+		font-size: 26rpx;
+		color: #888888;
+		margin-left: 16rpx;
+	}
+
+	.segments {
+		flex-direction: row;
+		flex: 1;
+	}
+
+	.segment {
+		flex: 1;
+		height: 76rpx;
+		align-items: center;
+		justify-content: center;
+		background-color: #F7F8FA;
+		border-radius: 12rpx;
+		margin-right: 16rpx;
+	}
+
+	.segment-text {
+		font-size: 28rpx;
+	}
+
+	.pick-box {
+		flex: 1;
+		flex-direction: row;
+		align-items: center;
+		justify-content: space-between;
+		height: 76rpx;
+		background-color: #F7F8FA;
+		border-radius: 12rpx;
+		padding: 0 20rpx;
+	}
+
+	.pick-text {
+		font-size: 26rpx;
+		color: #333333;
+	}
+
+	.pick-arrow {
+		font-size: 24rpx;
+		color: #999999;
+	}
+
+	.metric-row {
+		flex-direction: row;
+		align-items: center;
+		justify-content: space-between;
+		padding: 16rpx 0;
+		border-bottom-width: 1rpx;
+		border-bottom-style: solid;
+		border-bottom-color: #F0F0F0;
+	}
+
+	.metric-label {
+		font-size: 28rpx;
+		color: #666666;
+	}
+
+	.metric-value {
+		font-size: 32rpx;
+		font-weight: bold;
+		color: #333333;
+	}
+
+	.accent {
+		color: #007AFF;
+	}
+
+	.tdee-row {
+		flex-direction: row;
+		align-items: center;
+		justify-content: space-between;
+		padding: 14rpx 0;
+	}
+
+	.tdee-label {
+		flex: 1;
+		font-size: 26rpx;
+	}
+
+	.tdee-value {
+		font-size: 28rpx;
+		font-weight: bold;
+	}
+
+	.empty-text {
+		font-size: 28rpx;
+		color: #999999;
+	}
+
+	.hint-text {
+		display: block;
+		font-size: 24rpx;
+		color: #999999;
+		line-height: 36rpx;
+		margin-top: 16rpx;
+	}
+</style>

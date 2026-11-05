@@ -1,0 +1,507 @@
+<template>
+	<scroll-view class="page">
+		<view class="container">
+			<!-- 常见参照物：点一下直接代入 -->
+			<view class="card" v-if="sampleLabels.length > 0">
+				<view class="card-head" @click="toggleSamples">
+					<text class="card-title">常见{{ catalogName }}</text>
+					<text class="head-action">{{ samplesExpanded ? '收起' : '展开' }}</text>
+				</view>
+				<view class="chips" v-if="samplesExpanded">
+					<view class="chip" v-for="(label, index) in sampleLabels" :key="index" hover-class="chip-hover"
+						@click="applySample(index)">
+						<text class="chip-text">{{ label }}</text>
+					</view>
+				</view>
+			</view>
+
+			<!-- 输入 -->
+			<view class="card">
+				<text class="card-title">输入</text>
+				<view class="field-row">
+					<text class="field-label">数值</text>
+					<input class="input-box" type="digit" placeholder="0" :value="valueInput" @input="onValueInput" />
+					<text class="unit-suffix">{{ fromSymbol }}</text>
+				</view>
+				<view class="field-row" v-if="splitsBySystem">
+					<text class="field-label">体系</text>
+					<picker mode="selector" :range="systemTexts" :value="systemIndex" @change="onSystemChange">
+						<view class="pick-box">
+							<text class="pick-text">{{ systemTexts[systemIndex] }}</text>
+							<text class="pick-arrow">▾</text>
+						</view>
+					</picker>
+				</view>
+				<view class="field-row">
+					<text class="field-label">单位</text>
+					<picker mode="selector" :range="unitTexts" :value="unitIndex" @change="onUnitChange">
+						<view class="pick-box">
+							<text class="pick-text">{{ unitTexts[unitIndex] }}</text>
+							<text class="pick-arrow">▾</text>
+						</view>
+					</picker>
+				</view>
+				<text class="unit-note" v-if="fromNote != ''">{{ fromNote }}</text>
+			</view>
+
+			<!-- 结果 -->
+			<view class="card" v-if="hasAmount">
+				<text class="card-title">换算结果</text>
+				<view class="result-head">
+					<text class="result-value">{{ amountText }}</text>
+					<text class="result-unit">{{ fromLabel }}</text>
+				</view>
+				<view class="tabs" v-if="splitsBySystem">
+					<view class="tab" v-for="(label, index) in systemTexts" :key="index"
+						@click="selectTab(index)">
+						<text class="tab-text" :style="index == tabIndex ? 'color:#007AFF' : 'color:#666666'">{{ label }}</text>
+					</view>
+				</view>
+				<view class="result-row" v-for="(row, index) in resultRows" :key="index" hover-class="result-hover"
+					@click="copyRow(index)">
+					<text class="row-label" :style="row.highlight ? 'color:#007AFF' : 'color:#666666'">{{ row.label }}</text>
+					<text class="row-value" :style="row.highlight ? 'color:#007AFF' : 'color:#333333'">{{ row.text }}</text>
+					<text class="row-symbol">{{ row.symbol }}</text>
+				</view>
+				<text class="tip-text">基准单位：{{ baseName }}；点击任意一行可复制结果</text>
+			</view>
+			<view class="card" v-else>
+				<text class="empty-text">输入数值后显示全部单位的换算结果</text>
+			</view>
+		</view>
+	</scroll-view>
+</template>
+
+<script setup>
+	import { MeasureCatalog, MeasureSample, MeasureUnit, ConvertRow, systemLabelOf } from './catalog.uts'
+	import { CONVERT_CATALOGS, catalogById } from './catalogs.uts'
+	import { formatNumber, trimNumber } from '../../../common/format.uts'
+
+	// 当前单位表（onLoad 按 ?id= 切换，未识别时用第一套，保证页面总能打开）
+	let catalog: MeasureCatalog = CONVERT_CATALOGS[0]
+	// 当前输入单位用 id 记录，避免把类实例放进响应式状态
+	let fromId: string = ''
+
+	let catalogName = ref('')
+	let baseName = ref('')
+	let sampleLabels = ref<string[]>([])
+	let samplesExpanded = ref(true)
+	let systemTexts = ref<string[]>([])
+	let systemIndex = ref(0)
+	let splitsBySystem = ref(false)
+	let unitTexts = ref<string[]>([])
+	let unitIds = ref<string[]>([])
+	let unitIndex = ref(0)
+	let valueInput = ref('1')
+	let fromLabel = ref('')
+	let fromSymbol = ref('')
+	let fromNote = ref('')
+	let tabIndex = ref(0)
+	let hasAmount = ref(false)
+	let amountText = ref('')
+	let resultRows = ref<ConvertRow[]>([])
+
+	// 当前输入单位；配置异常时退回默认单位
+	function fromUnit(): MeasureUnit {
+		const unit = catalog.unitById(fromId)
+		if (unit != null) {
+			return unit
+		}
+		return catalog.defaultUnit()
+	}
+
+	// 体系在 catalog.systems 中的下标（选择器与结果页签共用）
+	function systemIndexOf(systemId: string): number {
+		for (let i = 0; i < catalog.systems.length; i++) {
+			if (catalog.systems[i] == systemId) {
+				return i
+			}
+		}
+		return 0
+	}
+
+	// 重新计算选择器选项、单位说明等派生状态
+	function refreshUnits() {
+		const unit = fromUnit()
+		const list = splitsBySystem.value ? catalog.unitsOf(unit.system) : catalog.units
+		const texts: string[] = []
+		const ids: string[] = []
+		let index = 0
+		for (let i = 0; i < list.length; i++) {
+			const item = list[i]
+			texts.push(item.label + '（' + item.symbol + '）')
+			ids.push(item.id)
+			if (item.id == unit.id) {
+				index = i
+			}
+		}
+		unitTexts.value = texts
+		unitIds.value = ids
+		unitIndex.value = index
+		fromLabel.value = unit.label
+		fromSymbol.value = unit.symbol
+		fromNote.value = unit.note
+		systemIndex.value = systemIndexOf(unit.system)
+	}
+
+	// 读输入框数值，空值或非法值返回 null
+	function parseAmount(): number | null {
+		if (valueInput.value == '') {
+			return null
+		}
+		const amount = parseFloat(valueInput.value)
+		if (!isFinite(amount)) {
+			return null
+		}
+		return amount
+	}
+
+	function rebuildRows() {
+		const amount = parseAmount()
+		if (amount == null) {
+			hasAmount.value = false
+			amountText.value = ''
+			resultRows.value = []
+			return
+		}
+		renderRows(fromUnit(), amount)
+	}
+
+	// amount 已确认有效，这里把每个单位的结果换算出来
+	function renderRows(unit: MeasureUnit, amount: number) {
+		hasAmount.value = true
+		amountText.value = formatNumber(amount, 10)
+		let list = catalog.units
+		if (splitsBySystem.value) {
+			list = catalog.unitsOf(catalog.systems[tabIndex.value])
+		}
+		const rows: ConvertRow[] = []
+		for (let i = 0; i < list.length; i++) {
+			const target = list[i]
+			const converted = catalog.convert(amount, unit, target)
+			let text = '—'
+			if (converted != null) {
+				text = formatNumber(converted, 10)
+			}
+			rows.push({ label: target.label, symbol: target.symbol, text: text, highlight: target.id == unit.id })
+		}
+		resultRows.value = rows
+	}
+
+	// 切换单位表（页面创建时先调一次，onLoad 再按 ?id= 确认真实类型）
+	function applyCatalog(id: string, withTitle: boolean) {
+		const found = catalogById(id)
+		if (found != null) {
+			catalog = found
+		}
+		fromId = catalog.defaultUnit().id
+		splitsBySystem.value = catalog.splitsBySystem()
+		const texts: string[] = []
+		for (let i = 0; i < catalog.systems.length; i++) {
+			texts.push(systemLabelOf(catalog.systems[i]))
+		}
+		systemTexts.value = texts
+		catalogName.value = catalog.name
+		baseName.value = catalog.baseName
+		tabIndex.value = systemIndexOf(catalog.defaultUnit().system)
+		const labels: string[] = []
+		for (let i = 0; i < catalog.samples.length; i++) {
+			const sample: MeasureSample = catalog.samples[i]
+			const unit = catalog.unitOfSample(sample)
+			if (unit != null) {
+				labels.push(sample.label + ' ' + trimNumber(sample.value) + ' ' + unit.symbol)
+			}
+		}
+		sampleLabels.value = labels
+		samplesExpanded.value = true
+		refreshUnits()
+		rebuildRows()
+		if (withTitle) {
+			uni.setNavigationBarTitle({ title: catalog.name + '换算' })
+		}
+	}
+
+	function toggleSamples() {
+		samplesExpanded.value = !samplesExpanded.value
+	}
+
+	// 点参照物：把数值与单位一起代入
+	function applySample(index: number) {
+		if (index >= catalog.samples.length) {
+			return
+		}
+		const sample = catalog.samples[index]
+		const unit = catalog.unitOfSample(sample)
+		if (unit == null) {
+			return
+		}
+		fromId = unit.id
+		valueInput.value = trimNumber(sample.value)
+		refreshUnits()
+		rebuildRows()
+	}
+
+	// 只保留数字、一个小数点和开头的负号（温度可能是负数）
+	function sanitizeDecimal(raw: string): string {
+		let out = ''
+		let hasDot = false
+		for (let i = 0; i < raw.length; i++) {
+			const c = raw.substr(i, 1)
+			if (c >= '0' && c <= '9') {
+				out += c
+			} else if (c == '-' && out.length == 0) {
+				out += c
+			} else if (c == '.' && !hasDot && out.length > 0) {
+				hasDot = true
+				out += c
+			}
+		}
+		return out
+	}
+
+	function onValueInput(event: UniInputEvent) {
+		valueInput.value = sanitizeDecimal(event.detail.value)
+		rebuildRows()
+	}
+
+	function onUnitChange(event: UniPickerChangeEvent) {
+		const index = event.detail.value as number
+		if (index < 0 || index >= unitIds.value.length) {
+			return
+		}
+		fromId = unitIds.value[index]
+		refreshUnits()
+		rebuildRows()
+	}
+
+	// 切体系：自动选中该体系下的第一个单位
+	function onSystemChange(event: UniPickerChangeEvent) {
+		const index = event.detail.value as number
+		if (index < 0 || index >= catalog.systems.length) {
+			return
+		}
+		const list = catalog.unitsOf(catalog.systems[index])
+		if (list.length > 0) {
+			fromId = list[0].id
+		}
+		refreshUnits()
+		rebuildRows()
+	}
+
+	function selectTab(index: number) {
+		tabIndex.value = index
+		rebuildRows()
+	}
+
+	function copyRow(index: number) {
+		const rows = resultRows.value
+		if (index < 0 || index >= rows.length) {
+			return
+		}
+		const row = rows[index]
+		uni.setClipboardData({
+			data: row.text + ' ' + row.label,
+			success: () => {
+				uni.showToast({ title: '已复制 ' + row.text, icon: 'none' })
+			}
+		})
+	}
+
+	onLoad((options: OnLoadOptions) => {
+		applyCatalog(options['id'] ?? '', true)
+	})
+
+	applyCatalog('', false)
+</script>
+
+<style>
+	.page {
+		flex: 1;
+		background-color: #F8F8F8;
+	}
+
+	.container {
+		padding: 24rpx;
+	}
+
+	.card {
+		background-color: #FFFFFF;
+		border-radius: 16rpx;
+		padding: 24rpx;
+		margin-bottom: 24rpx;
+	}
+
+	.card-head {
+		flex-direction: row;
+		align-items: center;
+		justify-content: space-between;
+	}
+
+	.card-title {
+		font-size: 30rpx;
+		font-weight: bold;
+		color: #333333;
+	}
+
+	.head-action {
+		font-size: 26rpx;
+		color: #007AFF;
+	}
+
+	.chips {
+		flex-direction: row;
+		flex-wrap: wrap;
+		margin-top: 16rpx;
+	}
+
+	.chip {
+		background-color: #F2F4F8;
+		border-radius: 999rpx;
+		padding: 10rpx 20rpx;
+		margin: 0 12rpx 12rpx 0;
+	}
+
+	.chip-hover {
+		background-color: #E3E8F0;
+	}
+
+	.chip-text {
+		font-size: 24rpx;
+		color: #555555;
+	}
+
+	.field-row {
+		flex-direction: row;
+		align-items: center;
+		margin-top: 16rpx;
+	}
+
+	.field-label {
+		width: 96rpx;
+		font-size: 28rpx;
+		color: #666666;
+	}
+
+	.input-box {
+		flex: 1;
+		height: 76rpx;
+		background-color: #F7F8FA;
+		border-radius: 12rpx;
+		padding: 0 20rpx;
+		font-size: 30rpx;
+		color: #333333;
+	}
+
+	.unit-suffix {
+		font-size: 28rpx;
+		color: #888888;
+		margin-left: 16rpx;
+	}
+
+	.pick-box {
+		flex-direction: row;
+		align-items: center;
+		justify-content: space-between;
+		height: 76rpx;
+		background-color: #F7F8FA;
+		border-radius: 12rpx;
+		padding: 0 20rpx;
+	}
+
+	.pick-text {
+		font-size: 28rpx;
+		color: #333333;
+	}
+
+	.pick-arrow {
+		font-size: 24rpx;
+		color: #999999;
+	}
+
+	.unit-note {
+		display: block;
+		font-size: 24rpx;
+		color: #999999;
+		line-height: 36rpx;
+		margin-top: 16rpx;
+	}
+
+	.result-head {
+		flex-direction: row;
+		align-items: baseline;
+		margin-top: 16rpx;
+	}
+
+	.result-value {
+		font-size: 52rpx;
+		font-weight: bold;
+		color: #007AFF;
+	}
+
+	.result-unit {
+		font-size: 26rpx;
+		color: #888888;
+		margin-left: 12rpx;
+	}
+
+	.tabs {
+		flex-direction: row;
+		margin-top: 20rpx;
+	}
+
+	.tab {
+		padding: 10rpx 24rpx;
+		margin-right: 16rpx;
+		background-color: #F2F4F8;
+		border-radius: 999rpx;
+	}
+
+	.tab-text {
+		font-size: 26rpx;
+	}
+
+	.result-row {
+		flex-direction: row;
+		align-items: center;
+		padding: 18rpx 12rpx;
+		margin-top: 8rpx;
+		border-radius: 12rpx;
+		background-color: #FAFBFC;
+	}
+
+	.result-hover {
+		background-color: #EFF3F8;
+	}
+
+	.row-label {
+		width: 160rpx;
+		font-size: 26rpx;
+	}
+
+	.row-value {
+		flex: 1;
+		font-size: 30rpx;
+		font-weight: bold;
+		text-align: right;
+	}
+
+	.row-symbol {
+		width: 110rpx;
+		font-size: 24rpx;
+		color: #999999;
+		text-align: right;
+	}
+
+	.empty-text {
+		font-size: 28rpx;
+		color: #999999;
+	}
+
+	.tip-text {
+		display: block;
+		font-size: 24rpx;
+		color: #999999;
+		line-height: 36rpx;
+		margin-top: 16rpx;
+	}
+</style>

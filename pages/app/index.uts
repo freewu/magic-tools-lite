@@ -4,26 +4,38 @@ export type AppItem = {
 	name: string
 	path: string
 	date: string
+	// 页面参数（不含 ?），如 'id=distance'；无参数留空字符串
+	query: string
 }
 
 export const appList: AppItem[] = [
-	{ name: '人民币大写', path: 'rmb-converter/rmb-converter', date: '2023.11.07' },
-	{ name: 'BMI 计算', path: 'bmi/bmi', date: '2023.11.11' },
-	{ name: '2024 放假', path: 'holiday2024/holiday2024', date: '2023.12.14' },
-	{ name: '世界时间', path: 'world-time/world-time', date: '2023.11.15' },
-	{ name: '模糊昵称', path: 'fuzzy-nickname/fuzzy-nickname', date: '2026.09.09' },
-	{ name: '个人所得税', path: 'income-tax/income-tax', date: '2026.09.09' },
-	{ name: '房贷计算器', path: 'mortgage/mortgage', date: '2026.09.09' },
-	{ name: '复利计算器', path: 'compound-interest/compound-interest', date: '2026.09.09' },
-	{ name: '日期天干地支', path: 'ganzhi/ganzhi', date: '2026.09.09' },
-	{ name: '安全期计算', path: 'safe-period/safe-period', date: '2026.09.09' },
-	{ name: '预产期计算', path: 'due-date/due-date', date: '2026.09.09' },
-	{ name: '利率计算', path: 'rate-calc/rate-calc', date: '2026.09.09' },
-	{ name: '历史朝代', path: 'dynasties/dynasties', date: '2026.09.09' },
-	{ name: '退休年龄', path: 'retirement-age/retirement-age', date: '2026.09.09' },
-	{ name: '退休金计算', path: 'pension/pension', date: '2026.09.09' },
-	{ name: '抽奖转盘', path: 'lucky-wheel/lucky-wheel', date: '2026.09.09' },
-	{ name: '血型遗传', path: 'blood-type/blood-type', date: '2026.09.09' },
-	{ name: '车牌城市', path: 'plate-city/plate-city', date: '2026.09.09' },
-	{ name: '身份证号码解析', path: 'id-card/id-card', date: '2026.09.09' }
+	{ name: '人民币大写', path: 'rmb-converter/rmb-converter', date: '2023.11.07', query: '' },
+	{ name: 'BMI 计算', path: 'bmi/bmi', date: '2023.11.11', query: '' },
+	{ name: '2024 放假', path: 'holiday2024/holiday2024', date: '2023.12.14', query: '' },
+	{ name: '世界时间', path: 'world-time/world-time', date: '2023.11.15', query: '' },
+	{ name: '模糊昵称', path: 'fuzzy-nickname/fuzzy-nickname', date: '2026.09.09', query: '' },
+	{ name: '个人所得税', path: 'income-tax/income-tax', date: '2026.09.09', query: '' },
+	{ name: '房贷计算器', path: 'mortgage/mortgage', date: '2026.09.09', query: '' },
+	{ name: '复利计算器', path: 'compound-interest/compound-interest', date: '2026.09.09', query: '' },
+	{ name: '日期天干地支', path: 'ganzhi/ganzhi', date: '2026.09.09', query: '' },
+	{ name: '安全期计算', path: 'safe-period/safe-period', date: '2026.09.09', query: '' },
+	{ name: '预产期计算', path: 'due-date/due-date', date: '2026.09.09', query: '' },
+	{ name: '利率计算', path: 'rate-calc/rate-calc', date: '2026.09.09', query: '' },
+	{ name: '历史朝代', path: 'dynasties/dynasties', date: '2026.09.09', query: '' },
+	{ name: '退休年龄', path: 'retirement-age/retirement-age', date: '2026.09.09', query: '' },
+	{ name: '退休金计算', path: 'pension/pension', date: '2026.09.09', query: '' },
+	{ name: '抽奖转盘', path: 'lucky-wheel/lucky-wheel', date: '2026.09.09', query: '' },
+	{ name: '血型遗传', path: 'blood-type/blood-type', date: '2026.09.09', query: '' },
+	{ name: '车牌城市', path: 'plate-city/plate-city', date: '2026.09.09', query: '' },
+	{ name: '身份证号码解析', path: 'id-card/id-card', date: '2026.09.09', query: '' },
+	{ name: '长度换算', path: 'convert/convert', date: '2026.11.06', query: 'id=distance' },
+	{ name: '面积换算', path: 'convert/convert', date: '2026.11.06', query: 'id=area' },
+	{ name: '容量换算', path: 'convert/convert', date: '2026.11.06', query: 'id=volume' },
+	{ name: '重量换算', path: 'convert/convert', date: '2026.11.06', query: 'id=weight' },
+	{ name: '温度换算', path: 'convert/convert', date: '2026.11.06', query: 'id=temperature' },
+	{ name: '热量换算', path: 'convert/convert', date: '2026.11.06', query: 'id=energy' },
+	{ name: '压力换算', path: 'convert/convert', date: '2026.11.06', query: 'id=pressure' },
+	{ name: '速度换算', path: 'convert/convert', date: '2026.11.06', query: 'id=speed' },
+	{ name: '基础代谢', path: 'bmr/bmr', date: '2026.11.06', query: '' },
+	{ name: '时薪计算', path: 'hourly/hourly', date: '2026.11.06', query: '' }
 ]

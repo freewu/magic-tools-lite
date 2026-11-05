@@ -1,0 +1,161 @@
+// 基础代谢（BMR）与每日总消耗（TDEE）：纯逻辑，不依赖界面。
+//
+// 公式用 Mifflin-St Jeor：
+//   男：10 × 体重(kg) + 6.25 × 身高(cm) − 5 × 年龄 + 5
+//   女：10 × 体重(kg) + 6.25 × 身高(cm) − 5 × 年龄 − 161
+// 性别 / 活动水平都写成对象（GenderOption / ActivityLevel），
+// 界面只按这些对象渲染选择器，加减档位不用改页面。
+
+// 性别：男女只在常数项上不同
+export class GenderOption {
+	// 稳定标识，用于选择器回查
+	code: string = ''
+	// 显示名
+	label: string = ''
+	// 公式里的常数项（男 +5，女 −161）
+	offset: number = 0
+
+	constructor(code: string, label: string, offset: number) {
+		this.code = code
+		this.label = label
+		this.offset = offset
+	}
+}
+
+export const BMR_GENDERS: GenderOption[] = [
+	new GenderOption('male', '男', 5),
+	new GenderOption('female', '女', -161)
+]
+
+// 活动水平：TDEE = BMR × 系数
+export class ActivityLevel {
+	code: string = ''
+	label: string = ''
+	// 乘在 BMR 上的活动系数
+	factor: number = 1
+
+	constructor(code: string, label: string, factor: number) {
+		this.code = code
+		this.label = label
+		this.factor = factor
+	}
+}
+
+export const BMR_ACTIVITIES: ActivityLevel[] = [
+	new ActivityLevel('sedentary', '久坐（几乎不动）', 1.2),
+	new ActivityLevel('light', '轻度活动（每周 1–3 次）', 1.375),
+	new ActivityLevel('moderate', '中度活动（每周 3–5 次）', 1.55),
+	new ActivityLevel('active', '高强度（每周 6–7 次）', 1.725),
+	new ActivityLevel('very_active', '极高强度（体力工作 + 训练）', 1.9)
+]
+
+// 按标识查性别，找不到返回 null
+export function genderByCode(code: string): GenderOption | null {
+	for (let i = 0; i < BMR_GENDERS.length; i++) {
+		if (BMR_GENDERS[i].code == code) {
+			return BMR_GENDERS[i]
+		}
+	}
+	return null
+}
+
+// 按标识查活动水平，找不到返回 null
+export function activityByCode(code: string): ActivityLevel | null {
+	for (let i = 0; i < BMR_ACTIVITIES.length; i++) {
+		if (BMR_ACTIVITIES[i].code == code) {
+			return BMR_ACTIVITIES[i]
+		}
+	}
+	return null
+}
+
+// 一次计算的结果（同时记住当时的输入，便于结果卡片回显）
+export class BmrResult {
+	// 基础代谢（千卡 / 天）
+	bmr: number = 0
+	genderCode: string = ''
+	// 年龄（整岁）
+	age: number = 0
+	// 身高（厘米）
+	heightCm: number = 0
+	// 体重（千克）
+	weightKg: number = 0
+	// 当前选中的活动水平
+	activityCode: string = ''
+
+	constructor(bmr: number, genderCode: string, age: number, heightCm: number, weightKg: number, activityCode: string) {
+		this.bmr = bmr
+		this.genderCode = genderCode
+		this.age = age
+		this.heightCm = heightCm
+		this.weightKg = weightKg
+		this.activityCode = activityCode
+	}
+
+	// 某个活动水平下的每日总消耗
+	tdeeOf(activity: ActivityLevel): number {
+		return this.bmr * activity.factor
+	}
+
+	// 当前活动水平的每日总消耗
+	tdee(): number {
+		const activity = activityByCode(this.activityCode)
+		if (activity == null) {
+			return this.bmr
+		}
+		return this.tdeeOf(activity)
+	}
+
+	// 日常活动带来的额外消耗（TDEE − BMR）
+	activityCalories(): number {
+		return this.tdee() - this.bmr
+	}
+
+	// 五种活动水平下的每日总消耗，顺序同 BMR_ACTIVITIES
+	tdeeByActivity(): number[] {
+		const out: number[] = []
+		for (let i = 0; i < BMR_ACTIVITIES.length; i++) {
+			out.push(this.tdeeOf(BMR_ACTIVITIES[i]))
+		}
+		return out
+	}
+}
+
+// 不同活动水平的一行结果（纯展示数据，避免把类实例放进响应式状态）
+export type TdeeRow = {
+	label: string
+	text: string
+	highlight: boolean
+}
+
+// 计算基础代谢；体重 0–500kg、年龄 1–120 岁、身高 30–300cm 之外返回 null。
+// 身高小于 3 时按「米」理解（如 1.75），与 BMI 工具一致。
+export function calculateBmr(genderCode: string, age: number, height: number, weightKg: number,
+	activityCode: string): BmrResult | null {
+	if (!isFinite(weightKg) || weightKg <= 0 || weightKg > 500) {
+		return null
+	}
+	if (!isFinite(age)) {
+		return null
+	}
+	const years = Math.round(age)
+	if (years < 1 || years > 120) {
+		return null
+	}
+	if (!isFinite(height) || height <= 0) {
+		return null
+	}
+	const cm = height < 3 ? height * 100 : height
+	if (cm < 30 || cm > 300) {
+		return null
+	}
+	const gender = genderByCode(genderCode)
+	if (gender == null) {
+		return null
+	}
+	const bmr = 10 * weightKg + 6.25 * cm - 5 * years + gender.offset
+	if (!isFinite(bmr) || bmr <= 0) {
+		return null
+	}
+	return new BmrResult(bmr, genderCode, years, cm, weightKg, activityCode)
+}

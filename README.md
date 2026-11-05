@@ -26,6 +26,9 @@
 - 血型遗传（ABO 遗传概率估算）
 - 车牌城市（省份简称 + 字母查归属地）
 - 身份证号码解析（18 位校验位 / 出生 / 性别）
+- 单位换算 8 件套（长度 / 面积 / 容量 / 重量 / 温度 / 热量 / 压力 / 速度；公制 / 英制 / 市制分组、常见参照物一键代入、点击结果复制）
+- 基础代谢（Mifflin-St Jeor 公式：BMR + 各活动水平 TDEE）
+- 时薪计算（双休 / 大小周 / 996 / 995，时薪 / 日薪 / 月工时 + 历史记录对比）
 - 二维码生成（开发中，占位页）
 
 ## 项目结构
@@ -60,7 +63,11 @@
 │       ├── blood-type        # 血型遗传（lib.uts）
 │       ├── plate-city        # 车牌城市（lib.uts / data.uts）
 │       ├── id-card           # 身份证号码解析（lib.uts）
+│       ├── convert           # 单位换算（catalog.uts 数据模型 / catalogs.uts 8 套数据 / convert.uvue 通用页）
+│       ├── bmr               # 基础代谢（lib.uts）
+│       ├── hourly            # 时薪计算（lib.uts，含本地历史记录）
 │       └── qrcode          # 二维码（占位）
+├── common              # 公共模块（format.uts：数字 / 金额格式化）
 ├── scripts            # justfile 配套脚本（HBuilderX 定位 / 项目自检）
 └── static             # tabBar 图标（8 张 PNG）
 ```

@@ -1,7 +1,7 @@
 <template>
 	<scroll-view class="page">
 		<view class="grid">
-			<view class="app-item" v-for="app in appList" :key="app.path" hover-class="app-item-hover" @click="openApp(app.path)">
+			<view class="app-item" v-for="app in appList" :key="app.name" hover-class="app-item-hover" @click="openApp(app)">
 				<text class="app-name">{{ app.name }}</text>
 				<text class="app-date">{{ app.date }}</text>
 			</view>
@@ -11,11 +11,15 @@
 </template>
 
 <script setup>
-	import { appList } from '../app/index.uts'
+	import { appList, AppItem } from '../app/index.uts'
 
-	const openApp = (path: string) => {
+	const openApp = (app: AppItem) => {
+		let url = '/pages/app/' + app.path
+		if (app.query != '') {
+			url = url + '?' + app.query
+		}
 		uni.navigateTo({
-			url: '/pages/app/' + path
+			url: url
 		})
 	}
 </script>

@@ -143,6 +143,24 @@
 			"style": {
 				"navigationBarTitleText": "身份证号码解析"
 			}
+		},
+		{
+			"path": "pages/app/convert/convert",
+			"style": {
+				"navigationBarTitleText": "单位换算"
+			}
+		},
+		{
+			"path": "pages/app/bmr/bmr",
+			"style": {
+				"navigationBarTitleText": "基础代谢"
+			}
+		},
+		{
+			"path": "pages/app/hourly/hourly",
+			"style": {
+				"navigationBarTitleText": "时薪计算"
+			}
 		}
 	],
 	"globalStyle": {
