@@ -61,10 +61,48 @@
 │       ├── plate-city        # 车牌城市（lib.uts / data.uts）
 │       ├── id-card           # 身份证号码解析（lib.uts）
 │       └── qrcode          # 二维码（占位）
+├── scripts            # justfile 配套脚本（HBuilderX 定位 / 项目自检）
 └── static             # tabBar 图标（8 张 PNG）
 ```
 
-## 运行方式
+## 快速开始（just）
+
+项目使用 [just](https://github.com/casey/just) 统一管理常用命令。
+
+前置条件：
+
+- 安装 [just](https://github.com/casey/just#installation)；
+- 安装 HBuilderX（uni-app x 版）与 Node.js；
+- 若 HBuilderX 不在常见安装目录，设置环境变量 `HBUILDERX_HOME` 指向 HBuilderX 根目录（含 `cli.exe`），或 `HBUILDERX_CLI` 直接指向 `cli.exe`。
+
+```shell
+just                 # 列出全部命令
+just doctor          # 检查 just / HBuilderX / node / git 环境
+just open            # 启动 HBuilderX 并打开本项目
+
+just run-web         # 运行到 Web（可传浏览器：just run-web Chrome）
+just run-android     # 运行到 Android
+just run-harmony     # 运行到 HarmonyOS
+just run-ios         # 运行到 iOS
+# 通用形式：just launch web|app-android|app-harmony|app-ios [-- 额外参数]
+
+just publish-web     # 发行 Web（unpackage/dist/build/web）
+just publish-wgt app-android  # 制作 wgt 资源包（可用于 app-ios / app-harmony）
+just pack android --android.packagename com.example.app --android.androidpacktype 1  # 云打包
+just pack-harmony    # HarmonyOS 本地打包
+
+just logcat app-android    # 查看运行日志
+just devices android       # 查看设备列表
+just screenshot app-android shot.png  # 截图
+
+just check           # 结构自检（路由 / 图标 / text 颜色 / import 路径）
+just clean           # 清理 unpackage 构建产物
+just commit "feat: xxx"  # git add -A + commit + push
+```
+
+> `just` 的 `launch`/`run-*` 默认以纯 CLI 模式运行，会自动启动 HBuilderX；需要 IDE 界面接管时加 `--ui true`。
+
+## 运行方式（HBuilderX 图形界面）
 
 使用 **HBuilderX（uni-app x 版）** 打开本目录：
 
