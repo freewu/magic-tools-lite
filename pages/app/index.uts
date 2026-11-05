@@ -37,5 +37,6 @@ export const appList: AppItem[] = [
 	{ name: '压力换算', path: 'convert/convert', date: '2026.11.06', query: 'id=pressure' },
 	{ name: '速度换算', path: 'convert/convert', date: '2026.11.06', query: 'id=speed' },
 	{ name: '基础代谢', path: 'bmr/bmr', date: '2026.11.06', query: '' },
-	{ name: '时薪计算', path: 'hourly/hourly', date: '2026.11.06', query: '' }
+	{ name: '时薪计算', path: 'hourly/hourly', date: '2026.11.06', query: '' },
+	{ name: '二维码生成', path: 'qrcode/qrcode', date: '2026.11.06', query: '' }
 ]
