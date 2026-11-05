@@ -76,7 +76,7 @@
 - 若 HBuilderX 不在常见安装目录，设置环境变量 `HBUILDERX_HOME` 指向 HBuilderX 根目录（含 `cli.exe`），或 `HBUILDERX_CLI` 直接指向 `cli.exe`。
 
 ```shell
-just                 # 列出全部命令
+just                 # 显示全部命令说明（按 环境 / 运行 / 发行 / 维护 分组）
 just doctor          # 检查 just / HBuilderX / node / git 环境
 just open            # 启动 HBuilderX 并打开本项目
 

@@ -4,7 +4,7 @@
 # HBuilderX 路径会自动探测，也可用 HBUILDERX_HOME / HBUILDERX_CLI 环境变量指定。
 #
 # 请在项目根目录执行 just（脚本中的项目路径基于当前工作目录）。
-# 直接执行 just 即可查看全部命令。
+# 直接执行 just 即打印全部命令说明（分组排版，内容来自本文件各命令的注释与 [group]）。
 
 set shell := ["bash", "-uc"]
 
@@ -14,11 +14,15 @@ hbx := `bash scripts/find-hbuilderx.sh`
 # 传给 HBuilderX CLI 的项目绝对路径（Windows 风格，兼容 WSL / Git Bash / Windows）
 project_win := if os() == "windows" { justfile_directory() } else { `(wslpath -w "$PWD" 2>/dev/null || pwd)` }
 
-# 列出所有命令
+# ---------------------------------------------------------------- 环境
+
+# 显示全部命令说明（默认）
+[group('环境')]
 default:
-	@"{{ just_executable() }}" --list
+	@bash scripts/just-help.sh "{{ just_executable() }}"
 
 # 自检工具链、HBuilderX 路径与 git 状态
+[group('环境')]
 doctor:
 	@echo "项目目录   : {{ justfile_directory() }}"
 	@echo "HBuilderX : {{ if hbx == "" { "未找到（请设置 HBUILDERX_HOME / HBUILDERX_CLI）" } else { hbx } }}"
@@ -34,76 +38,101 @@ _ready:
 	@"{{ hbx }}" open
 
 # 用 HBuilderX 打开本项目
+[group('环境')]
 open: _ready
 	@"{{ hbx }}" project open --path "{{ project_win }}"
 
 # 查看 HBuilderX 已导入的项目
+[group('环境')]
 projects: _ready
 	@"{{ hbx }}" project list
 
-# 运行到指定平台：just launch web|app-android|app-harmony|app-ios [额外参数]
+# ---------------------------------------------------------------- 运行 / 调试
+
+# 运行到指定平台：web / app-android / app-harmony / app-ios（额外参数原样透传）
+[group('运行 / 调试')]
 launch platform="web" *args: _ready
 	@set -- {{ args }}; [ "${1:-}" = "--" ] && shift; exec "{{ hbx }}" launch {{ platform }} --project "{{ project_win }}" "$@"
 
 # 运行到 Web（browser 可选 Built / Chrome / Edge / Safari / Firefox）
+[group('运行 / 调试')]
 run-web browser="Built": _ready
 	@"{{ hbx }}" launch web --project "{{ project_win }}" --browser "{{ browser }}"
 
 # 运行到 Android
+[group('运行 / 调试')]
 run-android: (launch "app-android")
 
 # 运行到 HarmonyOS
+[group('运行 / 调试')]
 run-harmony: (launch "app-harmony")
 
 # 运行到 iOS
+[group('运行 / 调试')]
 run-ios: (launch "app-ios")
 
-# 发行 Web（产物：unpackage/dist/build/web）
-publish-web: _ready
-	@"{{ hbx }}" publish web --project "{{ project_win }}"
-
-# 制作 wgt 资源包：just publish-wgt [app-android|app-ios|app-harmony]
-publish-wgt platform="app-android": _ready
-	@"{{ hbx }}" publish {{ platform }} --type wgt --project "{{ project_win }}"
-
-# 生成本地打包资源（appResource）：just publish-resource [app-android|app-ios]
-publish-resource platform="app-android": _ready
-	@"{{ hbx }}" publish {{ platform }} --type appResource --project "{{ project_win }}"
-
-# 生成 HarmonyOS 本地打包资源
-publish-harmony-resource: _ready
-	@"{{ hbx }}" publish app-harmony --type appResource --project "{{ project_win }}"
-
-# 云打包：just pack android|ios [打包参数，见 README]
-pack platform="android" *args: _ready
-	@set -- {{ args }}; [ "${1:-}" = "--" ] && shift; exec "{{ hbx }}" pack --project "{{ project_win }}" --platform "{{ platform }}" "$@"
-
-# HarmonyOS 本地打包
-pack-harmony: _ready
-	@"{{ hbx }}" pack app-harmony --project "{{ project_win }}"
-
-# 查看运行日志：just logcat app-android|app-harmony|app-ios|web [deviceId]
+# 查看运行日志（平台同上，可追加 deviceId）
+[group('运行 / 调试')]
 logcat platform="app-android" deviceId="": _ready
 	@"{{ hbx }}" logcat {{ platform }} --project "{{ project_win }}" {{ if deviceId != "" { "--deviceId " + deviceId } else { "" } }}
 
-# 列出设备：just devices android|ios-iPhone|ios-simulator|app-harmony
+# 列出设备：android / ios-iPhone / ios-simulator / app-harmony
+[group('运行 / 调试')]
 devices platform="android": _ready
 	@"{{ hbx }}" devices list --platform "{{ platform }}"
 
 # 截图到项目根目录
+[group('运行 / 调试')]
 screenshot platform="app-android" file="shot.png": _ready
 	@"{{ hbx }}" screencap {{ platform }} --project "{{ project_win }}" --saveFile "{{ project_win }}/{{ file }}"
 
+# ---------------------------------------------------------------- 发行 / 打包
+
+# 发行 Web（产物：unpackage/dist/build/web）
+[group('发行 / 打包')]
+publish-web: _ready
+	@"{{ hbx }}" publish web --project "{{ project_win }}"
+
+# 制作 wgt 资源包（默认 app-android，可选 app-ios / app-harmony）
+[group('发行 / 打包')]
+publish-wgt platform="app-android": _ready
+	@"{{ hbx }}" publish {{ platform }} --type wgt --project "{{ project_win }}"
+
+# 生成本地打包资源 appResource（默认 app-android，可选 app-ios）
+[group('发行 / 打包')]
+publish-resource platform="app-android": _ready
+	@"{{ hbx }}" publish {{ platform }} --type appResource --project "{{ project_win }}"
+
+# 生成 HarmonyOS 本地打包资源
+[group('发行 / 打包')]
+publish-harmony-resource: _ready
+	@"{{ hbx }}" publish app-harmony --type appResource --project "{{ project_win }}"
+
+# 云打包：android / ios（打包参数见 README）
+[group('发行 / 打包')]
+pack platform="android" *args: _ready
+	@set -- {{ args }}; [ "${1:-}" = "--" ] && shift; exec "{{ hbx }}" pack --project "{{ project_win }}" --platform "{{ platform }}" "$@"
+
+# HarmonyOS 本地打包
+[group('发行 / 打包')]
+pack-harmony: _ready
+	@"{{ hbx }}" pack app-harmony --project "{{ project_win }}"
+
+# ---------------------------------------------------------------- 维护
+
 # 结构自检（页面路由 / tabBar 图标 / text 颜色 / import 路径）
+[group('维护')]
 check:
 	@node scripts/check.mjs
 
 # 清理构建产物（unpackage）
+[group('维护')]
 clean:
 	rm -rf unpackage
 	@echo "已清理 unpackage"
 
-# 提交并推送：just commit "提交信息"
+# 提交并推送（add -A + commit + push）
+[group('维护')]
 commit message:
 	@git add -A
 	@if git diff --cached --quiet; then echo "没有需要提交的变更"; else git commit -m "{{ message }}" && git push; fi
