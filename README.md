@@ -77,7 +77,7 @@
 
 ```shell
 just                 # 显示全部命令说明（按 环境 / 运行 / 发行 / 维护 分组）
-just doctor          # 检查 just / HBuilderX / node / git 环境
+just doctor          # 检查 just / HBuilderX / node / git 环境（含 HarmonyOS 工具链）
 just open            # 启动 HBuilderX 并打开本项目
 
 just run-web         # 运行到 Web（可传浏览器：just run-web Chrome）
@@ -101,6 +101,17 @@ just commit "feat: xxx"  # git add -A + commit + push
 ```
 
 > `just` 的 `launch`/`run-*` 默认以纯 CLI 模式运行，会自动启动 HBuilderX；需要 IDE 界面接管时加 `--ui true`。
+
+### HarmonyOS 工具链（DevEco Studio）
+
+`run-harmony` / `pack-harmony` 依赖 HBuilderX 的 `harmony.devTools.path`，它必须指向 **DevEco Studio 安装目录**（含 `bin/devecostudio64.exe`、`tools/`、`sdk/`、`jbr/`）；指向 **HarmonyOS Command Line Tools**（只有 `bin/hvigorw.bat`、`sdk/`、`tool/`）会报 `Not found harmony toolchain`。
+
+```shell
+just harmony-check   # 校验 harmony.devTools.path 与所需文件是否齐全
+just doctor          # 同时输出该检查结果
+```
+
+修改位置：HBuilderX → 工具 → 设置 → 运行配置 → HarmonyOS 开发工具路径；或直接改 `%APPDATA%\HBuilder X\user\settings.json` 后重启 HBuilderX。
 
 ## 运行方式（HBuilderX 图形界面）
 

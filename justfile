@@ -26,16 +26,26 @@ default:
 doctor:
 	@echo "项目目录   : {{ justfile_directory() }}"
 	@echo "HBuilderX : {{ if hbx == "" { "未找到（请设置 HBUILDERX_HOME / HBUILDERX_CLI）" } else { hbx } }}"
+	@bash scripts/check-harmony.sh
 	@echo "just      : $("{{ just_executable() }}" --version)"
 	@echo "node      : $(node -v 2>/dev/null || echo 未安装)"
 	@echo "git       : $(git --version)"
 	@echo ""
 	@git status --short --branch
 
+# 检查 HarmonyOS 工具链（harmony.devTools.path 指向 DevEco Studio 安装目录）
+[group('环境')]
+harmony-check:
+	@bash scripts/check-harmony.sh --require
+
 # 启动 HBuilderX（未运行时）
 _ready:
 	@if [ -z "{{ hbx }}" ]; then echo "未找到 HBuilderX CLI：请设置 HBUILDERX_HOME 或 HBUILDERX_CLI"; exit 1; fi
 	@"{{ hbx }}" open
+
+# 启动 HBuilderX 并确认 HarmonyOS 工具链可用（run-harmony / pack-harmony 前置）
+_ready-harmony: _ready
+	@bash scripts/check-harmony.sh --require
 
 # 用 HBuilderX 打开本项目
 [group('环境')]
@@ -65,7 +75,7 @@ run-android: (launch "app-android")
 
 # 运行到 HarmonyOS
 [group('运行 / 调试')]
-run-harmony: (launch "app-harmony")
+run-harmony: _ready-harmony (launch "app-harmony")
 
 # 运行到 iOS
 [group('运行 / 调试')]
@@ -105,7 +115,7 @@ publish-resource platform="app-android": _ready
 
 # 生成 HarmonyOS 本地打包资源
 [group('发行 / 打包')]
-publish-harmony-resource: _ready
+publish-harmony-resource: _ready-harmony
 	@"{{ hbx }}" publish app-harmony --type appResource --project "{{ project_win }}"
 
 # 云打包：android / ios（打包参数见 README）
@@ -115,7 +125,7 @@ pack platform="android" *args: _ready
 
 # HarmonyOS 本地打包
 [group('发行 / 打包')]
-pack-harmony: _ready
+pack-harmony: _ready-harmony
 	@"{{ hbx }}" pack app-harmony --project "{{ project_win }}"
 
 # ---------------------------------------------------------------- 维护
