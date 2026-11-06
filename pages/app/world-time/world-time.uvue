@@ -2,12 +2,19 @@
 	<scroll-view class="page">
 		<view class="container">
 			<view class="card">
-				<text class="card-title">世界时间</text>
-				<text class="card-tip">显示为固定时区（UTC 偏移），未考虑夏令时，仅供参考。</text>
+				<view class="head-row">
+					<view class="head-text">
+						<text class="card-title">世界时间</text>
+						<text class="card-tip">显示为固定时区（UTC 偏移），未考虑夏令时，仅供参考。</text>
+					</view>
+					<view class="add-toggle" hover-class="add-toggle-hover" @click="toggleAddPanel">
+						<text class="add-toggle-text">{{ addPanelOpen ? '✕' : '+' }}</text>
+					</view>
+				</view>
 			</view>
 
-			<!-- 添加城市：常用城市选择 + 自定义 -->
-			<view class="card">
+			<!-- 添加城市：点右上角 + 展开 -->
+			<view class="card" v-if="addPanelOpen">
 				<text class="card-title">添加城市</text>
 				<picker v-if="addLabels.length > 0" class="pick" mode="selector" :range="addLabels" :value="0" @change="onPickCity">
 					<view class="pick-box" hover-class="pick-box-hover">
@@ -48,7 +55,7 @@
 			</view>
 
 			<view class="card" v-if="cities.length == 0">
-				<text class="empty-text">还没有城市，先在上面添加一个。</text>
+				<text class="empty-text">还没有城市，点右上角的 + 添加。</text>
 				<view class="restore-btn" hover-class="restore-btn-hover" @click="onRestoreDefault">
 					<text class="restore-btn-text">恢复默认城市</text>
 				</view>
@@ -87,6 +94,8 @@
 	let addOptions = ref<CityOption[]>([])
 	let addLabels = ref<string[]>([])
 
+	// 添加面板默认收起，点右上角 + 展开
+	let addPanelOpen = ref(false)
 	// 自定义城市输入
 	let customName = ref('')
 	let customOffset = ref('')
@@ -148,6 +157,10 @@
 		refreshTimes()
 	}
 
+	const toggleAddPanel = () => {
+		addPanelOpen.value = !addPanelOpen.value
+	}
+
 	const onCustomNameInput = (event: UniInputEvent) => {
 		customName.value = event.detail.value
 	}
@@ -180,8 +193,8 @@
 			uni.showToast({ title: '偏移需在 -12 ~ 14 之间', icon: 'none' })
 			return
 		}
+		// 同名城市直接视为已添加，不重复展示、也不提示
 		if (hasCity(cities.value, name)) {
-			uni.showToast({ title: '该城市已添加', icon: 'none' })
 			return
 		}
 		cities.value = appendCity(cities.value, name, '', offset)
@@ -189,7 +202,6 @@
 		customName.value = ''
 		customOffset.value = ''
 		refreshList()
-		uni.showToast({ title: '已添加 ' + name, icon: 'none' })
 	}
 
 	// 删除城市（确认后立即写入存储）
@@ -253,6 +265,36 @@
 		border-radius: 16rpx;
 		padding: 24rpx;
 		margin-bottom: 24rpx;
+	}
+
+	.head-row {
+		flex-direction: row;
+		align-items: flex-start;
+		justify-content: space-between;
+	}
+
+	.head-text {
+		flex: 1;
+		flex-direction: column;
+	}
+
+	.add-toggle {
+		width: 64rpx;
+		height: 64rpx;
+		margin-left: 16rpx;
+		align-items: center;
+		justify-content: center;
+		border-radius: 32rpx;
+	}
+
+	.add-toggle-hover {
+		background-color: #EBF2FF;
+	}
+
+	.add-toggle-text {
+		font-size: 44rpx;
+		font-weight: bold;
+		color: #007AFF;
 	}
 
 	.card-title {
