@@ -6,15 +6,51 @@
 				<text class="card-tip">显示为固定时区（UTC 偏移），未考虑夏令时，仅供参考。</text>
 			</view>
 
-			<view class="city-card" v-for="(name, index) in cityNames" :key="index">
-				<view class="city-info">
-					<text class="city-name">{{ name }}</text>
-					<text class="city-code">{{ cityCodes[index] }}</text>
-					<text class="city-offset">UTC{{ cityOffsets[index] >= 0 ? '+' : '' }}{{ cityOffsets[index] }}</text>
+			<!-- 添加城市：常用城市选择 + 自定义 -->
+			<view class="card">
+				<text class="card-title">添加城市</text>
+				<picker v-if="addLabels.length > 0" class="pick" mode="selector" :range="addLabels" :value="0" @change="onPickCity">
+					<view class="pick-box" hover-class="pick-box-hover">
+						<text class="pick-text">从常用城市选择</text>
+						<text class="pick-arrow">▾</text>
+					</view>
+				</picker>
+				<text class="card-tip" v-else>常用城市都已添加，可以在下面自定义。</text>
+
+				<view class="custom-row">
+					<input class="custom-name" type="text" maxlength="12" placeholder="城市名称" :value="customName"
+						@input="onCustomNameInput" />
+					<input class="custom-offset" type="text" maxlength="6" placeholder="偏移 8 / -5" :value="customOffset"
+						@input="onCustomOffsetInput" />
+					<view class="add-btn" hover-class="add-btn-hover" @click="onAddCustom">
+						<text class="add-btn-text">添加</text>
+					</view>
 				</view>
-				<view class="city-time-box">
+				<text class="card-tip">UTC 偏移按小时填写，可填小数：8、-5、5.5（UTC+5:30）。</text>
+			</view>
+
+			<!-- 时钟列表 -->
+			<view class="city-card" v-for="(city, index) in cities" :key="index">
+				<view class="city-head">
+					<view class="city-name-box">
+						<text class="city-name">{{ city.name }}</text>
+						<text class="city-code">{{ codeTexts[index] }}</text>
+					</view>
+					<view class="city-del" hover-class="city-del-hover" @click="onDeleteCity(index)">
+						<text class="city-del-text">✕</text>
+					</view>
+				</view>
+				<view class="city-body">
 					<text class="city-time">{{ timeLines[index] }}</text>
-					<text class="city-date">{{ dateLines[index] }}</text>
+					<text class="city-offset">{{ offsetTexts[index] }}</text>
+				</view>
+				<text class="city-date">{{ dateLines[index] }}</text>
+			</view>
+
+			<view class="card" v-if="cities.length == 0">
+				<text class="empty-text">还没有城市，先在上面添加一个。</text>
+				<view class="restore-btn" hover-class="restore-btn-hover" @click="onRestoreDefault">
+					<text class="restore-btn-text">恢复默认城市</text>
 				</view>
 			</view>
 		</view>
@@ -22,44 +58,176 @@
 </template>
 
 <script setup>
-	const cityNames: string[] = ['北京', '东京', '伦敦', '纽约', '悉尼']
-	const cityCodes: string[] = ['CST', 'JST', 'GMT', 'EST', 'AEDT']
-	const cityOffsets: number[] = [8, 9, 0, -5, 11]
-	const weekNames: string[] = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六']
+	import { CITY_CATALOG, CityOption } from './cities.uts'
+	import {
+		CityClock,
+		loadCities,
+		saveCities,
+		defaultCities,
+		hasCity,
+		appendCity,
+		removeCityAt,
+		filterOptions,
+		cityLabel,
+		codeTextOf,
+		formatOffset,
+		isKnownOffset,
+		timeTextOf,
+		dateTextOf
+	} from './lib.uts'
 
-	let timeLines = ref<string[]>(['--:--:--', '--:--:--', '--:--:--', '--:--:--', '--:--:--'])
-	let dateLines = ref<string[]>(['', '', '', '', ''])
+	// 时钟列表（首次进入是默认五城，之后完全以存储为准，删空也保持为空）
+	let cities = ref<CityClock[]>(loadCities())
+	// 与列表同下标的展示数据
+	let timeLines = ref<string[]>([])
+	let dateLines = ref<string[]>([])
+	let offsetTexts = ref<string[]>([])
+	let codeTexts = ref<string[]>([])
+	// 常用城市候选（已添加的不再出现）
+	let addOptions = ref<CityOption[]>([])
+	let addLabels = ref<string[]>([])
+
+	// 自定义城市输入
+	let customName = ref('')
+	let customOffset = ref('')
 
 	let timerId = 0
 
-	function pad2(num: number): string {
-		if (num < 10) {
-			return '0' + num
+	// 只保留数字、一个小数点和开头的负号
+	function sanitizeOffset(raw: string): string {
+		let out = ''
+		let hasDot = false
+		for (let i = 0; i < raw.length; i++) {
+			const c = raw.substr(i, 1)
+			if (c >= '0' && c <= '9') {
+				out += c
+			} else if (c == '-' && out.length == 0) {
+				out += c
+			} else if (c == '.' && !hasDot && out.length > 0 && out != '-') {
+				hasDot = true
+				out += c
+			}
 		}
-		return '' + num
+		return out
 	}
 
-	function refresh() {
-		const now = new Date()
+	// 每秒刷新各时区的时间与日期
+	function refreshTimes() {
+		const nowMs = new Date().getTime()
 		const times: string[] = []
 		const dates: string[] = []
-		for (let i = 0; i < cityNames.length; i++) {
-			const shifted = new Date(now.getTime() + cityOffsets[i] * 3600 * 1000)
-			const h = pad2(shifted.getUTCHours())
-			const m = pad2(shifted.getUTCMinutes())
-			const s = pad2(shifted.getUTCSeconds())
-			times.push(h + ':' + m + ':' + s)
-			dates.push(shifted.getUTCFullYear() + '-' + pad2(shifted.getUTCMonth() + 1) + '-' + pad2(shifted.getUTCDate()) + ' ' + weekNames[shifted.getUTCDay()])
+		for (let i = 0; i < cities.value.length; i++) {
+			const offset = cities.value[i].offset
+			times.push(timeTextOf(offset, nowMs))
+			dates.push(dateTextOf(offset, nowMs))
 		}
 		timeLines.value = times
 		dateLines.value = dates
 	}
 
+	// 列表变化后重建展示数据与选择器候选
+	function refreshList() {
+		const offsets: string[] = []
+		const codes: string[] = []
+		for (let i = 0; i < cities.value.length; i++) {
+			const city = cities.value[i]
+			offsets.push(formatOffset(city.offset))
+			codes.push(codeTextOf(city.code))
+		}
+		offsetTexts.value = offsets
+		codeTexts.value = codes
+
+		const options = filterOptions(CITY_CATALOG, cities.value)
+		const labels: string[] = []
+		for (let i = 0; i < options.length; i++) {
+			labels.push(cityLabel(options[i]))
+		}
+		addOptions.value = options
+		addLabels.value = labels
+
+		refreshTimes()
+	}
+
+	const onCustomNameInput = (event: UniInputEvent) => {
+		customName.value = event.detail.value
+	}
+
+	const onCustomOffsetInput = (event: UniInputEvent) => {
+		customOffset.value = sanitizeOffset(event.detail.value)
+	}
+
+	// 从常用城市里选一个加入
+	const onPickCity = (event: UniPickerChangeEvent) => {
+		const index = event.detail.value as number
+		if (index < 0 || index >= addOptions.value.length) {
+			return
+		}
+		const option = addOptions.value[index]
+		cities.value = appendCity(cities.value, option.name, option.code, option.offset)
+		saveCities(cities.value)
+		refreshList()
+	}
+
+	// 添加自定义城市
+	const onAddCustom = () => {
+		const name = customName.value.trim()
+		if (name == '') {
+			uni.showToast({ title: '请填写城市名称', icon: 'none' })
+			return
+		}
+		const offset = parseFloat(customOffset.value)
+		if (!isKnownOffset(offset)) {
+			uni.showToast({ title: '偏移需在 -12 ~ 14 之间', icon: 'none' })
+			return
+		}
+		if (hasCity(cities.value, name)) {
+			uni.showToast({ title: '该城市已添加', icon: 'none' })
+			return
+		}
+		cities.value = appendCity(cities.value, name, '', offset)
+		saveCities(cities.value)
+		customName.value = ''
+		customOffset.value = ''
+		refreshList()
+		uni.showToast({ title: '已添加 ' + name, icon: 'none' })
+	}
+
+	// 删除城市（确认后立即写入存储）
+	const onDeleteCity = (index: number) => {
+		if (index < 0 || index >= cities.value.length) {
+			return
+		}
+		const name = cities.value[index].name
+		uni.showModal({
+			title: '移除城市',
+			content: '确定移除 ' + name + ' 吗？',
+			success: (res) => {
+				if (!res.confirm) {
+					return
+				}
+				cities.value = removeCityAt(cities.value, index)
+				saveCities(cities.value)
+				refreshList()
+			}
+		})
+	}
+
+	// 全部删掉后可以一键回到默认五城
+	const onRestoreDefault = () => {
+		cities.value = defaultCities()
+		saveCities(cities.value)
+		refreshList()
+	}
+
+	refreshList()
+
 	onShow(() => {
-		refresh()
-		timerId = setInterval(() => {
-			refresh()
-		}, 1000)
+		refreshTimes()
+		if (timerId == 0) {
+			timerId = setInterval(() => {
+				refreshTimes()
+			}, 1000)
+		}
 	})
 
 	onHide(() => {
@@ -102,21 +270,137 @@
 		line-height: 36rpx;
 	}
 
-	.city-card {
+	.empty-text {
+		display: block;
+		font-size: 26rpx;
+		color: #999999;
+		line-height: 40rpx;
+	}
+
+	.restore-btn {
+		align-self: flex-start;
+		margin-top: 20rpx;
+		height: 72rpx;
+		padding-left: 28rpx;
+		padding-right: 28rpx;
+		background-color: #EBF2FF;
+		border-radius: 12rpx;
+		align-items: center;
+		justify-content: center;
+	}
+
+	.restore-btn-hover {
+		background-color: #DCE9FF;
+	}
+
+	.restore-btn-text {
+		font-size: 26rpx;
+		color: #007AFF;
+	}
+
+	/* ---------------- 添加城市 ---------------- */
+
+	.pick {
+		width: 100%;
+	}
+
+	.pick-box {
 		flex-direction: row;
 		align-items: center;
 		justify-content: space-between;
+		height: 80rpx;
+		margin-top: 16rpx;
+		background-color: #F7F8FA;
+		border-radius: 12rpx;
+		padding-left: 20rpx;
+		padding-right: 20rpx;
+	}
+
+	.pick-box-hover {
+		background-color: #EFF3F8;
+	}
+
+	.pick-text {
+		font-size: 28rpx;
+		color: #333333;
+	}
+
+	.pick-arrow {
+		font-size: 24rpx;
+		color: #999999;
+	}
+
+	.custom-row {
+		flex-direction: row;
+		align-items: center;
+		margin-top: 16rpx;
+		margin-bottom: 12rpx;
+	}
+
+	.custom-name {
+		flex: 1;
+		height: 80rpx;
+		background-color: #F7F8FA;
+		border-radius: 12rpx;
+		padding-left: 20rpx;
+		padding-right: 20rpx;
+		font-size: 28rpx;
+		color: #333333;
+	}
+
+	.custom-offset {
+		width: 220rpx;
+		height: 80rpx;
+		margin-left: 16rpx;
+		background-color: #F7F8FA;
+		border-radius: 12rpx;
+		padding-left: 20rpx;
+		padding-right: 20rpx;
+		font-size: 28rpx;
+		color: #333333;
+	}
+
+	.add-btn {
+		height: 80rpx;
+		margin-left: 16rpx;
+		padding-left: 28rpx;
+		padding-right: 28rpx;
+		background-color: #007AFF;
+		border-radius: 12rpx;
+		align-items: center;
+		justify-content: center;
+	}
+
+	.add-btn-hover {
+		background-color: #0062CC;
+	}
+
+	.add-btn-text {
+		font-size: 28rpx;
+		color: #FFFFFF;
+	}
+
+	/* ---------------- 时钟卡片 ---------------- */
+
+	.city-card {
 		background-color: #FFFFFF;
 		border-radius: 16rpx;
 		padding-left: 28rpx;
 		padding-right: 28rpx;
-		padding-top: 24rpx;
-		padding-bottom: 24rpx;
+		padding-top: 22rpx;
+		padding-bottom: 22rpx;
 		margin-bottom: 20rpx;
 	}
 
-	.city-info {
-		flex-direction: column;
+	.city-head {
+		flex-direction: row;
+		align-items: center;
+		justify-content: space-between;
+	}
+
+	.city-name-box {
+		flex-direction: row;
+		align-items: center;
 	}
 
 	.city-name {
@@ -126,29 +410,48 @@
 	}
 
 	.city-code {
-		margin-top: 6rpx;
-		font-size: 24rpx;
+		margin-left: 12rpx;
+		font-size: 22rpx;
 		color: #666666;
 	}
 
-	.city-offset {
-		margin-top: 6rpx;
-		font-size: 22rpx;
-		color: #999999;
+	.city-del {
+		width: 60rpx;
+		height: 60rpx;
+		align-items: center;
+		justify-content: center;
 	}
 
-	.city-time-box {
-		flex-direction: column;
-		align-items: flex-end;
+	.city-del-hover {
+		background-color: #F2F3F5;
+		border-radius: 30rpx;
+	}
+
+	.city-del-text {
+		font-size: 28rpx;
+		color: #C0C4CC;
+	}
+
+	.city-body {
+		flex-direction: row;
+		align-items: baseline;
+		justify-content: space-between;
+		margin-top: 8rpx;
 	}
 
 	.city-time {
-		font-size: 48rpx;
+		font-size: 52rpx;
 		font-weight: bold;
 		color: #007AFF;
 	}
 
+	.city-offset {
+		font-size: 22rpx;
+		color: #999999;
+	}
+
 	.city-date {
+		display: block;
 		margin-top: 6rpx;
 		font-size: 22rpx;
 		color: #999999;
