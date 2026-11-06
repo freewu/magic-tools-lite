@@ -4,6 +4,8 @@
 // 例：bluefrog + 模糊 1 层 -> b҈l҈u҈e҈f҈r҈o҈g҈
 // 说明：组合符是否可见取决于展示端字体，本工具只负责在原文中插入字符。
 
+import { effectNames, strengthTexts, DEFAULT_NICKNAME, DEFAULT_EFFECT, DEFAULT_STRENGTH } from './data.uts'
+
 // 效果风格 -> 组合符池（按字符位置轮换取用，观感更自然）
 const POOLS: string[][] = [
 	// 0 模糊：经典 ҈ 风格（与样例一致）
@@ -61,4 +63,71 @@ export function fuzzyNickname(raw: string, effect: number, strength: number): st
 		pos += unit.length
 	}
 	return out
+}
+
+// ---------------------------------------------------------------- 上次输入
+
+const DRAFT_KEY = 'fuzzy-nickname-draft'
+
+// 上次的输入（昵称 + 效果 + 强度）
+export type FuzzyDraft = {
+	nickname: string
+	effect: number
+	strength: number
+}
+
+// 存储文本：昵称\neffect\nstrength（昵称里的换行与竖线不参与分隔，安全替换）
+export function fuzzyDraftText(draft: FuzzyDraft): string {
+	const nick = draft.nickname.split('\n').join(' ')
+	return nick + '\n' + draft.effect + '\n' + draft.strength
+}
+
+// 下标是否落在候选范围内（且为整数）
+function isKnownIndex(index: number, count: number): boolean {
+	if (!isFinite(index)) {
+		return false
+	}
+	if (Math.floor(index) != index) {
+		return false
+	}
+	return index >= 0 && index < count
+}
+
+// 读取上次输入；没存过、格式不对或字段越界时逐项回落默认值
+export function loadFuzzyDraft(): FuzzyDraft {
+	const draft: FuzzyDraft = {
+		nickname: DEFAULT_NICKNAME,
+		effect: DEFAULT_EFFECT,
+		strength: DEFAULT_STRENGTH
+	}
+	const raw = uni.getStorageSync(DRAFT_KEY)
+	if (raw == null) {
+		return draft
+	}
+	const text = raw as string
+	if (text == '') {
+		return draft
+	}
+	const parts = text.split('\n')
+	if (parts.length < 3) {
+		return draft
+	}
+	const nick = parts[0].trim()
+	if (nick != '') {
+		draft.nickname = nick
+	}
+	const effect = parseInt(parts[1])
+	if (isKnownIndex(effect, effectNames.length)) {
+		draft.effect = effect
+	}
+	const strength = parseInt(parts[2])
+	if (isKnownIndex(strength, strengthTexts.length)) {
+		draft.strength = strength
+	}
+	return draft
+}
+
+// 保存上次输入
+export function saveFuzzyDraft(draft: FuzzyDraft): void {
+	uni.setStorageSync(DRAFT_KEY, fuzzyDraftText(draft))
 }

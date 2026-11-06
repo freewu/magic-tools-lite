@@ -5,8 +5,8 @@
 			<view class="card">
 				<text class="card-title">昵称</text>
 				<view class="field-row">
-					<input class="name-input" maxlength="20" placeholder="请输入昵称，如 bluefrog"
-						:value="nickInput" @input="onNickInput" />
+					<input class="name-input" maxlength="20" placeholder="请输入昵称" :value="nickInput"
+						@input="onNickInput" />
 					<text v-if="showClear" class="clear-btn" @click="clearAll">×</text>
 				</view>
 				<view class="hint-row" v-if="nickInput != ''">
@@ -15,28 +15,23 @@
 				</view>
 			</view>
 
-			<!-- 效果设置 -->
+			<!-- 效果设置：效果与强度同一行切换 -->
 			<view class="card">
 				<text class="card-title">模糊效果</text>
-				<view class="field-row">
-					<text class="field-label">效果</text>
-					<picker mode="selector" :range="effectNames" :value="effectIndex" @change="onEffectChange">
-						<view class="pick-box">
-							<text class="pick-text">{{ effectNames[effectIndex] }}</text>
-							<text class="pick-arrow">▾</text>
-						</view>
-					</picker>
+				<view class="switch-row">
+					<text class="switch-label">效果</text>
+					<view class="seg-chip" :class="chipClass(effectIndex == eIndex)" v-for="(item, eIndex) in effectNames"
+						:key="'e' + eIndex"
+						@click="pickEffect(eIndex)">
+						<text class="chip-text" :class="chipTextClass(effectIndex == eIndex)">{{ item }}</text>
+					</view>
+					<text class="switch-label switch-label-gap">强度</text>
+					<view class="seg-chip" :class="chipClass(strengthIndex == sIndex)"
+						v-for="(item, sIndex) in strengthShortTexts" :key="'s' + sIndex" @click="pickStrength(sIndex)">
+						<text class="chip-text" :class="chipTextClass(strengthIndex == sIndex)">{{ item }}</text>
+					</view>
 				</view>
-				<view class="field-row">
-					<text class="field-label">强度</text>
-					<picker mode="selector" :range="strengthTexts" :value="strengthIndex" @change="onStrengthChange">
-						<view class="pick-box">
-							<text class="pick-text">{{ strengthTexts[strengthIndex] }}</text>
-							<text class="pick-arrow">▾</text>
-						</view>
-					</picker>
-				</view>
-				<text class="tip-text">「模糊」在每个字符后加 ҈（如 b҈l҈u҈e҈…）；「雪点」「雨点」分别在字符上方、下方叠加组合符，强度越高叠加越多。</text>
+				<text class="tip-text">「模糊」在每个字符后加 ҈（如 b҈l҈u҈e҈…）；「雪点」「雨点」分别在字符上方、下方叠加组合符，强度即每个字符叠加的层数（1~4 层）。</text>
 			</view>
 
 			<!-- 结果 -->
@@ -47,24 +42,54 @@
 				</view>
 				<text class="tip-text">共 {{ resultLength }} 个字符（含组合符）。轻点结果即可复制，实际观感取决于聊天软件字体对组合符的支持。</text>
 			</view>
+
+			<text class="tip-text page-tip">昵称、效果与强度会自动记住；把昵称留空后下次进入会回到默认昵称 bluefrog。</text>
 		</view>
 	</scroll-view>
 </template>
 
 <script setup>
-	import { effectNames, strengthTexts, DEFAULT_EFFECT, DEFAULT_STRENGTH } from './data.uts'
-	import { fuzzyNickname } from './lib.uts'
+	import { effectNames, strengthShortTexts } from './data.uts'
+	import { fuzzyNickname, loadFuzzyDraft, saveFuzzyDraft, fuzzyDraftText, FuzzyDraft } from './lib.uts'
+
+	// 上次输入（首次进入为默认值：bluefrog / 模糊 / 1 层）
+	let draft = loadFuzzyDraft()
+	let savedDraftText = fuzzyDraftText(draft)
 
 	// 输入
-	let nickInput = ref('')
-	let showClear = ref(false)
+	let nickInput = ref(draft.nickname)
+	let showClear = ref(draft.nickname != '')
 	// 选项
-	let effectIndex = ref(DEFAULT_EFFECT)
-	let strengthIndex = ref(DEFAULT_STRENGTH)
+	let effectIndex = ref(draft.effect)
+	let strengthIndex = ref(draft.strength)
 	// 结果
 	let resultVisible = ref(false)
 	let resultText = ref('')
 	let resultLength = ref(0)
+
+	// 选中的胶囊（效果与强度共用样式，只返回修饰类）
+	function chipClass(active: boolean): string {
+		return active ? 'seg-chip-on' : ''
+	}
+
+	function chipTextClass(active: boolean): string {
+		return active ? 'chip-text-on' : ''
+	}
+
+	// 记住上次输入（内容没变就不写存储）
+	function persistDraft() {
+		const next: FuzzyDraft = {
+			nickname: nickInput.value.trim(),
+			effect: effectIndex.value,
+			strength: strengthIndex.value
+		}
+		const text = fuzzyDraftText(next)
+		if (text == savedDraftText) {
+			return
+		}
+		savedDraftText = text
+		saveFuzzyDraft(next)
+	}
 
 	const onNickInput = (event: UniInputEvent) => {
 		nickInput.value = event.detail.value
@@ -72,14 +97,22 @@
 		recalc()
 	}
 
-	const onEffectChange = (event: UniPickerChangeEvent) => {
-		effectIndex.value = event.detail.value as number
+	const pickEffect = (index: number) => {
+		if (effectIndex.value == index) {
+			return
+		}
+		effectIndex.value = index
 		recalc()
+		persistDraft()
 	}
 
-	const onStrengthChange = (event: UniPickerChangeEvent) => {
-		strengthIndex.value = event.detail.value as number
+	const pickStrength = (index: number) => {
+		if (strengthIndex.value == index) {
+			return
+		}
+		strengthIndex.value = index
 		recalc()
+		persistDraft()
 	}
 
 	const clearAll = () => {
@@ -125,6 +158,14 @@
 			}
 		})
 	}
+
+	// 进页面就有结果（默认昵称可直接复制）
+	recalc()
+
+	// 离开页面时落盘最后一次输入
+	onHide(() => {
+		persistDraft()
+	})
 </script>
 
 <style>
@@ -156,12 +197,6 @@
 		margin-top: 20rpx;
 	}
 
-	.field-label {
-		width: 120rpx;
-		font-size: 28rpx;
-		color: #333333;
-	}
-
 	.name-input {
 		flex: 1;
 		height: 80rpx;
@@ -179,28 +214,49 @@
 		color: #909399;
 	}
 
-	.pick-box {
-		height: 60rpx;
-		padding-left: 24rpx;
-		padding-right: 16rpx;
+	/* 效果 / 强度 同一行切换 */
+	.switch-row {
+		flex-direction: row;
+		align-items: center;
+		margin-top: 20rpx;
+	}
+
+	.switch-label {
+		width: 52rpx;
+		font-size: 24rpx;
+		color: #909399;
+	}
+
+	.switch-label-gap {
+		margin-left: 16rpx;
+	}
+
+	.seg-chip {
+		height: 56rpx;
+		padding-left: 14rpx;
+		padding-right: 14rpx;
+		margin-left: 8rpx;
 		border-width: 1rpx;
 		border-style: solid;
 		border-color: #E5E5E5;
-		border-radius: 10rpx;
+		border-radius: 28rpx;
 		background-color: #F5F6F7;
-		flex-direction: row;
+		justify-content: center;
 		align-items: center;
 	}
 
-	.pick-text {
-		font-size: 28rpx;
+	.seg-chip-on {
+		border-color: #007AFF;
+		background-color: #007AFF;
+	}
+
+	.chip-text {
+		font-size: 24rpx;
 		color: #333333;
 	}
 
-	.pick-arrow {
-		margin-left: 12rpx;
-		font-size: 24rpx;
-		color: #909399;
+	.chip-text-on {
+		color: #FFFFFF;
 	}
 
 	.hint-row {
@@ -226,6 +282,11 @@
 		font-size: 24rpx;
 		color: #999999;
 		line-height: 36rpx;
+	}
+
+	.page-tip {
+		margin-top: 8rpx;
+		margin-bottom: 16rpx;
 	}
 
 	.result-box {
