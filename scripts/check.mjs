@@ -153,6 +153,14 @@ for (const file of sourceFiles) {
 	}
 }
 
+// 6. 模板 / 脚本中引用的 /static 资源必须存在
+for (const file of sourceFiles) {
+	const src = readFileSync(file, 'utf8')
+	for (const match of src.matchAll(/['"](\/static\/[^'"]+)['"]/g)) {
+		if (!existsSync(join(ROOT, match[1]))) error(`${rel(file)}：静态资源不存在 → ${match[1]}`)
+	}
+}
+
 // 输出结果
 if (warnings.length > 0) {
 	console.log(`⚠️  警告 ${warnings.length} 项`)

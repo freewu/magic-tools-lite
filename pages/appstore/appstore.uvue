@@ -5,7 +5,7 @@
 				:style="isPinned(app.name) ? 'border-color:#007AFF' : 'border-color:#E5E5E5'">
 				<view class="pin-row">
 					<view class="pin-btn" hover-class="pin-btn-hover" @click="onTogglePin(app)">
-						<text class="pin-icon" :style="isPinned(app.name) ? 'color:#007AFF' : 'color:#C4C8D0'">↑</text>
+						<image class="pin-icon" :src="pinIcon(app.name)" mode="aspectFit" />
 					</view>
 				</view>
 				<view class="app-body" hover-class="app-body-hover" @click="openApp(app)">
@@ -40,6 +40,11 @@
 
 	const isPinned = (name: string): boolean => {
 		return pinnedNames.value.indexOf(name) >= 0
+	}
+
+	// 置顶图钉：未置顶灰色、已置顶主题蓝（两张 PNG 由 scripts/gen-pin-icons.py 生成）
+	const pinIcon = (name: string): string => {
+		return isPinned(name) ? '/static/pin-blue.png' : '/static/pin-gray.png'
 	}
 
 	const onTogglePin = (app: AppItem) => {
@@ -100,10 +105,8 @@
 	}
 
 	.pin-icon {
-		font-size: 32rpx;
-		line-height: 34rpx;
-		font-weight: bold;
-		color: #C4C8D0;
+		width: 30rpx;
+		height: 30rpx;
 	}
 
 	.app-body {
