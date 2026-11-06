@@ -68,7 +68,7 @@
 				<text class="tip-text">{{ missText }}</text>
 			</view>
 
-			<text class="tip-text page-tip">收录常见 92 式号牌编排（以当地交管为准）；部分市合并、撤地设市或新发字母号段可能未及更新，仅供参考。</text>
+			<text class="tip-text page-tip">收录 92 式号牌编排，按各地交管现行规则整理（2026 年 2 月核对，共 356 个号段）；直辖市字母只表示发牌顺序，不区分城区。</text>
 		</view>
 	</scroll-view>
 </template>
