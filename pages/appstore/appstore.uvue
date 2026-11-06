@@ -1,12 +1,21 @@
 <template>
 	<scroll-view class="page">
 		<view class="grid">
-			<view class="app-item" v-for="(app, index) in appList" :key="app.name" hover-class="app-item-hover"
-				@click="openApp(app)">
-				<view class="app-icon" :style="'background-color:' + tintAt(index)">
-					<text class="app-icon-text">{{ app.icon }}</text>
+			<view class="app-item" v-for="app in displayList" :key="app.name"
+				:style="isPinned(app.name) ? 'border-color:#007AFF' : 'border-color:#E5E5E5'">
+				<view class="pin-row">
+					<view class="pin-btn" hover-class="pin-btn-hover"
+						:style="isPinned(app.name) ? 'background-color:#007AFF' : 'background-color:#F1F2F6'"
+						@click="onTogglePin(app)">
+						<text class="pin-icon" :style="isPinned(app.name) ? 'color:#FFFFFF' : 'color:#8A8F99'">📌</text>
+					</view>
 				</view>
-				<text class="app-name">{{ app.name }}</text>
+				<view class="app-body" hover-class="app-body-hover" @click="openApp(app)">
+					<view class="app-icon" :style="'background-color:' + tintAt(app.name)">
+						<text class="app-icon-text">{{ app.icon }}</text>
+					</view>
+					<text class="app-name">{{ app.name }}</text>
+				</view>
 			</view>
 		</view>
 		<text class="footer-tip">更多小工具开发中，敬请期待</text>
@@ -14,13 +23,30 @@
 </template>
 
 <script setup>
-	import { appList, AppItem } from '../app/index.uts'
+	import { AppItem } from '../app/index.uts'
+	import { loadPinnedNames, arrangeApps, togglePin } from './lib.uts'
 
-	// 图标底色按固定顺序循环取用，避免为每个应用单独配色
+	// 图标底色按应用名散列取用，置顶导致顺序变化时配色保持稳定
 	const tints: string[] = ['#EAF2FF', '#FFF1E8', '#E9F7EF', '#FDECF0', '#F0EBFF', '#E8F6F8']
 
-	const tintAt = (index: number): string => {
-		return tints[index % tints.length]
+	const tintAt = (name: string): string => {
+		let sum = 0
+		for (let i = 0; i < name.length; i++) {
+			sum += name.charCodeAt(i)
+		}
+		return tints[sum % tints.length]
+	}
+
+	let pinnedNames = ref<string[]>(loadPinnedNames())
+	let displayList = ref<AppItem[]>(arrangeApps(pinnedNames.value))
+
+	const isPinned = (name: string): boolean => {
+		return pinnedNames.value.indexOf(name) >= 0
+	}
+
+	const onTogglePin = (app: AppItem) => {
+		pinnedNames.value = togglePin(pinnedNames.value, app.name)
+		displayList.value = arrangeApps(pinnedNames.value)
 	}
 
 	const openApp = (app: AppItem) => {
@@ -49,18 +75,45 @@
 
 	.app-item {
 		width: 226rpx;
-		height: 168rpx;
+		height: 196rpx;
 		margin: 10rpx;
-		padding-top: 22rpx;
 		background-color: #FFFFFF;
 		border-width: 1rpx;
 		border-style: solid;
-		border-color: #E5E5E5;
 		border-radius: 16rpx;
-		align-items: center;
 	}
 
-	.app-item-hover {
+	.pin-row {
+		flex-direction: row;
+		justify-content: flex-end;
+		padding-top: 8rpx;
+		padding-right: 8rpx;
+	}
+
+	.pin-btn {
+		width: 40rpx;
+		height: 40rpx;
+		border-radius: 20rpx;
+		align-items: center;
+		justify-content: center;
+	}
+
+	.pin-btn-hover {
+		opacity: 0.6;
+	}
+
+	.pin-icon {
+		font-size: 20rpx;
+		color: #8A8F99;
+	}
+
+	.app-body {
+		flex: 1;
+		align-items: center;
+		justify-content: center;
+	}
+
+	.app-body-hover {
 		opacity: 0.7;
 	}
 

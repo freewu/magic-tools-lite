@@ -39,7 +39,7 @@
 ├── manifest.json       # 应用配置（uni-app x）
 ├── pages.json          # 页面路由与 tabBar 配置
 ├── pages
-│   ├── appstore        # 应用商店（tab 首页）
+│   ├── appstore        # 应用商店（tab 首页，支持置顶 / 取消置顶，lib.uts 存取置顶状态）
 │   ├── ad              # 广告页（tab，占位）
 │   ├── settings        # 设置页（tab：BMI 默认单位）
 │   ├── about           # 关于页（tab：应用说明 + 更新记录）
