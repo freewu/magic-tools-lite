@@ -46,7 +46,7 @@
 │   └── app
 │       ├── rmb-converter   # 人民币大写（lib.uts 为转换逻辑）
 │       ├── bmi             # BMI 计算（lib.uts / data.uts）
-│       ├── holiday2027     # 2027 放假（data.uts 数据）
+│       ├── holiday2027     # 2027 放假（data.uts 安排数据 / calendar.uts 日历网格与标注）
 │       ├── world-time      # 世界时间
 │       ├── fuzzy-nickname  # 模糊昵称（lib.uts / data.uts）
 │       ├── income-tax      # 个人所得税（lib.uts）

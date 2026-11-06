@@ -2,30 +2,71 @@
 	<view class="page-shell">
 		<scroll-view class="page">
 			<view class="container">
-				<view class="card holiday-card" v-for="(holiday, index) in holidays" :key="index">
-					<view class="holiday-head">
-						<view class="holiday-name-box">
-							<text class="holiday-name">{{ holiday.name }}</text>
-						</view>
-						<view class="holiday-days-box">
-							<text class="holiday-days">共 {{ holiday.days }} 天</text>
-						</view>
-					</view>
-
-					<view class="holiday-row">
-						<text class="meta-label">放假时间</text>
-						<text class="meta-value">{{ holiday.rangeText }}</text>
-					</view>
-
-					<view class="holiday-row">
-						<text class="meta-label">调休上班</text>
-						<view v-if="holiday.exchange.length > 0" class="exchange-list">
-							<view class="exchange-tag" v-for="(day, dayIndex) in holiday.exchange" :key="dayIndex">
-								<text class="exchange-text">{{ day }}</text>
+				<view class="main-row">
+					<!-- 月历：绿色 = 放假，红色 = 调休上班 -->
+					<view class="card calendar-card">
+						<view class="calendar-head">
+							<view class="nav-btn" hover-class="nav-btn-hover" @click="onPrev">
+								<text class="nav-text">‹</text>
+							</view>
+							<text class="month-title">{{ monthTitle }}</text>
+							<view class="nav-btn" hover-class="nav-btn-hover" @click="onNext">
+								<text class="nav-text">›</text>
 							</view>
 						</view>
-						<text v-else class="meta-value">无需调休</text>
+						<view class="week-row">
+							<view class="week-cell" v-for="(w, wi) in weekLabels" :key="wi">
+								<text class="week-text">{{ w }}</text>
+							</view>
+						</view>
+						<view class="days-wrap">
+							<view class="day-cell" v-for="(cell, ci) in cells" :key="ci">
+								<view class="day-box" :style="'background-color:' + cellBg(cell)">
+									<text class="day-num" :style="'color:' + cellColor(cell)">{{ cell.day }}</text>
+									<text v-if="cell.mark != ''" class="day-mark"
+										:style="'color:' + cellColor(cell)">{{ cell.mark }}</text>
+								</view>
+							</view>
+						</view>
+						<view class="legend-row">
+							<view class="legend-item">
+								<view class="legend-dot legend-dot-holiday"></view>
+								<text class="legend-text">放假</text>
+							</view>
+							<view class="legend-item legend-item-gap">
+								<view class="legend-dot legend-dot-workday"></view>
+								<text class="legend-text">调休上班</text>
+							</view>
+						</view>
 					</view>
+					<!-- 右侧节日 tab：点击跳到该节日的月份 -->
+					<view class="tab-col">
+						<view class="tab-item" v-for="(plan, pi) in holidays" :key="pi" hover-class="tab-item-hover"
+							:style="isActive(plan) ? 'background-color:#007AFF' : 'background-color:#FFFFFF'"
+							@click="onPick(plan)">
+							<text class="tab-text" :style="isActive(plan) ? 'color:#FFFFFF' : 'color:#555555'">{{ plan.name }}</text>
+						</view>
+					</view>
+				</view>
+
+				<view class="card" v-if="hasPlan">
+					<view class="card-head">
+						<text class="card-title">{{ planName }}</text>
+						<view class="days-box">
+							<text class="days-text">共 {{ planDays }} 天</text>
+						</view>
+					</view>
+					<view class="info-row">
+						<text class="info-label">放假时间</text>
+						<text class="info-value">{{ planRange }}</text>
+					</view>
+					<view class="info-row">
+						<text class="info-label">调休上班</text>
+						<text class="info-value">{{ planWork }}</text>
+					</view>
+				</view>
+				<view class="card" v-else>
+					<text class="empty-text">{{ emptyText }}</text>
 				</view>
 
 				<text class="source">※ {{ holidaySource }}</text>
@@ -37,7 +78,84 @@
 
 <script setup>
 	import AppMenu from '../../../components/app-menu.uvue'
-	import { holidays, holidaySource } from './data.uts'
+	import { HOLIDAY_YEAR, HolidayPlan, holidays, holidaySource } from './data.uts'
+	import { DayCell, WEEK_LABELS, buildMonthCells, monthOf, planInMonth, rangeTextOf, workdaysTextOf } from './calendar.uts'
+
+	const weekLabels: string[] = WEEK_LABELS
+	let currentMonth = ref(1)
+	let monthTitle = ref('')
+	let cells = ref<DayCell[]>([])
+
+	// 当前月份的节日详情（无节日的月份走空态提示）
+	let hasPlan = ref(false)
+	let planName = ref('')
+	let planDays = ref(0)
+	let planRange = ref('')
+	let planWork = ref('')
+	let emptyText = ref('本月没有节假日安排，可点右侧节日查看对应月份')
+
+	// 刷新月历与详情；月份限制在 1~12
+	function refresh(month: number) {
+		const m = month < 1 ? 1 : (month > 12 ? 12 : month)
+		currentMonth.value = m
+		cells.value = buildMonthCells(HOLIDAY_YEAR, m)
+		monthTitle.value = HOLIDAY_YEAR + ' 年 ' + m + ' 月'
+		const plan = planInMonth(m)
+		if (plan != null) {
+			hasPlan.value = true
+			planName.value = plan.name
+			planDays.value = plan.days
+			planRange.value = rangeTextOf(plan)
+			planWork.value = workdaysTextOf(plan)
+		} else {
+			hasPlan.value = false
+		}
+	}
+
+	const onPrev = () => {
+		refresh(currentMonth.value - 1)
+	}
+
+	const onNext = () => {
+		refresh(currentMonth.value + 1)
+	}
+
+	const isActive = (plan: HolidayPlan): boolean => {
+		return monthOf(plan.start) == currentMonth.value
+	}
+
+	const onPick = (plan: HolidayPlan) => {
+		refresh(monthOf(plan.start))
+	}
+
+	// 放假浅绿、调休上班浅红，补位格不填色
+	const cellBg = (cell: DayCell): string => {
+		if (!cell.inMonth) {
+			return 'transparent'
+		}
+		if (cell.state == 'holiday') {
+			return '#E7F7EE'
+		}
+		if (cell.state == 'workday') {
+			return '#FDECEC'
+		}
+		return 'transparent'
+	}
+
+	const cellColor = (cell: DayCell): string => {
+		if (!cell.inMonth) {
+			return '#CCCCCC'
+		}
+		if (cell.state == 'holiday') {
+			return '#1F9D55'
+		}
+		if (cell.state == 'workday') {
+			return '#D93025'
+		}
+		return '#333333'
+	}
+
+	refresh(1)
 </script>
 
 <style>
@@ -50,27 +168,169 @@
 		padding: 24rpx;
 	}
 
-	.holiday-card {
-		background-color: #FFFFFF;
-		border-radius: 16rpx;
-		padding: 24rpx;
+	.main-row {
+		flex-direction: row;
 		margin-bottom: 24rpx;
 	}
 
-	.holiday-head {
+	.card {
+		background-color: #FFFFFF;
+		border-radius: 16rpx;
+		padding: 24rpx;
+	}
+
+	.calendar-card {
+		flex: 1;
+		padding: 20rpx;
+	}
+
+	.calendar-head {
 		flex-direction: row;
 		align-items: center;
 		justify-content: space-between;
-		margin-bottom: 20rpx;
+		height: 56rpx;
 	}
 
-	.holiday-name {
+	.nav-btn {
+		width: 56rpx;
+		height: 56rpx;
+		align-items: center;
+		justify-content: center;
+		border-radius: 28rpx;
+	}
+
+	.nav-btn-hover {
+		background-color: #F0F3F8;
+	}
+
+	.nav-text {
 		font-size: 34rpx;
-		font-weight: bold;
+		line-height: 40rpx;
 		color: #007AFF;
 	}
 
-	.holiday-days-box {
+	.month-title {
+		font-size: 28rpx;
+		font-weight: bold;
+		color: #333333;
+	}
+
+	.week-row {
+		flex-direction: row;
+		margin-top: 8rpx;
+	}
+
+	.week-cell {
+		width: 14.28%;
+		height: 44rpx;
+		align-items: center;
+		justify-content: center;
+	}
+
+	.week-text {
+		font-size: 22rpx;
+		color: #999999;
+	}
+
+	.days-wrap {
+		flex-direction: row;
+		flex-wrap: wrap;
+	}
+
+	.day-cell {
+		width: 14.28%;
+		height: 80rpx;
+		padding: 3rpx;
+	}
+
+	.day-box {
+		flex: 1;
+		border-radius: 10rpx;
+		align-items: center;
+		justify-content: center;
+	}
+
+	.day-num {
+		font-size: 26rpx;
+		line-height: 30rpx;
+	}
+
+	.day-mark {
+		font-size: 16rpx;
+		line-height: 20rpx;
+	}
+
+	.legend-row {
+		flex-direction: row;
+		align-items: center;
+		margin-top: 12rpx;
+	}
+
+	.legend-item {
+		flex-direction: row;
+		align-items: center;
+	}
+
+	.legend-item-gap {
+		margin-left: 24rpx;
+	}
+
+	.legend-dot {
+		width: 18rpx;
+		height: 18rpx;
+		border-radius: 4rpx;
+	}
+
+	.legend-dot-holiday {
+		background-color: #E7F7EE;
+	}
+
+	.legend-dot-workday {
+		background-color: #FDECEC;
+	}
+
+	.legend-text {
+		margin-left: 8rpx;
+		font-size: 20rpx;
+		color: #999999;
+	}
+
+	.tab-col {
+		width: 150rpx;
+		margin-left: 16rpx;
+	}
+
+	.tab-item {
+		flex: 1;
+		border-radius: 12rpx;
+		align-items: center;
+		justify-content: center;
+		margin-bottom: 8rpx;
+	}
+
+	.tab-item-hover {
+		opacity: 0.8;
+	}
+
+	.tab-text {
+		font-size: 24rpx;
+		line-height: 30rpx;
+	}
+
+	.card-head {
+		flex-direction: row;
+		align-items: center;
+		justify-content: space-between;
+		margin-bottom: 16rpx;
+	}
+
+	.card-title {
+		font-size: 30rpx;
+		font-weight: bold;
+		color: #333333;
+	}
+
+	.days-box {
 		background-color: #EBF2FF;
 		border-radius: 20rpx;
 		padding-left: 20rpx;
@@ -80,55 +340,39 @@
 		justify-content: center;
 	}
 
-	.holiday-days {
+	.days-text {
 		font-size: 24rpx;
 		color: #007AFF;
 	}
 
-	.holiday-row {
+	.info-row {
 		flex-direction: row;
 		align-items: flex-start;
 		margin-top: 12rpx;
 	}
 
-	.meta-label {
+	.info-label {
 		width: 140rpx;
 		font-size: 26rpx;
 		color: #999999;
 	}
 
-	.meta-value {
+	.info-value {
 		flex: 1;
 		font-size: 26rpx;
-		color: #333333;
 		line-height: 40rpx;
+		color: #333333;
 	}
 
-	.exchange-list {
-		flex: 1;
-		flex-direction: row;
-		flex-wrap: wrap;
-	}
-
-	.exchange-tag {
-		background-color: #FFF3E0;
-		border-radius: 8rpx;
-		padding-left: 14rpx;
-		padding-right: 14rpx;
-		height: 40rpx;
-		margin-right: 12rpx;
-		margin-bottom: 8rpx;
-		align-items: center;
-		justify-content: center;
-	}
-
-	.exchange-text {
-		font-size: 22rpx;
-		color: #B26A00;
+	.empty-text {
+		font-size: 26rpx;
+		line-height: 40rpx;
+		color: #999999;
 	}
 
 	.source {
 		display: block;
+		margin-top: 20rpx;
 		font-size: 22rpx;
 		color: #BBBBBB;
 		line-height: 36rpx;

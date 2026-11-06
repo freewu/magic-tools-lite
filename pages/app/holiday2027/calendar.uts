@@ -1,0 +1,191 @@
+// 2027 放假页：日历网格、放假 / 调休标注与文案拼装
+
+import { holidays, HolidayPlan } from './data.uts'
+
+export const WEEK_LABELS: string[] = ['日', '一', '二', '三', '四', '五', '六']
+const WEEKDAY_NAMES: string[] = ['周日', '周一', '周二', '周三', '周四', '周五', '周六']
+const MONTH_DAYS: number[] = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
+
+export type DayCell = {
+	date: string
+	day: number
+	// 是否属于当前展示的月份（前后补位为 false）
+	inMonth: boolean
+	// 'holiday' 放假 / 'workday' 调休上班 / 'normal' 普通
+	state: string
+	// 日历格右下角标记：休 / 班 / 空
+	mark: string
+}
+
+function pad2(n: number): string {
+	return n < 10 ? '0' + n : '' + n
+}
+
+export function dateKey(year: number, month: number, day: number): string {
+	return '' + year + '-' + pad2(month) + '-' + pad2(day)
+}
+
+export function yearOf(date: string): number {
+	return parseInt(date.substr(0, 4))
+}
+
+export function monthOf(date: string): number {
+	return parseInt(date.substr(5, 2))
+}
+
+export function dayOf(date: string): number {
+	return parseInt(date.substr(8, 2))
+}
+
+export function daysInMonth(year: number, month: number): number {
+	if (month == 2) {
+		const leap = (year % 4 == 0 && year % 100 != 0) || year % 400 == 0
+		return leap ? 29 : 28
+	}
+	return MONTH_DAYS[month - 1]
+}
+
+// 萨基姆公式（0 = 周日），避免依赖时区的 Date 计算
+export function weekdayOf(year: number, month: number, day: number): number {
+	const offsets: number[] = [0, 3, 2, 5, 0, 3, 5, 1, 4, 6, 2, 4]
+	let y = year
+	if (month < 3) {
+		y = y - 1
+	}
+	return (y + Math.floor(y / 4) - Math.floor(y / 100) + Math.floor(y / 400) + offsets[month - 1] + day) % 7
+}
+
+export function weekdayTextOf(date: string): string {
+	return WEEKDAY_NAMES[weekdayOf(yearOf(date), monthOf(date), dayOf(date))]
+}
+
+// 全部放假日 / 调休上班日：日历逐格判定用 indexOf，避免字符串区间比较
+const holidayDates: string[] = []
+const workDates: string[] = []
+
+function collectDates() {
+	for (let i = 0; i < holidays.length; i++) {
+		const plan = holidays[i]
+		let y = yearOf(plan.start)
+		let m = monthOf(plan.start)
+		let d = dayOf(plan.start)
+		const endY = yearOf(plan.end)
+		const endM = monthOf(plan.end)
+		const endD = dayOf(plan.end)
+		while (y < endY || (y == endY && (m < endM || (m == endM && d <= endD)))) {
+			holidayDates.push(dateKey(y, m, d))
+			d = d + 1
+			if (d > daysInMonth(y, m)) {
+				d = 1
+				m = m + 1
+				if (m > 12) {
+					m = 1
+					y = y + 1
+				}
+			}
+		}
+		for (let k = 0; k < plan.workdays.length; k++) {
+			workDates.push(plan.workdays[k])
+		}
+	}
+}
+
+collectDates()
+
+export function dayStateOf(date: string): string {
+	if (workDates.indexOf(date) >= 0) {
+		return 'workday'
+	}
+	if (holidayDates.indexOf(date) >= 0) {
+		return 'holiday'
+	}
+	return 'normal'
+}
+
+function markOf(state: string): string {
+	if (state == 'holiday') {
+		return '休'
+	}
+	if (state == 'workday') {
+		return '班'
+	}
+	return ''
+}
+
+// 前后月份补位格：只显示日号，不参与节假日标注
+function padCell(date: string, day: number): DayCell {
+	return { date: date, day: day, inMonth: false, state: 'normal', mark: '' }
+}
+
+// 生成 6 行 x 7 列的月历（固定 42 格，切换月份时高度不跳动）
+export function buildMonthCells(year: number, month: number): DayCell[] {
+	const cells: DayCell[] = []
+	const firstWeekday = weekdayOf(year, month, 1)
+
+	let prevYear = year
+	let prevMonth = month - 1
+	if (prevMonth < 1) {
+		prevMonth = 12
+		prevYear = year - 1
+	}
+	const prevDays = daysInMonth(prevYear, prevMonth)
+	for (let i = firstWeekday - 1; i >= 0; i--) {
+		const day = prevDays - i
+		cells.push(padCell(dateKey(prevYear, prevMonth, day), day))
+	}
+
+	const dim = daysInMonth(year, month)
+	for (let day = 1; day <= dim; day++) {
+		const date = dateKey(year, month, day)
+		const state = dayStateOf(date)
+		cells.push({ date: date, day: day, inMonth: true, state: state, mark: markOf(state) })
+	}
+
+	let nextYear = year
+	let nextMonth = month + 1
+	if (nextMonth > 12) {
+		nextMonth = 1
+		nextYear = year + 1
+	}
+	let nextDay = 1
+	while (cells.length < 42) {
+		cells.push(padCell(dateKey(nextYear, nextMonth, nextDay), nextDay))
+		nextDay = nextDay + 1
+	}
+	return cells
+}
+
+// 该月对应的节日（按放假起始日归月）
+export function planInMonth(month: number): HolidayPlan | null {
+	for (let i = 0; i < holidays.length; i++) {
+		if (monthOf(holidays[i].start) == month) {
+			return holidays[i]
+		}
+	}
+	return null
+}
+
+function dayText(date: string): string {
+	return '' + monthOf(date) + '月' + dayOf(date) + '日（' + weekdayTextOf(date) + '）'
+}
+
+export function rangeTextOf(plan: HolidayPlan): string {
+	if (plan.start == plan.end) {
+		return dayText(plan.start)
+	}
+	return dayText(plan.start) + ' ~ ' + dayText(plan.end)
+}
+
+export function workdaysTextOf(plan: HolidayPlan): string {
+	if (plan.workdays.length == 0) {
+		return '无调休，正常休息'
+	}
+	let text = ''
+	for (let i = 0; i < plan.workdays.length; i++) {
+		if (i > 0) {
+			text = text + '、'
+		}
+		text = text + dayText(plan.workdays[i])
+	}
+	return text
+}
