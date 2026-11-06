@@ -1,7 +1,15 @@
-// BMI 计算的业务逻辑与默认单位存取
+// BMI 计算的业务逻辑、默认单位与上次输入（草稿）的存取
+
+import { lengthUnitValues, weightUnitValues } from './data.uts'
+import { formatFixed } from '../../../common/format.uts'
 
 const LENGTH_UNIT_KEY = 'bmi-default-length-unit'
 const WEIGHT_UNIT_KEY = 'bmi-default-weight-unit'
+const DRAFT_KEY = 'bmi-draft'
+
+// 首次进入页面时的默认身体数据（170 cm / 65 kg，按当前默认单位换算后填充）
+const DEFAULT_HEIGHT_M: number = 1.7
+const DEFAULT_WEIGHT_KG: number = 65
 
 // ---------------------------------------------------------------- 分级
 
@@ -157,6 +165,75 @@ export function getDefaultWeightUnit(): string {
 		return 'kg'
 	}
 	return str
+}
+
+// ---------------------------------------------------------------- 上次输入
+
+// 上次输入的身高体重与所用单位
+export type BmiDraft = {
+	lengthInput: string
+	weightInput: string
+	lengthUnit: string
+	weightUnit: string
+}
+
+function isKnownUnit(values: string[], unit: string): boolean {
+	for (let i = 0; i < values.length; i++) {
+		if (values[i] == unit) {
+			return true
+		}
+	}
+	return false
+}
+
+// 草稿的存储文本（字段之间用换行分隔，便于校验与去重）
+export function bmiDraftText(draft: BmiDraft): string {
+	return draft.lengthInput + '\n' + draft.weightInput + '\n' + draft.lengthUnit + '\n' + draft.weightUnit
+}
+
+// 读取上次输入；没存过或不完整时返回默认值（170 cm / 65 kg 按默认单位换算）
+export function loadBmiDraft(): BmiDraft {
+	const lengthUnit = getDefaultLengthUnit()
+	const weightUnit = getDefaultWeightUnit()
+	const draft: BmiDraft = {
+		lengthInput: formatFixed(fromMeters(DEFAULT_HEIGHT_M, lengthUnit), 2),
+		weightInput: formatFixed(fromKilograms(DEFAULT_WEIGHT_KG, weightUnit), 2),
+		lengthUnit: lengthUnit,
+		weightUnit: weightUnit
+	}
+	const raw = uni.getStorageSync(DRAFT_KEY)
+	if (raw == null) {
+		return draft
+	}
+	const text = raw as string
+	if (text == '') {
+		return draft
+	}
+	const parts = text.split('\n')
+	if (parts.length < 4) {
+		return draft
+	}
+	// 逐个字段校验，坏数据只回落该字段，不整体丢弃
+	const height = parseFloat(parts[0])
+	if (isFinite(height) && height > 0) {
+		draft.lengthInput = parts[0]
+	}
+	const weight = parseFloat(parts[1])
+	if (isFinite(weight) && weight > 0) {
+		draft.weightInput = parts[1]
+	}
+	if (isKnownUnit(lengthUnitValues, parts[2])) {
+		draft.lengthUnit = parts[2]
+	}
+	if (isKnownUnit(weightUnitValues, parts[3])) {
+		draft.weightUnit = parts[3]
+	}
+	return draft
+}
+
+// 保存上次输入
+export function saveBmiDraft(draft: BmiDraft): void {
+	uni.setStorageSync(DRAFT_KEY, bmiDraftText(draft))
 }
 
 // ---------------------------------------------------------------- 单位换算

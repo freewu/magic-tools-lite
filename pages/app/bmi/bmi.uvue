@@ -34,7 +34,7 @@
 						</view>
 					</view>
 				</view>
-				<text class="hint-text">身高可填 1.7（按米理解）；切换单位会自动换算，结果不变。</text>
+				<text class="hint-text">身高可填 1.7（按米理解）；切换单位会自动换算，结果不变；本次输入会自动记住。</text>
 			</view>
 
 			<!-- 结果 -->
@@ -112,8 +112,6 @@
 		weightUnitShortName
 	} from './data.uts'
 	import {
-		getDefaultLengthUnit,
-		getDefaultWeightUnit,
 		toKilograms,
 		toMeters,
 		calcStandardValue,
@@ -124,16 +122,25 @@
 		idealWeightKg,
 		fromKilograms,
 		fromMeters,
+		loadBmiDraft,
+		saveBmiDraft,
+		bmiDraftText,
+		BmiDraft,
 		BmiGaugeSegment
 	} from './lib.uts'
 	import { formatFixed } from '../../../common/format.uts'
 
+	// 上次输入（没存过时是默认值 170 cm / 65 kg，按设置里的默认单位换算）
+	let draft = loadBmiDraft()
+
 	// 输入
-	let weightInput = ref('')
-	let lengthInput = ref('')
-	// 单位下标
-	let weightUnitIndex = ref(unitValueIndex(weightUnitValues, getDefaultWeightUnit()))
-	let lengthUnitIndex = ref(unitValueIndex(lengthUnitValues, getDefaultLengthUnit()))
+	let lengthInput = ref(draft.lengthInput)
+	let weightInput = ref(draft.weightInput)
+	// 单位下标（上次用过的单位优先，没有则用设置里的默认单位）
+	let lengthUnitIndex = ref(unitValueIndex(lengthUnitValues, draft.lengthUnit))
+	let weightUnitIndex = ref(unitValueIndex(weightUnitValues, draft.weightUnit))
+	// 已写入存储的草稿文本，避免每次输入都重复写
+	let savedDraftText = bmiDraftText(draft)
 
 	// 选择器选项与单位短名（模板里统一用 ref，与项目其它页面一致）
 	let weightUnits = ref<string[]>(weightUnitTexts)
@@ -159,6 +166,22 @@
 	let deltaIcon = ref('↑')
 	let deltaText = ref('')
 	let adviceText = ref('')
+
+	// 把当前输入写回存储（内容没变就不写）
+	function persistDraft() {
+		const current: BmiDraft = {
+			lengthInput: lengthInput.value,
+			weightInput: weightInput.value,
+			lengthUnit: lengthUnitValues[lengthUnitIndex.value],
+			weightUnit: weightUnitValues[weightUnitIndex.value]
+		}
+		const text = bmiDraftText(current)
+		if (text == savedDraftText) {
+			return
+		}
+		savedDraftText = text
+		saveBmiDraft(current)
+	}
 
 	// 仅保留数字与一个小数点（不允许以小数点开头）
 	function sanitizeDecimal(raw: string): string {
@@ -220,6 +243,7 @@
 	}
 
 	function recalc() {
+		persistDraft()
 		resultVisible.value = false
 		if (weightInput.value == '' || lengthInput.value == '') {
 			return
@@ -271,6 +295,12 @@
 			deltaText.value = '减重 ' + (-delta).toFixed(1) + ' ' + shortName
 		}
 	}
+	// 打开即按默认值 / 上次输入算一次，返回时也再存一遍
+	recalc()
+
+	onHide(() => {
+		persistDraft()
+	})
 </script>
 
 <style>
