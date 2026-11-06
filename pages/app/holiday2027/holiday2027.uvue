@@ -64,9 +64,11 @@
 						<text class="info-label">调休上班</text>
 						<text class="info-value">{{ planWork }}</text>
 					</view>
+					<text v-if="noteText != ''" class="note-text">{{ noteText }}</text>
 				</view>
 				<view class="card" v-else>
 					<text class="empty-text">{{ emptyText }}</text>
+					<text v-if="noteText != ''" class="note-text">{{ noteText }}</text>
 				</view>
 
 				<text class="source">※ {{ holidaySource }}</text>
@@ -79,7 +81,8 @@
 <script setup>
 	import AppMenu from '../../../components/app-menu.uvue'
 	import { HOLIDAY_YEAR, HolidayPlan, holidays, holidaySource } from './data.uts'
-	import { DayCell, WEEK_LABELS, buildMonthCells, monthOf, planInMonth, rangeTextOf, workdaysTextOf } from './calendar.uts'
+	import { DayCell, WEEK_LABELS, buildMonthCells, crossWorkdayNote, monthOf, nearestPlanIndex, planInMonth,
+		rangeTextOf, todayKey, workdaysTextOf } from './calendar.uts'
 
 	const weekLabels: string[] = WEEK_LABELS
 	let currentMonth = ref(1)
@@ -92,6 +95,7 @@
 	let planDays = ref(0)
 	let planRange = ref('')
 	let planWork = ref('')
+	let noteText = ref('')
 	let emptyText = ref('本月没有节假日安排，可点右侧节日查看对应月份')
 
 	// 刷新月历与详情；月份限制在 1~12
@@ -100,6 +104,8 @@
 		currentMonth.value = m
 		cells.value = buildMonthCells(HOLIDAY_YEAR, m)
 		monthTitle.value = HOLIDAY_YEAR + ' 年 ' + m + ' 月'
+		// 本月若出现其他节日的调休上班日（如 1 月的 1/31 属春节），补充说明
+		noteText.value = crossWorkdayNote(m)
 		const plan = planInMonth(m)
 		if (plan != null) {
 			hasPlan.value = true
@@ -155,7 +161,7 @@
 		return '#333333'
 	}
 
-	refresh(1)
+	refresh(monthOf(holidays[nearestPlanIndex(todayKey())].start))
 </script>
 
 <style>
@@ -368,6 +374,14 @@
 		font-size: 26rpx;
 		line-height: 40rpx;
 		color: #999999;
+	}
+
+	.note-text {
+		display: block;
+		margin-top: 12rpx;
+		font-size: 22rpx;
+		line-height: 32rpx;
+		color: #D93025;
 	}
 
 	.source {

@@ -165,6 +165,53 @@ export function planInMonth(month: number): HolidayPlan | null {
 	return null
 }
 
+// 今天（YYYY-MM-DD），打开页面时用来定位默认选中的节日
+export function todayKey(): string {
+	const d = new Date()
+	return dateKey(d.getFullYear(), d.getMonth() + 1, d.getDate())
+}
+
+// 日期换算成可比较的整数：20270104
+export function dateNumber(date: string): number {
+	return yearOf(date) * 10000 + monthOf(date) * 100 + dayOf(date)
+}
+
+// 就近节日：今天还在某节日里则选它，否则选下一个节日；年末已过完则选最后一个
+export function nearestPlanIndex(today: string): number {
+	const t = dateNumber(today)
+	for (let i = 0; i < holidays.length; i++) {
+		if (t <= dateNumber(holidays[i].end)) {
+			return i
+		}
+	}
+	return holidays.length - 1
+}
+
+// 本月出现的「其他节日的调休上班日」，如 1 月的 1/31 属于春节
+export function crossWorkdayNote(month: number): string {
+	for (let i = 0; i < holidays.length; i++) {
+		const plan = holidays[i]
+		if (monthOf(plan.start) == month) {
+			continue
+		}
+		let days = ''
+		for (let k = 0; k < plan.workdays.length; k++) {
+			const date = plan.workdays[k]
+			if (monthOf(date) != month) {
+				continue
+			}
+			if (days != '') {
+				days = days + '、'
+			}
+			days = days + dayText(date)
+		}
+		if (days != '') {
+			return days + ' 为' + plan.name + '调休上班日'
+		}
+	}
+	return ''
+}
+
 function dayText(date: string): string {
 	return '' + monthOf(date) + '月' + dayOf(date) + '日（' + weekdayTextOf(date) + '）'
 }
