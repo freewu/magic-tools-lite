@@ -1,67 +1,99 @@
 <template>
 	<scroll-view class="page">
 		<view class="container">
-			<!-- 输入区 -->
+			<!-- 输入：身高 / 体重并排，右侧单位可切换 -->
 			<view class="card">
-				<text class="card-title">身体数据</text>
-
-				<view class="input-row">
-					<text class="input-label">体重</text>
-					<input class="input-box" type="number" maxlength="5" placeholder="请输入体重" :value="weightInput"
-						@input="onWeightInput" />
-					<picker mode="selector" :range="weightUnitTexts" :value="weightUnitIndex" @change="onWeightUnitChange">
-						<view class="unit-box">
-							<text class="unit-text">{{ weightUnitTexts[weightUnitIndex] }}</text>
-							<text class="unit-arrow">▾</text>
+				<text class="card-title">输入</text>
+				<view class="field-row">
+					<view class="field">
+						<text class="field-label">身高</text>
+						<view class="field-box">
+							<input class="field-input" type="digit" maxlength="6" placeholder="170" :value="lengthInput"
+								@input="onLengthInput" />
+							<picker mode="selector" :range="lengthUnits" :value="lengthUnitIndex"
+								@change="onLengthUnitChange">
+								<view class="unit-chip" hover-class="unit-chip-hover">
+									<text class="unit-text">{{ lengthShorts[lengthUnitIndex] }}</text>
+									<text class="unit-arrow">▾</text>
+								</view>
+							</picker>
 						</view>
-					</picker>
-				</view>
-
-				<view class="input-row">
-					<text class="input-label">身高</text>
-					<input class="input-box" type="number" maxlength="6" placeholder="请输入身高" :value="lengthInput"
-						@input="onLengthInput" />
-					<picker mode="selector" :range="lengthUnitTexts" :value="lengthUnitIndex" @change="onLengthUnitChange">
-						<view class="unit-box">
-							<text class="unit-text">{{ lengthUnitTexts[lengthUnitIndex] }}</text>
-							<text class="unit-arrow">▾</text>
+					</view>
+					<view class="field field-gap">
+						<text class="field-label">体重</text>
+						<view class="field-box">
+							<input class="field-input" type="digit" maxlength="6" placeholder="65" :value="weightInput"
+								@input="onWeightInput" />
+							<picker mode="selector" :range="weightUnits" :value="weightUnitIndex"
+								@change="onWeightUnitChange">
+								<view class="unit-chip" hover-class="unit-chip-hover">
+									<text class="unit-text">{{ weightShorts[weightUnitIndex] }}</text>
+									<text class="unit-arrow">▾</text>
+								</view>
+							</picker>
 						</view>
-					</picker>
+					</view>
 				</view>
+				<text class="hint-text">身高可填 1.7（按米理解）；切换单位会自动换算，结果不变。</text>
 			</view>
 
-			<!-- 结果区 -->
-			<view class="card" v-if="resultVisible">
-				<text class="card-title">计算结果</text>
-
-				<view class="result-head">
-					<text class="result-value" :style="'color:' + levelColor">{{ bmiText }}</text>
-					<view class="level-chip" :style="'background-color:' + levelColor">
-						<text class="level-chip-text">{{ levelText }}</text>
-					</view>
+			<!-- 结果 -->
+			<view class="card">
+				<view class="empty" v-if="!resultVisible">
+					<text class="empty-icon">⚖️</text>
+					<text class="empty-text">输入身高与体重后自动计算</text>
 				</view>
+				<view v-else>
+					<!-- 数值 + 分级胶囊 -->
+					<view class="result-head">
+						<text class="result-label">BMI</text>
+						<text class="result-value">{{ bmiText }}</text>
+						<view class="level-chip" :style="chipStyle">
+							<text class="level-chip-text" :style="levelColorStyle">{{ levelText }}</text>
+						</view>
+					</view>
+					<text class="result-summary">{{ summaryText }}</text>
 
-				<view class="legend">
-					<view class="legend-item">
-						<view class="legend-dot" style="background-color: #909399"></view>
-						<text class="legend-text">偏瘦</text>
+					<!-- 刻度条：14~34 四段 + 当前位置游标 + 边界标注 + 图例 -->
+					<view class="gauge">
+						<view class="gauge-bar">
+							<view class="gauge-seg" v-for="(seg, index) in gaugeSegments" :key="index"
+								:style="'width:' + seg.width + '%;background-color:' + seg.color"></view>
+							<view class="gauge-marker" :style="'left:' + markerPercent + '%'"></view>
+						</view>
+						<view class="gauge-scale">
+							<view class="scale-item" v-for="(seg, index) in gaugeSegments" :key="index"
+								:style="'width:' + seg.width + '%'">
+								<text class="scale-text">{{ gaugeLabels[index] }}</text>
+							</view>
+						</view>
+						<view class="gauge-legend">
+							<view class="legend-item" v-for="(seg, index) in gaugeSegments" :key="index">
+								<view class="legend-dot" :style="'background-color:' + seg.color"></view>
+								<text class="legend-text">{{ seg.label }}</text>
+							</view>
+						</view>
 					</view>
-					<view class="legend-item">
-						<view class="legend-dot" style="background-color: #07C160"></view>
-						<text class="legend-text">正常 18.5-23.9</text>
-					</view>
-					<view class="legend-item">
-						<view class="legend-dot" style="background-color: #FF9900"></view>
-						<text class="legend-text">超重</text>
-					</view>
-					<view class="legend-item">
-						<view class="legend-dot" style="background-color: #FA5151"></view>
-						<text class="legend-text">肥胖 28 及以上</text>
-					</view>
-				</view>
 
-				<view class="tip-line" v-for="(line, index) in tipLines" :key="index">
-					<text class="tip-text">{{ line }}</text>
+					<!-- 正常体重范围 / 距理想体重 -->
+					<view class="stat-row">
+						<text class="stat-icon" style="color:#07C160">✓</text>
+						<text class="stat-label">正常体重范围</text>
+						<text class="stat-value" style="color:#07C160">{{ rangeText }}</text>
+					</view>
+					<view class="stat-row">
+						<text class="stat-icon" :style="levelColorStyle">{{ deltaIcon }}</text>
+						<text class="stat-label">距理想体重</text>
+						<text class="stat-value">{{ deltaText }}</text>
+					</view>
+
+					<!-- 分级建议 -->
+					<view class="advice" :style="'background-color:' + levelTint">
+						<view class="advice-bar" :style="'background-color:' + levelColor"></view>
+						<text class="advice-text">{{ adviceText }}</text>
+					</view>
+
+					<text class="disclaimer">分级依据：中国成人 BMI 标准（WS/T 428—2013）。结果仅供健康参考，不构成医疗建议。</text>
 				</view>
 			</view>
 		</view>
@@ -72,8 +104,10 @@
 	import {
 		weightUnitTexts,
 		weightUnitValues,
+		weightUnitShortTexts,
 		lengthUnitTexts,
 		lengthUnitValues,
+		lengthUnitShortTexts,
 		unitValueIndex,
 		weightUnitShortName
 	} from './data.uts'
@@ -83,8 +117,16 @@
 		toKilograms,
 		toMeters,
 		calcStandardValue,
-		genTips
+		bmiLevelOf,
+		bmiGaugeSegments,
+		bmiGaugeLabels,
+		gaugePercent,
+		idealWeightKg,
+		fromKilograms,
+		fromMeters,
+		BmiGaugeSegment
 	} from './lib.uts'
+	import { formatFixed } from '../../../common/format.uts'
 
 	// 输入
 	let weightInput = ref('')
@@ -92,12 +134,31 @@
 	// 单位下标
 	let weightUnitIndex = ref(unitValueIndex(weightUnitValues, getDefaultWeightUnit()))
 	let lengthUnitIndex = ref(unitValueIndex(lengthUnitValues, getDefaultLengthUnit()))
+
+	// 选择器选项与单位短名（模板里统一用 ref，与项目其它页面一致）
+	let weightUnits = ref<string[]>(weightUnitTexts)
+	let lengthUnits = ref<string[]>(lengthUnitTexts)
+	let weightShorts = ref<string[]>(weightUnitShortTexts)
+	let lengthShorts = ref<string[]>(lengthUnitShortTexts)
+
+	// 刻度条（静态数据，创建时取一次即可）
+	let gaugeSegments = ref<BmiGaugeSegment[]>(bmiGaugeSegments())
+	let gaugeLabels = ref<string[]>(bmiGaugeLabels())
+
 	// 结果
 	let resultVisible = ref(false)
-	let bmiText = ref('0.0')
+	let bmiText = ref('')
 	let levelText = ref('')
 	let levelColor = ref('#07C160')
-	let tipLines = ref<string[]>([])
+	let levelTint = ref('#E8F8EF')
+	let levelColorStyle = ref('color:#07C160')
+	let chipStyle = ref('background-color:#E8F8EF;border-color:#A9E4C4')
+	let markerPercent = ref('0')
+	let summaryText = ref('')
+	let rangeText = ref('')
+	let deltaIcon = ref('↑')
+	let deltaText = ref('')
+	let adviceText = ref('')
 
 	// 仅保留数字与一个小数点（不允许以小数点开头）
 	function sanitizeDecimal(raw: string): string {
@@ -125,14 +186,35 @@
 		recalc()
 	}
 
+	// 切换单位：按新旧单位换算当前数值，BMI 结果保持不变
 	const onWeightUnitChange = (event: UniPickerChangeEvent) => {
 		const index = event.detail.value as number
+		if (index == weightUnitIndex.value) {
+			return
+		}
+		const value = parseFloat(weightInput.value)
+		if (weightInput.value != '' && isFinite(value) && value > 0) {
+			const kg = toKilograms(value, weightUnitValues[weightUnitIndex.value])
+			if (kg > 0) {
+				weightInput.value = formatFixed(fromKilograms(kg, weightUnitValues[index]), 2)
+			}
+		}
 		weightUnitIndex.value = index
 		recalc()
 	}
 
 	const onLengthUnitChange = (event: UniPickerChangeEvent) => {
 		const index = event.detail.value as number
+		if (index == lengthUnitIndex.value) {
+			return
+		}
+		const value = parseFloat(lengthInput.value)
+		if (lengthInput.value != '' && isFinite(value) && value > 0) {
+			const meters = toMeters(value, lengthUnitValues[lengthUnitIndex.value])
+			if (meters > 0) {
+				lengthInput.value = formatFixed(fromMeters(meters, lengthUnitValues[index]), 2)
+			}
+		}
 		lengthUnitIndex.value = index
 		recalc()
 	}
@@ -158,34 +240,36 @@
 		if (!(bmi >= 10 && bmi <= 50)) {
 			return
 		}
+
+		const level = bmiLevelOf(bmi)
+		const shortName = weightUnitShortName(weightUnit)
+		const standard = calcStandardValue(lengthM, weightUnit)
+
 		resultVisible.value = true
 		bmiText.value = bmi.toFixed(1)
+		levelText.value = level.text
+		levelColor.value = level.color
+		levelTint.value = level.tint
+		levelColorStyle.value = 'color:' + level.color
+		chipStyle.value = 'background-color:' + level.tint + ';border-color:' + level.border
+		adviceText.value = level.advice
+		markerPercent.value = gaugePercent(bmi)
+		summaryText.value = '身高 ' + lengthInput.value + ' ' + lengthUnit + ' · 体重 ' + weightInput.value + ' ' + shortName
+		rangeText.value = standard[0] + ' ~ ' + standard[1] + ' ' + shortName
 
-		// 等级与颜色（中国成人 BMI 标准）
-		if (bmi < 18.5) {
-			levelText.value = '偏瘦'
-			levelColor.value = '#909399'
-		} else if (bmi < 24) {
-			levelText.value = '正常'
-			levelColor.value = '#07C160'
-		} else if (bmi < 28) {
-			levelText.value = '超重'
-			levelColor.value = '#FF9900'
+		// 距理想体重（BMI 21 对应的体重），按当前体重单位展示
+		const ideal = fromKilograms(idealWeightKg(lengthM), weightUnit)
+		const delta = ideal - weight
+		if (Math.abs(delta) < 0.05) {
+			deltaIcon.value = '✓'
+			deltaText.value = '已在理想体重'
+		} else if (delta > 0) {
+			deltaIcon.value = '↑'
+			deltaText.value = '增重 ' + delta.toFixed(1) + ' ' + shortName
 		} else {
-			levelText.value = '肥胖'
-			levelColor.value = '#FA5151'
+			deltaIcon.value = '↓'
+			deltaText.value = '减重 ' + (-delta).toFixed(1) + ' ' + shortName
 		}
-
-		// 提示文案
-		const standard = calcStandardValue(lengthM, weightUnit)
-		const lines: string[] = []
-		lines.push('身高：' + lengthInput.value + ' ' + lengthUnit)
-		lines.push('标准体重范围：' + standard[0] + ' ~ ' + standard[1] + ' ' + weightUnitShortName(weightUnit))
-		const advice = genTips(standard, weight, weightUnit)
-		if (advice.length > 0) {
-			lines.push(advice)
-		}
-		tipLines.value = lines
 	}
 </script>
 
@@ -207,101 +291,206 @@
 	}
 
 	.card-title {
-		display: block;
 		font-size: 30rpx;
 		font-weight: bold;
 		color: #333333;
-		margin-bottom: 20rpx;
 	}
 
-	.input-row {
+	/* ---------------- 输入 ---------------- */
+
+	.field-row {
+		flex-direction: row;
+		margin-top: 20rpx;
+	}
+
+	.field {
+		flex: 1;
+	}
+
+	.field-gap {
+		margin-left: 20rpx;
+	}
+
+	.field-label {
+		font-size: 24rpx;
+		color: #666666;
+		margin-bottom: 10rpx;
+	}
+
+	.field-box {
 		flex-direction: row;
 		align-items: center;
-		margin-bottom: 20rpx;
-	}
-
-	.input-label {
-		width: 90rpx;
-		font-size: 28rpx;
-		color: #333333;
-	}
-
-	.input-box {
-		flex: 1;
-		height: 72rpx;
-		background-color: #F5F6F7;
+		height: 84rpx;
+		background-color: #F7F8FA;
 		border-radius: 12rpx;
 		padding-left: 20rpx;
-		padding-right: 20rpx;
-		font-size: 30rpx;
+		padding-right: 8rpx;
+	}
+
+	.field-input {
+		flex: 1;
+		height: 80rpx;
+		font-size: 32rpx;
 		color: #333333;
 	}
 
-	.unit-box {
+	.unit-chip {
 		flex-direction: row;
 		align-items: center;
-		margin-left: 16rpx;
-		height: 72rpx;
-		padding-left: 24rpx;
-		padding-right: 24rpx;
+		height: 60rpx;
+		padding-left: 14rpx;
+		padding-right: 14rpx;
 		background-color: #EBF2FF;
-		border-radius: 12rpx;
+		border-radius: 10rpx;
+	}
+
+	.unit-chip-hover {
+		background-color: #DCE9FF;
 	}
 
 	.unit-text {
-		font-size: 28rpx;
+		font-size: 24rpx;
 		color: #007AFF;
 	}
 
 	.unit-arrow {
-		margin-left: 10rpx;
-		font-size: 22rpx;
+		font-size: 18rpx;
 		color: #007AFF;
+		margin-left: 6rpx;
 	}
+
+	.hint-text {
+		display: block;
+		font-size: 22rpx;
+		color: #999999;
+		line-height: 34rpx;
+		margin-top: 20rpx;
+	}
+
+	/* ---------------- 空状态 ---------------- */
+
+	.empty {
+		align-items: center;
+		padding-top: 50rpx;
+		padding-bottom: 50rpx;
+	}
+
+	.empty-icon {
+		font-size: 60rpx;
+		color: #909399;
+	}
+
+	.empty-text {
+		font-size: 26rpx;
+		color: #999999;
+		margin-top: 16rpx;
+	}
+
+	/* ---------------- 数值 + 分级 ---------------- */
 
 	.result-head {
 		flex-direction: row;
 		align-items: center;
-		margin-bottom: 20rpx;
+	}
+
+	.result-label {
+		font-size: 24rpx;
+		font-weight: bold;
+		color: #909399;
 	}
 
 	.result-value {
-		font-size: 72rpx;
+		font-size: 76rpx;
 		font-weight: bold;
+		color: #333333;
+		margin-left: 12rpx;
 	}
 
 	.level-chip {
-		margin-left: 20rpx;
-		padding-left: 24rpx;
-		padding-right: 24rpx;
-		height: 56rpx;
-		border-radius: 28rpx;
+		margin-left: 16rpx;
+		padding-left: 20rpx;
+		padding-right: 20rpx;
+		padding-top: 6rpx;
+		padding-bottom: 6rpx;
+		border-radius: 12rpx;
+		border-width: 2rpx;
+		border-style: solid;
+		border-color: #A9E4C4;
+	}
+
+	.level-chip-text {
+		font-size: 24rpx;
+		font-weight: bold;
+	}
+
+	.result-summary {
+		font-size: 22rpx;
+		color: #999999;
+		margin-top: 10rpx;
+	}
+
+	/* ---------------- 刻度条 ---------------- */
+
+	.gauge {
+		margin-top: 30rpx;
+	}
+
+	.gauge-bar {
+		position: relative;
+		flex-direction: row;
+		height: 24rpx;
+		border-radius: 12rpx;
+		overflow: hidden;
+		background-color: #EEF0F4;
+	}
+
+	.gauge-seg {
+		height: 24rpx;
+	}
+
+	.gauge-marker {
+		position: absolute;
+		top: 0;
+		height: 24rpx;
+		width: 6rpx;
+		margin-left: -3rpx;
+		background-color: #333333;
+		border-radius: 3rpx;
+	}
+
+	.gauge-scale {
+		flex-direction: row;
+		margin-top: 8rpx;
+	}
+
+	.scale-item {
+		flex-direction: row;
+		justify-content: flex-end;
+	}
+
+	.scale-text {
+		font-size: 20rpx;
+		color: #999999;
+		text-align: right;
+		margin-right: 4rpx;
+	}
+
+	.gauge-legend {
+		flex-direction: row;
+		margin-top: 16rpx;
+	}
+
+	.legend-item {
+		flex: 1;
+		flex-direction: row;
 		align-items: center;
 		justify-content: center;
 	}
 
-	.level-chip-text {
-		font-size: 28rpx;
-		color: #FFFFFF;
-	}
-
-	.legend {
-		flex-direction: row;
-		flex-wrap: wrap;
-		margin-bottom: 16rpx;
-	}
-
-	.legend-item {
-		flex-direction: row;
-		align-items: center;
-		margin-right: 28rpx;
-		margin-top: 8rpx;
-	}
-
 	.legend-dot {
-		width: 16rpx;
-		height: 16rpx;
-		border-radius: 8rpx;
+		width: 14rpx;
+		height: 14rpx;
+		border-radius: 7rpx;
 		margin-right: 8rpx;
 	}
 
@@ -310,13 +499,60 @@
 		color: #666666;
 	}
 
-	.tip-line {
-		margin-top: 6rpx;
+	/* ---------------- 统计行 ---------------- */
+
+	.stat-row {
+		flex-direction: row;
+		align-items: center;
+		margin-top: 22rpx;
 	}
 
-	.tip-text {
+	.stat-icon {
+		width: 34rpx;
+		font-size: 26rpx;
+	}
+
+	.stat-label {
+		flex: 1;
 		font-size: 26rpx;
 		color: #666666;
+	}
+
+	.stat-value {
+		font-size: 28rpx;
+		font-weight: bold;
+		color: #333333;
+	}
+
+	/* ---------------- 建议与免责 ---------------- */
+
+	.advice {
+		flex-direction: row;
+		margin-top: 26rpx;
+		padding: 20rpx;
+		border-radius: 14rpx;
+		background-color: #E8F8EF;
+	}
+
+	.advice-bar {
+		width: 6rpx;
+		border-radius: 3rpx;
+		margin-right: 16rpx;
+		background-color: #07C160;
+	}
+
+	.advice-text {
+		flex: 1;
+		font-size: 24rpx;
+		color: #666666;
 		line-height: 40rpx;
+	}
+
+	.disclaimer {
+		display: block;
+		font-size: 20rpx;
+		color: #999999;
+		line-height: 32rpx;
+		margin-top: 20rpx;
 	}
 </style>
