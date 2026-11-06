@@ -1,65 +1,69 @@
 <template>
-	<scroll-view class="page">
-		<view class="container">
-			<view class="card">
-				<text class="card-title">参保信息</text>
-				<view class="field-row">
-					<text class="field-label">计发基数</text>
-					<input class="input-box" type="digit" placeholder="当地养老金计发基数，如 8000（元/月）"
-						:value="baseInput" @input="onBaseInput" />
+	<view class="page-shell">
+		<scroll-view class="page">
+			<view class="container">
+				<view class="card">
+					<text class="card-title">参保信息</text>
+					<view class="field-row">
+						<text class="field-label">计发基数</text>
+						<input class="input-box" type="digit" placeholder="当地养老金计发基数，如 8000（元/月）"
+							:value="baseInput" @input="onBaseInput" />
+					</view>
+					<view class="field-row">
+						<text class="field-label">平均缴费指数</text>
+						<input class="input-box" type="digit" placeholder="通常 0.6~3，如 1.0"
+							:value="indexInput" @input="onIndexInput" />
+					</view>
+					<view class="field-row">
+						<text class="field-label">累计缴费年限</text>
+						<input class="input-box" type="digit" placeholder="含视同缴费，如 30（年）"
+							:value="yearsInput" @input="onYearsInput" />
+					</view>
+					<view class="field-row">
+						<text class="field-label">退休年龄</text>
+						<picker :range="ageNames" :value="ageIndex" @change="onAgeChange">
+							<view class="pick-box">
+								<text class="pick-text">{{ ageNames[ageIndex] }}</text>
+								<text class="pick-arrow">▾</text>
+							</view>
+						</picker>
+					</view>
+					<view class="field-row">
+						<text class="field-label">个人账户储存额</text>
+						<input class="input-box" type="digit" placeholder="如 100000（元）"
+							:value="accountInput" @input="onAccountInput" />
+					</view>
 				</view>
-				<view class="field-row">
-					<text class="field-label">平均缴费指数</text>
-					<input class="input-box" type="digit" placeholder="通常 0.6~3，如 1.0"
-						:value="indexInput" @input="onIndexInput" />
-				</view>
-				<view class="field-row">
-					<text class="field-label">累计缴费年限</text>
-					<input class="input-box" type="digit" placeholder="含视同缴费，如 30（年）"
-						:value="yearsInput" @input="onYearsInput" />
-				</view>
-				<view class="field-row">
-					<text class="field-label">退休年龄</text>
-					<picker :range="ageNames" :value="ageIndex" @change="onAgeChange">
-						<view class="pick-box">
-							<text class="pick-text">{{ ageNames[ageIndex] }}</text>
-							<text class="pick-arrow">▾</text>
-						</view>
-					</picker>
-				</view>
-				<view class="field-row">
-					<text class="field-label">个人账户储存额</text>
-					<input class="input-box" type="digit" placeholder="如 100000（元）"
-						:value="accountInput" @input="onAccountInput" />
-				</view>
-			</view>
 
-			<view class="card" v-if="visible">
-				<text class="card-title">预估结果（每月）</text>
-				<view class="metric-row">
-					<text class="metric-label">基础养老金</text>
-					<text class="metric-value">{{ baseText }}</text>
+				<view class="card" v-if="visible">
+					<text class="card-title">预估结果（每月）</text>
+					<view class="metric-row">
+						<text class="metric-label">基础养老金</text>
+						<text class="metric-value">{{ baseText }}</text>
+					</view>
+					<view class="metric-row">
+						<text class="metric-label">个人账户养老金</text>
+						<text class="metric-value">{{ personalText }}</text>
+					</view>
+					<view class="metric-row">
+						<text class="metric-label">计发月数</text>
+						<text class="metric-value">{{ monthsText }}</text>
+					</view>
+					<view class="metric-row">
+						<text class="metric-label">预估月养老金</text>
+						<text class="metric-value accent">{{ totalText }}</text>
+					</view>
 				</view>
-				<view class="metric-row">
-					<text class="metric-label">个人账户养老金</text>
-					<text class="metric-value">{{ personalText }}</text>
-				</view>
-				<view class="metric-row">
-					<text class="metric-label">计发月数</text>
-					<text class="metric-value">{{ monthsText }}</text>
-				</view>
-				<view class="metric-row">
-					<text class="metric-label">预估月养老金</text>
-					<text class="metric-value accent">{{ totalText }}</text>
-				</view>
-			</view>
 
-			<text class="tip-text page-tip">按现行基本养老金计发办法估算（不含过渡性养老金及地方性调整/高龄补贴），计发基数请填退休当年参保地标准；指数低于 0.6 按 0.6 计、上限一般 3。结果仅供参考。</text>
-		</view>
-	</scroll-view>
+				<text class="tip-text page-tip">按现行基本养老金计发办法估算（不含过渡性养老金及地方性调整/高龄补贴），计发基数请填退休当年参保地标准；指数低于 0.6 按 0.6 计、上限一般 3。结果仅供参考。</text>
+			</view>
+		</scroll-view>
+		<AppMenu />
+	</view>
 </template>
 
 <script setup>
+	import AppMenu from '../../../components/app-menu.uvue'
 	import { calcPension, AGE_OPTIONS } from './lib.uts'
 
 	const ageNames: string[] = ['50 岁', '55 岁', '60 岁', '61 岁', '62 岁', '63 岁', '64 岁', '65 岁']

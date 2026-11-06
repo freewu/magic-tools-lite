@@ -1,79 +1,83 @@
 <template>
-	<scroll-view class="page">
-		<view class="container">
-			<view class="card">
-				<text class="card-title">输入车牌</text>
-				<view class="field-row">
-					<text class="field-label">车牌号</text>
-					<input class="input-box" type="text" maxlength="10" placeholder="如 浙A12345 / 粤B"
-						:value="plateInput" @input="onPlateInput" />
-				</view>
-				<view class="pick-row">
-					<view class="pick-cell">
-						<picker class="pick-picker" mode="selector" :range="provinceLabels" :value="provinceIndex"
-							@change="onPickProvince">
-							<view class="pick-box" hover-class="pick-box-hover">
-								<text class="pick-text">{{ provinceLabelText }}</text>
-								<text class="pick-arrow">▾</text>
-							</view>
-						</picker>
+	<view class="page-shell">
+		<scroll-view class="page">
+			<view class="container">
+				<view class="card">
+					<text class="card-title">输入车牌</text>
+					<view class="field-row">
+						<text class="field-label">车牌号</text>
+						<input class="input-box" type="text" maxlength="10" placeholder="如 浙A12345 / 粤B"
+							:value="plateInput" @input="onPlateInput" />
 					</view>
-					<view class="pick-cell pick-cell-gap">
-						<picker class="pick-picker" mode="selector" :range="letterLabels" :value="letterIndex"
-							@change="onPickLetter">
-							<view class="pick-box" hover-class="pick-box-hover">
-								<text class="pick-text">{{ letterLabelText }}</text>
-								<text class="pick-arrow">▾</text>
-							</view>
-						</picker>
+					<view class="pick-row">
+						<view class="pick-cell">
+							<picker class="pick-picker" mode="selector" :range="provinceLabels" :value="provinceIndex"
+								@change="onPickProvince">
+								<view class="pick-box" hover-class="pick-box-hover">
+									<text class="pick-text">{{ provinceLabelText }}</text>
+									<text class="pick-arrow">▾</text>
+								</view>
+							</picker>
+						</view>
+						<view class="pick-cell pick-cell-gap">
+							<picker class="pick-picker" mode="selector" :range="letterLabels" :value="letterIndex"
+								@change="onPickLetter">
+								<view class="pick-box" hover-class="pick-box-hover">
+									<text class="pick-text">{{ letterLabelText }}</text>
+									<text class="pick-arrow">▾</text>
+								</view>
+							</picker>
+						</view>
+					</view>
+					<text class="hint-text">也可以直接输入完整车牌（如 浙A12345）。只选省份时为该省全部号段。</text>
+					<view class="chips">
+						<view class="chip" v-for="(s, index) in samples" :key="index" @click="onChip(s)">
+							<text class="chip-text">{{ s }}</text>
+						</view>
 					</view>
 				</view>
-				<text class="hint-text">也可以直接输入完整车牌（如 浙A12345）。只选省份时为该省全部号段。</text>
-				<view class="chips">
-					<view class="chip" v-for="(s, index) in samples" :key="index" @click="onChip(s)">
-						<text class="chip-text">{{ s }}</text>
+
+				<view class="card" v-if="matched">
+					<text class="card-title">查询结果</text>
+					<view class="metric-row">
+						<text class="metric-label">号牌归属</text>
+						<text class="metric-value accent">{{ detailText }}</text>
 					</view>
+					<view class="metric-row">
+						<text class="metric-label">所在省份</text>
+						<text class="metric-value">{{ provinceText }}</text>
+					</view>
+					<view class="metric-row">
+						<text class="metric-label">号牌前缀</text>
+						<text class="metric-value">{{ prefixText }}</text>
+					</view>
+					<text v-if="noteText != ''" class="tip-text" style="margin-top:16rpx">{{ noteText }}</text>
 				</view>
-			</view>
+				<!-- 只选省份（不限字母）时，列出该省份收录的全部号段 -->
+				<view class="card" v-if="showAllRows">
+					<text class="card-title">{{ allRowsTitle }}</text>
+					<view class="row-item" v-for="(row, index) in allRows" :key="index" hover-class="row-item-hover"
+						@click="onPickRow(row.letter)">
+						<text class="row-code">{{ provincePrefix }}{{ row.letter }}</text>
+						<text class="row-city">{{ row.city }}</text>
+					</view>
+					<text class="hint-text">点任意一行可直接查询该字母的归属地。</text>
+				</view>
 
-			<view class="card" v-if="matched">
-				<text class="card-title">查询结果</text>
-				<view class="metric-row">
-					<text class="metric-label">号牌归属</text>
-					<text class="metric-value accent">{{ detailText }}</text>
+				<view class="card" v-if="!matched && inputDone">
+					<text class="card-title">查询结果</text>
+					<text class="tip-text">{{ missText }}</text>
 				</view>
-				<view class="metric-row">
-					<text class="metric-label">所在省份</text>
-					<text class="metric-value">{{ provinceText }}</text>
-				</view>
-				<view class="metric-row">
-					<text class="metric-label">号牌前缀</text>
-					<text class="metric-value">{{ prefixText }}</text>
-				</view>
-				<text v-if="noteText != ''" class="tip-text" style="margin-top:16rpx">{{ noteText }}</text>
-			</view>
-			<!-- 只选省份（不限字母）时，列出该省份收录的全部号段 -->
-			<view class="card" v-if="showAllRows">
-				<text class="card-title">{{ allRowsTitle }}</text>
-				<view class="row-item" v-for="(row, index) in allRows" :key="index" hover-class="row-item-hover"
-					@click="onPickRow(row.letter)">
-					<text class="row-code">{{ provincePrefix }}{{ row.letter }}</text>
-					<text class="row-city">{{ row.city }}</text>
-				</view>
-				<text class="hint-text">点任意一行可直接查询该字母的归属地。</text>
-			</view>
 
-			<view class="card" v-if="!matched && inputDone">
-				<text class="card-title">查询结果</text>
-				<text class="tip-text">{{ missText }}</text>
+				<text class="tip-text page-tip">收录 92 式号牌编排，按各地交管现行规则整理（2026 年 2 月核对，共 356 个号段）；直辖市字母只表示发牌顺序，不区分城区。</text>
 			</view>
-
-			<text class="tip-text page-tip">收录 92 式号牌编排，按各地交管现行规则整理（2026 年 2 月核对，共 356 个号段）；直辖市字母只表示发牌顺序，不区分城区。</text>
-		</view>
-	</scroll-view>
+		</scroll-view>
+		<AppMenu />
+	</view>
 </template>
 
 <script setup>
+	import AppMenu from '../../../components/app-menu.uvue'
 	import { plateProvinces, PlateCity } from './data.uts'
 	import {
 		lookupPlate,

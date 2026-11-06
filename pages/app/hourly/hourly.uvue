@@ -1,77 +1,81 @@
 <template>
-	<scroll-view class="page">
-		<view class="container">
-			<view class="card">
-				<text class="card-title">工资信息</text>
-				<view class="field-row">
-					<text class="field-label">月薪</text>
-					<input class="input-box" type="digit" placeholder="8000（元）" :value="salaryInput" @input="onSalaryInput" />
-					<text class="unit-suffix">元</text>
+	<view class="page-shell">
+		<scroll-view class="page">
+			<view class="container">
+				<view class="card">
+					<text class="card-title">工资信息</text>
+					<view class="field-row">
+						<text class="field-label">月薪</text>
+						<input class="input-box" type="digit" placeholder="8000（元）" :value="salaryInput" @input="onSalaryInput" />
+						<text class="unit-suffix">元</text>
+					</view>
+					<view class="field-row">
+						<text class="field-label">制度</text>
+						<picker mode="selector" :range="scheduleLabels" :value="scheduleIndex" @change="onScheduleChange">
+							<view class="pick-box">
+								<text class="pick-text">{{ scheduleLabels[scheduleIndex] }}</text>
+								<text class="pick-arrow">▾</text>
+							</view>
+						</picker>
+					</view>
+					<view class="field-row">
+						<text class="field-label">每日工时</text>
+						<input class="input-box" type="digit" placeholder="8" :value="hoursInput" @input="onHoursInput" />
+						<text class="unit-suffix">小时</text>
+					</view>
+					<text class="hint-text">{{ scheduleHint }}</text>
 				</view>
-				<view class="field-row">
-					<text class="field-label">制度</text>
-					<picker mode="selector" :range="scheduleLabels" :value="scheduleIndex" @change="onScheduleChange">
-						<view class="pick-box">
-							<text class="pick-text">{{ scheduleLabels[scheduleIndex] }}</text>
-							<text class="pick-arrow">▾</text>
+
+				<view class="card" v-if="hasResult">
+					<text class="card-title">计算结果</text>
+					<view class="result-head">
+						<text class="result-value">{{ hourlyText }}</text>
+						<text class="result-unit">元 / 小时</text>
+					</view>
+					<view class="metric-row">
+						<text class="metric-label">日薪</text>
+						<text class="metric-value">{{ dailyText }}</text>
+					</view>
+					<view class="metric-row">
+						<text class="metric-label">每月工时</text>
+						<text class="metric-value">{{ hoursText }}</text>
+					</view>
+					<view class="metric-row">
+						<text class="metric-label">每月工作天数</text>
+						<text class="metric-value">{{ daysText }}</text>
+					</view>
+					<view class="action-row">
+						<view class="action-btn" hover-class="action-hover" @click="saveRecord">
+							<text class="action-text">保存记录对比</text>
 						</view>
-					</picker>
+					</view>
 				</view>
-				<view class="field-row">
-					<text class="field-label">每日工时</text>
-					<input class="input-box" type="digit" placeholder="8" :value="hoursInput" @input="onHoursInput" />
-					<text class="unit-suffix">小时</text>
+				<view class="card" v-else>
+					<text class="empty-text">填入月薪与每日工时后显示结果</text>
 				</view>
-				<text class="hint-text">{{ scheduleHint }}</text>
-			</view>
 
-			<view class="card" v-if="hasResult">
-				<text class="card-title">计算结果</text>
-				<view class="result-head">
-					<text class="result-value">{{ hourlyText }}</text>
-					<text class="result-unit">元 / 小时</text>
-				</view>
-				<view class="metric-row">
-					<text class="metric-label">日薪</text>
-					<text class="metric-value">{{ dailyText }}</text>
-				</view>
-				<view class="metric-row">
-					<text class="metric-label">每月工时</text>
-					<text class="metric-value">{{ hoursText }}</text>
-				</view>
-				<view class="metric-row">
-					<text class="metric-label">每月工作天数</text>
-					<text class="metric-value">{{ daysText }}</text>
-				</view>
-				<view class="action-row">
-					<view class="action-btn" hover-class="action-hover" @click="saveRecord">
-						<text class="action-text">保存记录对比</text>
+				<view class="card" v-if="historyRows.length > 0">
+					<view class="card-head">
+						<text class="card-title">历史记录</text>
+						<text class="head-action" @click="clearHistory">清空</text>
+					</view>
+					<view class="history-item" v-for="(row, index) in historyRows" :key="index">
+						<view class="history-head">
+							<text class="history-hourly" :style="row.highlight ? 'color:#007AFF' : 'color:#333333'">{{ row.hourlyText }}</text>
+							<text class="history-time">{{ row.timeText }}</text>
+						</view>
+						<text class="history-detail">{{ row.detailText }}</text>
+						<text class="history-diff" v-if="row.diffText != ''">{{ row.diffText }}</text>
 					</view>
 				</view>
 			</view>
-			<view class="card" v-else>
-				<text class="empty-text">填入月薪与每日工时后显示结果</text>
-			</view>
-
-			<view class="card" v-if="historyRows.length > 0">
-				<view class="card-head">
-					<text class="card-title">历史记录</text>
-					<text class="head-action" @click="clearHistory">清空</text>
-				</view>
-				<view class="history-item" v-for="(row, index) in historyRows" :key="index">
-					<view class="history-head">
-						<text class="history-hourly" :style="row.highlight ? 'color:#007AFF' : 'color:#333333'">{{ row.hourlyText }}</text>
-						<text class="history-time">{{ row.timeText }}</text>
-					</view>
-					<text class="history-detail">{{ row.detailText }}</text>
-					<text class="history-diff" v-if="row.diffText != ''">{{ row.diffText }}</text>
-				</view>
-			</view>
-		</view>
-	</scroll-view>
+		</scroll-view>
+		<AppMenu />
+	</view>
 </template>
 
 <script setup>
+	import AppMenu from '../../../components/app-menu.uvue'
 	import { HOURLY_HISTORY_LIMIT, WORK_SCHEDULES, HistoryRow, HourlyRecord, HourlyResult, calculateHourly, formatSavedAt,
 		loadHourlyHistory, saveHourlyHistory } from './lib.uts'
 	import { formatFixed, trimNumber } from '../../../common/format.uts'

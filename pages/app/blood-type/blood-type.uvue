@@ -1,43 +1,47 @@
 <template>
-	<scroll-view class="page">
-		<view class="container">
-			<view class="card">
-				<text class="card-title">父母血型</text>
-				<view class="field-row">
-					<text class="field-label">父亲</text>
-					<picker :range="TYPE_NAMES" :value="fatherIdx" @change="onFatherChange">
-						<view class="pick-box">
-							<text class="pick-text">{{ TYPE_NAMES[fatherIdx] }}</text>
-							<text class="pick-arrow">▾</text>
-						</view>
-					</picker>
+	<view class="page-shell">
+		<scroll-view class="page">
+			<view class="container">
+				<view class="card">
+					<text class="card-title">父母血型</text>
+					<view class="field-row">
+						<text class="field-label">父亲</text>
+						<picker :range="TYPE_NAMES" :value="fatherIdx" @change="onFatherChange">
+							<view class="pick-box">
+								<text class="pick-text">{{ TYPE_NAMES[fatherIdx] }}</text>
+								<text class="pick-arrow">▾</text>
+							</view>
+						</picker>
+					</view>
+					<view class="field-row">
+						<text class="field-label">母亲</text>
+						<picker :range="TYPE_NAMES" :value="motherIdx" @change="onMotherChange">
+							<view class="pick-box">
+								<text class="pick-text">{{ TYPE_NAMES[motherIdx] }}</text>
+								<text class="pick-arrow">▾</text>
+							</view>
+						</picker>
+					</view>
 				</view>
-				<view class="field-row">
-					<text class="field-label">母亲</text>
-					<picker :range="TYPE_NAMES" :value="motherIdx" @change="onMotherChange">
-						<view class="pick-box">
-							<text class="pick-text">{{ TYPE_NAMES[motherIdx] }}</text>
-							<text class="pick-arrow">▾</text>
-						</view>
-					</picker>
-				</view>
-			</view>
 
-			<view class="card">
-				<text class="card-title">子女血型（按概率排序）</text>
-				<view class="metric-row" v-for="(item, index) in children" :key="index">
-					<text class="metric-label">{{ item.typeName }}</text>
-					<text class="metric-value" :class="index == 0 ? 'accent' : ''">{{ item.pct }}%</text>
+				<view class="card">
+					<text class="card-title">子女血型（按概率排序）</text>
+					<view class="metric-row" v-for="(item, index) in children" :key="index">
+						<text class="metric-label">{{ item.typeName }}</text>
+						<text class="metric-value" :class="index == 0 ? 'accent' : ''">{{ item.pct }}%</text>
+					</view>
+					<text class="tip-text" style="margin-top:16rpx">无法保证一定出现的血型不会列入，所列血型均有可能。</text>
 				</view>
-				<text class="tip-text" style="margin-top:16rpx">无法保证一定出现的血型不会列入，所列血型均有可能。</text>
-			</view>
 
-			<text class="tip-text page-tip">按 ABO 血型孟德尔遗传估算（采用中国人群大致基因频率），仅为参考；若遇亲子血型不符的疑问请以医院正规血型鉴定及医学咨询为准。</text>
-		</view>
-	</scroll-view>
+				<text class="tip-text page-tip">按 ABO 血型孟德尔遗传估算（采用中国人群大致基因频率），仅为参考；若遇亲子血型不符的疑问请以医院正规血型鉴定及医学咨询为准。</text>
+			</view>
+		</scroll-view>
+		<AppMenu />
+	</view>
 </template>
 
 <script setup>
+	import AppMenu from '../../../components/app-menu.uvue'
 	import { TYPE_NAMES, calcChildren, BloodChild } from './lib.uts'
 
 	let fatherIdx = ref(0)

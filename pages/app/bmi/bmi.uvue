@@ -1,106 +1,110 @@
 <template>
-	<scroll-view class="page">
-		<view class="container">
-			<!-- 输入：身高 / 体重并排，右侧单位可切换 -->
-			<view class="card">
-				<text class="card-title">输入</text>
-				<view class="field-row">
-					<view class="field">
-						<text class="field-label">身高</text>
-						<view class="field-box">
-							<input class="field-input" type="digit" maxlength="6" placeholder="170" :value="lengthInput"
-								@input="onLengthInput" />
-							<picker mode="selector" :range="lengthUnits" :value="lengthUnitIndex"
-								@change="onLengthUnitChange">
-								<view class="unit-chip" hover-class="unit-chip-hover">
-									<text class="unit-text">{{ lengthShorts[lengthUnitIndex] }}</text>
-									<text class="unit-arrow">▾</text>
-								</view>
-							</picker>
-						</view>
-					</view>
-					<view class="field field-gap">
-						<text class="field-label">体重</text>
-						<view class="field-box">
-							<input class="field-input" type="digit" maxlength="6" placeholder="65" :value="weightInput"
-								@input="onWeightInput" />
-							<picker mode="selector" :range="weightUnits" :value="weightUnitIndex"
-								@change="onWeightUnitChange">
-								<view class="unit-chip" hover-class="unit-chip-hover">
-									<text class="unit-text">{{ weightShorts[weightUnitIndex] }}</text>
-									<text class="unit-arrow">▾</text>
-								</view>
-							</picker>
-						</view>
-					</view>
-				</view>
-				<text class="hint-text">身高可填 1.7（按米理解）；切换单位会自动换算，结果不变；本次输入会自动记住。</text>
-			</view>
-
-			<!-- 结果 -->
-			<view class="card">
-				<view class="empty" v-if="!resultVisible">
-					<text class="empty-icon">⚖️</text>
-					<text class="empty-text">输入身高与体重后自动计算</text>
-				</view>
-				<view v-else>
-					<!-- 数值 + 分级胶囊 -->
-					<view class="result-head">
-						<text class="result-label">BMI</text>
-						<text class="result-value">{{ bmiText }}</text>
-						<view class="level-chip" :style="chipStyle">
-							<text class="level-chip-text" :style="levelColorStyle">{{ levelText }}</text>
-						</view>
-					</view>
-					<text class="result-summary">{{ summaryText }}</text>
-
-					<!-- 刻度条：14~34 四段 + 当前位置游标 + 边界标注 + 图例 -->
-					<view class="gauge">
-						<view class="gauge-bar">
-							<view class="gauge-seg" v-for="(seg, index) in gaugeSegments" :key="index"
-								:style="'width:' + seg.width + '%;background-color:' + seg.color"></view>
-							<view class="gauge-marker" :style="'left:' + markerPercent + '%'"></view>
-						</view>
-						<view class="gauge-scale">
-							<view class="scale-item" v-for="(seg, index) in gaugeSegments" :key="index"
-								:style="'width:' + seg.width + '%'">
-								<text class="scale-text">{{ gaugeLabels[index] }}</text>
+	<view class="page-shell">
+		<scroll-view class="page">
+			<view class="container">
+				<!-- 输入：身高 / 体重并排，右侧单位可切换 -->
+				<view class="card">
+					<text class="card-title">输入</text>
+					<view class="field-row">
+						<view class="field">
+							<text class="field-label">身高</text>
+							<view class="field-box">
+								<input class="field-input" type="digit" maxlength="6" placeholder="170" :value="lengthInput"
+									@input="onLengthInput" />
+								<picker mode="selector" :range="lengthUnits" :value="lengthUnitIndex"
+									@change="onLengthUnitChange">
+									<view class="unit-chip" hover-class="unit-chip-hover">
+										<text class="unit-text">{{ lengthShorts[lengthUnitIndex] }}</text>
+										<text class="unit-arrow">▾</text>
+									</view>
+								</picker>
 							</view>
 						</view>
-						<view class="gauge-legend">
-							<view class="legend-item" v-for="(seg, index) in gaugeSegments" :key="index">
-								<view class="legend-dot" :style="'background-color:' + seg.color"></view>
-								<text class="legend-text">{{ seg.label }}</text>
+						<view class="field field-gap">
+							<text class="field-label">体重</text>
+							<view class="field-box">
+								<input class="field-input" type="digit" maxlength="6" placeholder="65" :value="weightInput"
+									@input="onWeightInput" />
+								<picker mode="selector" :range="weightUnits" :value="weightUnitIndex"
+									@change="onWeightUnitChange">
+									<view class="unit-chip" hover-class="unit-chip-hover">
+										<text class="unit-text">{{ weightShorts[weightUnitIndex] }}</text>
+										<text class="unit-arrow">▾</text>
+									</view>
+								</picker>
 							</view>
 						</view>
 					</view>
+					<text class="hint-text">身高可填 1.7（按米理解）；切换单位会自动换算，结果不变；本次输入会自动记住。</text>
+				</view>
 
-					<!-- 正常体重范围 / 距理想体重 -->
-					<view class="stat-row">
-						<text class="stat-icon" style="color:#07C160">✓</text>
-						<text class="stat-label">正常体重范围</text>
-						<text class="stat-value" style="color:#07C160">{{ rangeText }}</text>
+				<!-- 结果 -->
+				<view class="card">
+					<view class="empty" v-if="!resultVisible">
+						<text class="empty-icon">⚖️</text>
+						<text class="empty-text">输入身高与体重后自动计算</text>
 					</view>
-					<view class="stat-row">
-						<text class="stat-icon" :style="levelColorStyle">{{ deltaIcon }}</text>
-						<text class="stat-label">距理想体重</text>
-						<text class="stat-value">{{ deltaText }}</text>
-					</view>
+					<view v-else>
+						<!-- 数值 + 分级胶囊 -->
+						<view class="result-head">
+							<text class="result-label">BMI</text>
+							<text class="result-value">{{ bmiText }}</text>
+							<view class="level-chip" :style="chipStyle">
+								<text class="level-chip-text" :style="levelColorStyle">{{ levelText }}</text>
+							</view>
+						</view>
+						<text class="result-summary">{{ summaryText }}</text>
 
-					<!-- 分级建议 -->
-					<view class="advice" :style="'background-color:' + levelTint">
-						<view class="advice-bar" :style="'background-color:' + levelColor"></view>
-						<text class="advice-text">{{ adviceText }}</text>
-					</view>
+						<!-- 刻度条：14~34 四段 + 当前位置游标 + 边界标注 + 图例 -->
+						<view class="gauge">
+							<view class="gauge-bar">
+								<view class="gauge-seg" v-for="(seg, index) in gaugeSegments" :key="index"
+									:style="'width:' + seg.width + '%;background-color:' + seg.color"></view>
+								<view class="gauge-marker" :style="'left:' + markerPercent + '%'"></view>
+							</view>
+							<view class="gauge-scale">
+								<view class="scale-item" v-for="(seg, index) in gaugeSegments" :key="index"
+									:style="'width:' + seg.width + '%'">
+									<text class="scale-text">{{ gaugeLabels[index] }}</text>
+								</view>
+							</view>
+							<view class="gauge-legend">
+								<view class="legend-item" v-for="(seg, index) in gaugeSegments" :key="index">
+									<view class="legend-dot" :style="'background-color:' + seg.color"></view>
+									<text class="legend-text">{{ seg.label }}</text>
+								</view>
+							</view>
+						</view>
 
-					<text class="disclaimer">分级依据：中国成人 BMI 标准（WS/T 428—2013）。结果仅供健康参考，不构成医疗建议。</text>
+						<!-- 正常体重范围 / 距理想体重 -->
+						<view class="stat-row">
+							<text class="stat-icon" style="color:#07C160">✓</text>
+							<text class="stat-label">正常体重范围</text>
+							<text class="stat-value" style="color:#07C160">{{ rangeText }}</text>
+						</view>
+						<view class="stat-row">
+							<text class="stat-icon" :style="levelColorStyle">{{ deltaIcon }}</text>
+							<text class="stat-label">距理想体重</text>
+							<text class="stat-value">{{ deltaText }}</text>
+						</view>
+
+						<!-- 分级建议 -->
+						<view class="advice" :style="'background-color:' + levelTint">
+							<view class="advice-bar" :style="'background-color:' + levelColor"></view>
+							<text class="advice-text">{{ adviceText }}</text>
+						</view>
+
+						<text class="disclaimer">分级依据：中国成人 BMI 标准（WS/T 428—2013）。结果仅供健康参考，不构成医疗建议。</text>
+					</view>
 				</view>
 			</view>
-		</view>
-	</scroll-view>
+		</scroll-view>
+		<AppMenu />
+	</view>
 </template>
 
 <script setup>
+	import AppMenu from '../../../components/app-menu.uvue'
 	import {
 		weightUnitTexts,
 		weightUnitValues,

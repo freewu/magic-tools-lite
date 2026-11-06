@@ -1,63 +1,67 @@
 <template>
-	<scroll-view class="page">
-		<view class="container">
-			<view class="card">
-				<text class="card-title">出生信息</text>
-				<view class="field-row">
-					<text class="field-label">出生年份</text>
-					<input class="input-box" type="number" maxlength="4" placeholder="如 1975"
-						:value="yearInput" @input="onYearInput" />
+	<view class="page-shell">
+		<scroll-view class="page">
+			<view class="container">
+				<view class="card">
+					<text class="card-title">出生信息</text>
+					<view class="field-row">
+						<text class="field-label">出生年份</text>
+						<input class="input-box" type="number" maxlength="4" placeholder="如 1975"
+							:value="yearInput" @input="onYearInput" />
+					</view>
+					<view class="field-row">
+						<text class="field-label">出生月份</text>
+						<picker :range="monthNames" :value="monthIndex" @change="onMonthChange">
+							<view class="pick-box">
+								<text class="pick-text">{{ monthNames[monthIndex] }}</text>
+								<text class="pick-arrow">▾</text>
+							</view>
+						</picker>
+					</view>
+					<view class="field-row">
+						<text class="field-label">人员身份</text>
+						<picker :range="GROUP_NAMES" :value="groupIndex" @change="onGroupChange">
+							<view class="pick-box">
+								<text class="pick-text">{{ GROUP_NAMES[groupIndex] }}</text>
+								<text class="pick-arrow">▾</text>
+							</view>
+						</picker>
+					</view>
 				</view>
-				<view class="field-row">
-					<text class="field-label">出生月份</text>
-					<picker :range="monthNames" :value="monthIndex" @change="onMonthChange">
-						<view class="pick-box">
-							<text class="pick-text">{{ monthNames[monthIndex] }}</text>
-							<text class="pick-arrow">▾</text>
-						</view>
-					</picker>
-				</view>
-				<view class="field-row">
-					<text class="field-label">人员身份</text>
-					<picker :range="GROUP_NAMES" :value="groupIndex" @change="onGroupChange">
-						<view class="pick-box">
-							<text class="pick-text">{{ GROUP_NAMES[groupIndex] }}</text>
-							<text class="pick-arrow">▾</text>
-						</view>
-					</picker>
-				</view>
-			</view>
 
-			<view class="card" v-if="visible">
-				<text class="card-title">测算结果</text>
-				<view class="metric-row">
-					<text class="metric-label">原法定退休年龄</text>
-					<text class="metric-value">{{ originalText }}</text>
+				<view class="card" v-if="visible">
+					<text class="card-title">测算结果</text>
+					<view class="metric-row">
+						<text class="metric-label">原法定退休年龄</text>
+						<text class="metric-value">{{ originalText }}</text>
+					</view>
+					<view class="metric-row">
+						<text class="metric-label">延迟月数</text>
+						<text class="metric-value">{{ delayText }}</text>
+					</view>
+					<view class="metric-row">
+						<text class="metric-label">新法定退休年龄</text>
+						<text class="metric-value accent">{{ ageText }}</text>
+					</view>
+					<view class="metric-row">
+						<text class="metric-label">法定退休时间</text>
+						<text class="metric-value">{{ retireText }}</text>
+					</view>
+					<view class="metric-row">
+						<text class="metric-label">最低缴费年限</text>
+						<text class="metric-value">{{ minYears }}</text>
+					</view>
 				</view>
-				<view class="metric-row">
-					<text class="metric-label">延迟月数</text>
-					<text class="metric-value">{{ delayText }}</text>
-				</view>
-				<view class="metric-row">
-					<text class="metric-label">新法定退休年龄</text>
-					<text class="metric-value accent">{{ ageText }}</text>
-				</view>
-				<view class="metric-row">
-					<text class="metric-label">法定退休时间</text>
-					<text class="metric-value">{{ retireText }}</text>
-				</view>
-				<view class="metric-row">
-					<text class="metric-label">最低缴费年限</text>
-					<text class="metric-value">{{ minYears }}</text>
-				</view>
-			</view>
 
-			<text class="tip-text page-tip">按《实施渐进式延迟法定退休年龄的决定》测算：2025 年 1 月起男职工原 60 岁每 4 个月延迟 1 个月至 63；女 55 岁档同规则至 58；女 50 岁档每 2 个月延迟 1 个月至 55。灵活就业、特殊工种及提前退休另有规定，结果仅供参考。</text>
-		</view>
-	</scroll-view>
+				<text class="tip-text page-tip">按《实施渐进式延迟法定退休年龄的决定》测算：2025 年 1 月起男职工原 60 岁每 4 个月延迟 1 个月至 63；女 55 岁档同规则至 58；女 50 岁档每 2 个月延迟 1 个月至 55。灵活就业、特殊工种及提前退休另有规定，结果仅供参考。</text>
+			</view>
+		</scroll-view>
+		<AppMenu />
+	</view>
 </template>
 
 <script setup>
+	import AppMenu from '../../../components/app-menu.uvue'
 	import { calcRetirement, GROUP_NAMES } from './lib.uts'
 
 	const monthNames: string[] = ['1 月', '2 月', '3 月', '4 月', '5 月', '6 月', '7 月', '8 月', '9 月', '10 月', '11 月', '12 月']

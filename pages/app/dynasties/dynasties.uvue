@@ -1,44 +1,48 @@
 <template>
-	<scroll-view class="page">
-		<view class="container">
-			<view class="card">
-				<text class="card-title">年份查询</text>
-				<view class="field-row">
-					<text class="field-label">年份</text>
-					<input class="input-box" type="text" maxlength="6"
-						placeholder="如 2026；公元前填负号，如 -221"
-						:value="yearInput" @input="onYearInput" />
-				</view>
-				<view v-if="hitVisible">
-					<view class="metric-row">
-						<text class="metric-label">朝代</text>
-						<text class="metric-value accent">{{ hitName }}</text>
+	<view class="page-shell">
+		<scroll-view class="page">
+			<view class="container">
+				<view class="card">
+					<text class="card-title">年份查询</text>
+					<view class="field-row">
+						<text class="field-label">年份</text>
+						<input class="input-box" type="text" maxlength="6"
+							placeholder="如 2026；公元前填负号，如 -221"
+							:value="yearInput" @input="onYearInput" />
 					</view>
-					<view class="metric-row" v-for="(label, index) in hitLabels" :key="index">
-						<text class="metric-label">{{ label }}</text>
-						<text class="metric-value">{{ hitValues[index] }}</text>
+					<view v-if="hitVisible">
+						<view class="metric-row">
+							<text class="metric-label">朝代</text>
+							<text class="metric-value accent">{{ hitName }}</text>
+						</view>
+						<view class="metric-row" v-for="(label, index) in hitLabels" :key="index">
+							<text class="metric-label">{{ label }}</text>
+							<text class="metric-value">{{ hitValues[index] }}</text>
+						</view>
 					</view>
+					<text v-if="missVisible" class="tip-text" style="margin-top:16rpx">{{ missText }}</text>
 				</view>
-				<text v-if="missVisible" class="tip-text" style="margin-top:16rpx">{{ missText }}</text>
-			</view>
 
-			<view class="card">
-				<text class="card-title">朝代年表</text>
-				<view class="row" v-for="(item, index) in dynasties" :key="index">
-					<view class="row-left">
-						<text class="row-name">{{ item.name }}</text>
-						<text class="row-sub">{{ fmtRange(item.startYear, item.endYear) }}</text>
+				<view class="card">
+					<text class="card-title">朝代年表</text>
+					<view class="row" v-for="(item, index) in dynasties" :key="index">
+						<view class="row-left">
+							<text class="row-name">{{ item.name }}</text>
+							<text class="row-sub">{{ fmtRange(item.startYear, item.endYear) }}</text>
+						</view>
+						<text class="row-right">{{ item.capital }}</text>
 					</view>
-					<text class="row-right">{{ item.capital }}</text>
 				</view>
-			</view>
 
-			<text class="tip-text page-tip">年份对照采用常用历史分期近似（含并立政权区间），都城为主要建都地；详细纪年请以权威年表为准。</text>
-		</view>
-	</scroll-view>
+				<text class="tip-text page-tip">年份对照采用常用历史分期近似（含并立政权区间），都城为主要建都地；详细纪年请以权威年表为准。</text>
+			</view>
+		</scroll-view>
+		<AppMenu />
+	</view>
 </template>
 
 <script setup>
+	import AppMenu from '../../../components/app-menu.uvue'
 	import { findDynasty, getDynasties, getDynasty, fmtRange } from './lib.uts'
 
 	const dynasties = getDynasties()

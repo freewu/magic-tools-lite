@@ -1,70 +1,74 @@
 <template>
-	<scroll-view class="page">
-		<view class="container">
-			<view class="card">
-				<view class="head-row">
-					<view class="head-text">
-						<text class="card-title">世界时间</text>
-						<text class="card-tip">显示为固定时区（UTC 偏移），未考虑夏令时，仅供参考。</text>
+	<view class="page-shell">
+		<scroll-view class="page">
+			<view class="container">
+				<view class="card">
+					<view class="head-row">
+						<view class="head-text">
+							<text class="card-title">世界时间</text>
+							<text class="card-tip">显示为固定时区（UTC 偏移），未考虑夏令时，仅供参考。</text>
+						</view>
+						<view class="add-toggle" hover-class="add-toggle-hover" @click="toggleAddPanel">
+							<text class="add-toggle-text">{{ addPanelOpen ? '✕' : '+' }}</text>
+						</view>
 					</view>
-					<view class="add-toggle" hover-class="add-toggle-hover" @click="toggleAddPanel">
-						<text class="add-toggle-text">{{ addPanelOpen ? '✕' : '+' }}</text>
+				</view>
+
+				<!-- 添加城市：点右上角 + 展开 -->
+				<view class="card" v-if="addPanelOpen">
+					<text class="card-title">添加城市</text>
+					<picker v-if="addLabels.length > 0" class="pick" mode="selector" :range="addLabels" :value="0" @change="onPickCity">
+						<view class="pick-box" hover-class="pick-box-hover">
+							<text class="pick-text">从常用城市选择</text>
+							<text class="pick-arrow">▾</text>
+						</view>
+					</picker>
+					<text class="card-tip" v-else>常用城市都已添加，可以在下面自定义。</text>
+
+					<view class="custom-row">
+						<input class="custom-name" type="text" maxlength="12" placeholder="城市名称" :value="customName"
+							@input="onCustomNameInput" />
+						<input class="custom-offset" type="text" maxlength="6" placeholder="偏移 8 / -5" :value="customOffset"
+							@input="onCustomOffsetInput" />
+						<view class="add-btn" hover-class="add-btn-hover" @click="onAddCustom">
+							<text class="add-btn-text">添加</text>
+						</view>
+					</view>
+					<text class="card-tip">UTC 偏移按小时填写，可填小数：8、-5、5.5（UTC+5:30）。</text>
+				</view>
+
+				<!-- 时钟列表 -->
+				<view class="city-card" v-for="(city, index) in cities" :key="index">
+					<view class="city-head">
+						<view class="city-name-box">
+							<text class="city-name">{{ city.name }}</text>
+							<text class="city-code">{{ codeTexts[index] }}</text>
+						</view>
+						<view class="city-del" hover-class="city-del-hover" @click="onDeleteCity(index)">
+							<text class="city-del-text">✕</text>
+						</view>
+					</view>
+					<view class="city-body">
+						<text class="city-time">{{ timeLines[index] }}</text>
+						<text class="city-offset">{{ offsetTexts[index] }}</text>
+					</view>
+					<text class="city-date">{{ dateLines[index] }}</text>
+				</view>
+
+				<view class="card" v-if="cities.length == 0">
+					<text class="empty-text">还没有城市，点右上角的 + 添加。</text>
+					<view class="restore-btn" hover-class="restore-btn-hover" @click="onRestoreDefault">
+						<text class="restore-btn-text">恢复默认城市</text>
 					</view>
 				</view>
 			</view>
-
-			<!-- 添加城市：点右上角 + 展开 -->
-			<view class="card" v-if="addPanelOpen">
-				<text class="card-title">添加城市</text>
-				<picker v-if="addLabels.length > 0" class="pick" mode="selector" :range="addLabels" :value="0" @change="onPickCity">
-					<view class="pick-box" hover-class="pick-box-hover">
-						<text class="pick-text">从常用城市选择</text>
-						<text class="pick-arrow">▾</text>
-					</view>
-				</picker>
-				<text class="card-tip" v-else>常用城市都已添加，可以在下面自定义。</text>
-
-				<view class="custom-row">
-					<input class="custom-name" type="text" maxlength="12" placeholder="城市名称" :value="customName"
-						@input="onCustomNameInput" />
-					<input class="custom-offset" type="text" maxlength="6" placeholder="偏移 8 / -5" :value="customOffset"
-						@input="onCustomOffsetInput" />
-					<view class="add-btn" hover-class="add-btn-hover" @click="onAddCustom">
-						<text class="add-btn-text">添加</text>
-					</view>
-				</view>
-				<text class="card-tip">UTC 偏移按小时填写，可填小数：8、-5、5.5（UTC+5:30）。</text>
-			</view>
-
-			<!-- 时钟列表 -->
-			<view class="city-card" v-for="(city, index) in cities" :key="index">
-				<view class="city-head">
-					<view class="city-name-box">
-						<text class="city-name">{{ city.name }}</text>
-						<text class="city-code">{{ codeTexts[index] }}</text>
-					</view>
-					<view class="city-del" hover-class="city-del-hover" @click="onDeleteCity(index)">
-						<text class="city-del-text">✕</text>
-					</view>
-				</view>
-				<view class="city-body">
-					<text class="city-time">{{ timeLines[index] }}</text>
-					<text class="city-offset">{{ offsetTexts[index] }}</text>
-				</view>
-				<text class="city-date">{{ dateLines[index] }}</text>
-			</view>
-
-			<view class="card" v-if="cities.length == 0">
-				<text class="empty-text">还没有城市，点右上角的 + 添加。</text>
-				<view class="restore-btn" hover-class="restore-btn-hover" @click="onRestoreDefault">
-					<text class="restore-btn-text">恢复默认城市</text>
-				</view>
-			</view>
-		</view>
-	</scroll-view>
+		</scroll-view>
+		<AppMenu />
+	</view>
 </template>
 
 <script setup>
+	import AppMenu from '../../../components/app-menu.uvue'
 	import { CITY_CATALOG, CityOption } from './cities.uts'
 	import {
 		CityClock,

@@ -1,34 +1,38 @@
 <template>
-	<scroll-view class="page">
-		<view class="container">
-			<view class="card">
-				<text class="card-title">转盘设置</text>
-				<view class="field-row">
-					<text class="field-label">奖项</text>
-					<textarea class="input-area" auto-height="false" maxlength="300" placeholder="每行一项，可用顿号或逗号分隔"
-						:value="prizesInput" @input="onPrizesInput" />
+	<view class="page-shell">
+		<scroll-view class="page">
+			<view class="container">
+				<view class="card">
+					<text class="card-title">转盘设置</text>
+					<view class="field-row">
+						<text class="field-label">奖项</text>
+						<textarea class="input-area" auto-height="false" maxlength="300" placeholder="每行一项，可用顿号或逗号分隔"
+							:value="prizesInput" @input="onPrizesInput" />
+					</view>
+					<view class="prize-list">
+						<view class="prize-row" v-for="(prize, index) in prizes" :key="index"
+							:class="index == cursor ? 'prize-active' : ''">
+							<text class="prize-name">{{ prize }}</text>
+							<text class="prize-idx">{{ index + 1 }}</text>
+						</view>
+					</view>
 				</view>
-				<view class="prize-list">
-					<view class="prize-row" v-for="(prize, index) in prizes" :key="index"
-						:class="index == cursor ? 'prize-active' : ''">
-						<text class="prize-name">{{ prize }}</text>
-						<text class="prize-idx">{{ index + 1 }}</text>
+
+				<view class="card center-card">
+					<text class="result-title" v-if="resultText != ''">{{ resultText }}</text>
+					<text class="result-sub" v-else>点击下方按钮开始抽奖</text>
+					<view class="btn" @click="onSpin">
+						<text class="btn-text">{{ spinning ? '转动中…' : '开始抽奖' }}</text>
 					</view>
 				</view>
 			</view>
-
-			<view class="card center-card">
-				<text class="result-title" v-if="resultText != ''">{{ resultText }}</text>
-				<text class="result-sub" v-else>点击下方按钮开始抽奖</text>
-				<view class="btn" @click="onSpin">
-					<text class="btn-text">{{ spinning ? '转动中…' : '开始抽奖' }}</text>
-				</view>
-			</view>
-		</view>
-	</scroll-view>
+		</scroll-view>
+		<AppMenu />
+	</view>
 </template>
 
 <script setup>
+	import AppMenu from '../../../components/app-menu.uvue'
 	import { parsePrizes, pickPrize } from './lib.uts'
 
 	const defaultPrizes: string[] = ['谢谢参与', '再来一次', '50 积分', '100 积分', '谢谢参与', '蓝牙耳机', '谢谢参与', '10 积分', '神秘大奖']

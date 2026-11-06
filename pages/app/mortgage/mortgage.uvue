@@ -1,67 +1,71 @@
 <template>
-	<scroll-view class="page">
-		<view class="container">
-			<!-- 输入区 -->
-			<view class="card">
-				<text class="card-title">贷款信息</text>
+	<view class="page-shell">
+		<scroll-view class="page">
+			<view class="container">
+				<!-- 输入区 -->
+				<view class="card">
+					<text class="card-title">贷款信息</text>
 
-				<view class="field-row">
-					<text class="field-label">贷款金额</text>
-					<input class="input-box" type="digit" maxlength="9" placeholder="请输入贷款金额"
-						:value="amountInput" @input="onAmountInput" />
-					<picker mode="selector" :range="unitTexts" :value="unitIndex" @change="onUnitChange">
-						<view class="pick-box">
-							<text class="pick-text">{{ unitTexts[unitIndex] }}</text>
-							<text class="pick-arrow">▾</text>
-						</view>
-					</picker>
+					<view class="field-row">
+						<text class="field-label">贷款金额</text>
+						<input class="input-box" type="digit" maxlength="9" placeholder="请输入贷款金额"
+							:value="amountInput" @input="onAmountInput" />
+						<picker mode="selector" :range="unitTexts" :value="unitIndex" @change="onUnitChange">
+							<view class="pick-box">
+								<text class="pick-text">{{ unitTexts[unitIndex] }}</text>
+								<text class="pick-arrow">▾</text>
+							</view>
+						</picker>
+					</view>
+					<view class="field-row">
+						<text class="field-label">年利率</text>
+						<input class="input-box" type="digit" maxlength="6" placeholder="如 3.85（%）"
+							:value="rateInput" @input="onRateInput" />
+					</view>
+					<view class="field-row">
+						<text class="field-label">贷款期限</text>
+						<input class="input-box" type="number" maxlength="2" placeholder="请输入年数，如 30"
+							:value="yearsInput" @input="onYearsInput" />
+					</view>
+					<view class="field-row">
+						<text class="field-label">还款方式</text>
+						<picker mode="selector" :range="planTexts" :value="planIndex" @change="onPlanChange">
+							<view class="pick-box">
+								<text class="pick-text">{{ planTexts[planIndex] }}</text>
+								<text class="pick-arrow">▾</text>
+							</view>
+						</picker>
+					</view>
+					<text class="tip-text">贷款期限支持 1-30 年（整数）；利率按商业贷款年利率填写。</text>
 				</view>
-				<view class="field-row">
-					<text class="field-label">年利率</text>
-					<input class="input-box" type="digit" maxlength="6" placeholder="如 3.85（%）"
-						:value="rateInput" @input="onRateInput" />
+
+				<!-- 结果区 -->
+				<view class="card" v-if="resultVisible">
+					<text class="card-title">{{ resultTitle }}</text>
+
+					<view class="metric-row">
+						<text class="metric-label">月供</text>
+						<text class="metric-value metric-accent">{{ metricTexts[0] }}</text>
+					</view>
+					<view class="metric-row">
+						<text class="metric-label">支付总利息</text>
+						<text class="metric-value">{{ metricTexts[1] }}</text>
+					</view>
+					<view class="metric-row">
+						<text class="metric-label">还款总额</text>
+						<text class="metric-value">{{ metricTexts[2] }}</text>
+					</view>
+
+					<text class="tip-text">{{ tipText }}</text>
 				</view>
-				<view class="field-row">
-					<text class="field-label">贷款期限</text>
-					<input class="input-box" type="number" maxlength="2" placeholder="请输入年数，如 30"
-						:value="yearsInput" @input="onYearsInput" />
-				</view>
-				<view class="field-row">
-					<text class="field-label">还款方式</text>
-					<picker mode="selector" :range="planTexts" :value="planIndex" @change="onPlanChange">
-						<view class="pick-box">
-							<text class="pick-text">{{ planTexts[planIndex] }}</text>
-							<text class="pick-arrow">▾</text>
-						</view>
-					</picker>
-				</view>
-				<text class="tip-text">贷款期限支持 1-30 年（整数）；利率按商业贷款年利率填写。</text>
 			</view>
-
-			<!-- 结果区 -->
-			<view class="card" v-if="resultVisible">
-				<text class="card-title">{{ resultTitle }}</text>
-
-				<view class="metric-row">
-					<text class="metric-label">月供</text>
-					<text class="metric-value metric-accent">{{ metricTexts[0] }}</text>
-				</view>
-				<view class="metric-row">
-					<text class="metric-label">支付总利息</text>
-					<text class="metric-value">{{ metricTexts[1] }}</text>
-				</view>
-				<view class="metric-row">
-					<text class="metric-label">还款总额</text>
-					<text class="metric-value">{{ metricTexts[2] }}</text>
-				</view>
-
-				<text class="tip-text">{{ tipText }}</text>
-			</view>
-		</view>
-	</scroll-view>
+		</scroll-view>
+		<AppMenu />
+	</view>
 </template>
 
 <script setup>
+	import AppMenu from '../../../components/app-menu.uvue'
 	import { calcMortgageEI, calcMortgageEP } from './lib.uts'
 
 	const unitTexts: string[] = ['万元', '元']

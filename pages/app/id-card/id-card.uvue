@@ -1,49 +1,53 @@
 <template>
-	<scroll-view class="page">
-		<view class="container">
-			<view class="card">
-				<text class="card-title">身份证号码</text>
-				<view class="field-row">
-					<input class="input-box" type="text" maxlength="18" placeholder="18 位身份证号（末位可为 X）"
-						:value="idInput" @input="onIdInput" />
+	<view class="page-shell">
+		<scroll-view class="page">
+			<view class="container">
+				<view class="card">
+					<text class="card-title">身份证号码</text>
+					<view class="field-row">
+						<input class="input-box" type="text" maxlength="18" placeholder="18 位身份证号（末位可为 X）"
+							:value="idInput" @input="onIdInput" />
+					</view>
 				</view>
-			</view>
 
-			<view class="card" v-if="done">
-				<text class="card-title">解析结果</text>
-				<view class="metric-row">
-					<text class="metric-label">校验</text>
-					<text class="metric-value" :class="checksumOk ? 'ok' : 'warn'">{{ checksumText }}</text>
+				<view class="card" v-if="done">
+					<text class="card-title">解析结果</text>
+					<view class="metric-row">
+						<text class="metric-label">校验</text>
+						<text class="metric-value" :class="checksumOk ? 'ok' : 'warn'">{{ checksumText }}</text>
+					</view>
+					<view class="metric-row">
+						<text class="metric-label">户籍省份</text>
+						<text class="metric-value">{{ province }}</text>
+					</view>
+					<view class="metric-row">
+						<text class="metric-label">出生日期</text>
+						<text class="metric-value">{{ birthText }}</text>
+					</view>
+					<view class="metric-row">
+						<text class="metric-label">性别</text>
+						<text class="metric-value">{{ gender }}</text>
+					</view>
+					<view class="metric-row">
+						<text class="metric-label">周岁</text>
+						<text class="metric-value">{{ ageText }}</text>
+					</view>
+					<view class="metric-row">
+						<text class="metric-label">地区代码</text>
+						<text class="metric-value">{{ regionRaw }}</text>
+					</view>
+					<text v-if="message != ''" class="tip-text" style="margin-top:16rpx">{{ message }}</text>
 				</view>
-				<view class="metric-row">
-					<text class="metric-label">户籍省份</text>
-					<text class="metric-value">{{ province }}</text>
-				</view>
-				<view class="metric-row">
-					<text class="metric-label">出生日期</text>
-					<text class="metric-value">{{ birthText }}</text>
-				</view>
-				<view class="metric-row">
-					<text class="metric-label">性别</text>
-					<text class="metric-value">{{ gender }}</text>
-				</view>
-				<view class="metric-row">
-					<text class="metric-label">周岁</text>
-					<text class="metric-value">{{ ageText }}</text>
-				</view>
-				<view class="metric-row">
-					<text class="metric-label">地区代码</text>
-					<text class="metric-value">{{ regionRaw }}</text>
-				</view>
-				<text v-if="message != ''" class="tip-text" style="margin-top:16rpx">{{ message }}</text>
-			</view>
 
-			<text class="tip-text page-tip">按 GB 11643 校验位规则解析 18 位号码：前 6 位为行政区划代码（此处仅解析到省级），7–14 位出生日期，15–17 位顺序码（奇男偶女），第 18 位为校验码。仅供格式参考，请勿在公开场合随意输入他人证件。</text>
-		</view>
-	</scroll-view>
+				<text class="tip-text page-tip">按 GB 11643 校验位规则解析 18 位号码：前 6 位为行政区划代码（此处仅解析到省级），7–14 位出生日期，15–17 位顺序码（奇男偶女），第 18 位为校验码。仅供格式参考，请勿在公开场合随意输入他人证件。</text>
+			</view>
+		</scroll-view>
+		<AppMenu />
+	</view>
 </template>
 
 <script setup>
+	import AppMenu from '../../../components/app-menu.uvue'
 	import { parseIdCard } from './lib.uts'
 
 	let idInput = ref('')

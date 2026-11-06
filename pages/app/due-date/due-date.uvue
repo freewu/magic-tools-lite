@@ -1,38 +1,42 @@
 <template>
-	<scroll-view class="page">
-		<view class="container">
-			<view class="card">
-				<text class="card-title">末次月经（LMP）</text>
-				<view class="field-row">
-					<text class="field-label">开始日期</text>
-					<picker mode="date" :value="lmpStr" @change="onLmpChange">
-						<view class="pick-box">
-							<text class="pick-text">{{ lmpStr }}</text>
-							<text class="pick-arrow">▾</text>
-						</view>
-					</picker>
+	<view class="page-shell">
+		<scroll-view class="page">
+			<view class="container">
+				<view class="card">
+					<text class="card-title">末次月经（LMP）</text>
+					<view class="field-row">
+						<text class="field-label">开始日期</text>
+						<picker mode="date" :value="lmpStr" @change="onLmpChange">
+							<view class="pick-box">
+								<text class="pick-text">{{ lmpStr }}</text>
+								<text class="pick-arrow">▾</text>
+							</view>
+						</picker>
+					</view>
 				</view>
-			</view>
 
-			<view class="card">
-				<text class="card-title">推算结果</text>
-				<view class="metric-row">
-					<text class="metric-label">预产期</text>
-					<text class="metric-value accent">{{ dueDate }}</text>
+				<view class="card">
+					<text class="card-title">推算结果</text>
+					<view class="metric-row">
+						<text class="metric-label">预产期</text>
+						<text class="metric-value accent">{{ dueDate }}</text>
+					</view>
+					<view class="metric-row" v-for="(label, index) in metricLabels" :key="index">
+						<text class="metric-label">{{ label }}</text>
+						<text class="metric-value">{{ metrics[index] }}</text>
+					</view>
+					<text class="tip-text" style="margin-top:16rpx" v-if="status != ''">{{ status }}</text>
 				</view>
-				<view class="metric-row" v-for="(label, index) in metricLabels" :key="index">
-					<text class="metric-label">{{ label }}</text>
-					<text class="metric-value">{{ metrics[index] }}</text>
-				</view>
-				<text class="tip-text" style="margin-top:16rpx" v-if="status != ''">{{ status }}</text>
-			</view>
 
-			<text class="tip-text page-tip">按 Naegele 法则“末次月经 + 280 天（40 周）”推算，适用于月经周期约 28 天者；若周期不准或已有 B 超核对，应以医生评估为准。</text>
-		</view>
-	</scroll-view>
+				<text class="tip-text page-tip">按 Naegele 法则“末次月经 + 280 天（40 周）”推算，适用于月经周期约 28 天者；若周期不准或已有 B 超核对，应以医生评估为准。</text>
+			</view>
+		</scroll-view>
+		<AppMenu />
+	</view>
 </template>
 
 <script setup>
+	import AppMenu from '../../../components/app-menu.uvue'
 	import { calcDueDate } from './lib.uts'
 
 	let lmpStr = ref('')

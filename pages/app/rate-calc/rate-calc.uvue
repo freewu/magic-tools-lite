@@ -1,53 +1,57 @@
 <template>
-	<scroll-view class="page">
-		<view class="container">
-			<view class="card">
-				<text class="card-title">存款信息</text>
-				<view class="field-row">
-					<text class="field-label">本金</text>
-					<input class="input-box" type="digit" placeholder="10000（元）"
-						:value="principalInput" @input="onPrincipalInput" />
+	<view class="page-shell">
+		<scroll-view class="page">
+			<view class="container">
+				<view class="card">
+					<text class="card-title">存款信息</text>
+					<view class="field-row">
+						<text class="field-label">本金</text>
+						<input class="input-box" type="digit" placeholder="10000（元）"
+							:value="principalInput" @input="onPrincipalInput" />
+					</view>
+					<view class="field-row">
+						<text class="field-label">年利率</text>
+						<input class="input-box" type="digit" placeholder="2.0（%）"
+							:value="rateInput" @input="onRateInput" />
+					</view>
+					<view class="field-row">
+						<text class="field-label">存期</text>
+						<input class="input-box" type="digit" placeholder="1"
+							:value="periodInput" @input="onPeriodInput" />
+						<picker :range="unitNames" :value="unitIndex" @change="onUnitChange">
+							<view class="pick-box">
+								<text class="pick-text">{{ unitNames[unitIndex] }}</text>
+								<text class="pick-arrow">▾</text>
+							</view>
+						</picker>
+					</view>
 				</view>
-				<view class="field-row">
-					<text class="field-label">年利率</text>
-					<input class="input-box" type="digit" placeholder="2.0（%）"
-						:value="rateInput" @input="onRateInput" />
-				</view>
-				<view class="field-row">
-					<text class="field-label">存期</text>
-					<input class="input-box" type="digit" placeholder="1"
-						:value="periodInput" @input="onPeriodInput" />
-					<picker :range="unitNames" :value="unitIndex" @change="onUnitChange">
-						<view class="pick-box">
-							<text class="pick-text">{{ unitNames[unitIndex] }}</text>
-							<text class="pick-arrow">▾</text>
-						</view>
-					</picker>
-				</view>
-			</view>
 
-			<view class="card" v-if="visible">
-				<text class="card-title">计算结果</text>
-				<view class="metric-row">
-					<text class="metric-label">存期（折年）</text>
-					<text class="metric-value">{{ resultYears }}</text>
+				<view class="card" v-if="visible">
+					<text class="card-title">计算结果</text>
+					<view class="metric-row">
+						<text class="metric-label">存期（折年）</text>
+						<text class="metric-value">{{ resultYears }}</text>
+					</view>
+					<view class="metric-row">
+						<text class="metric-label">到期利息</text>
+						<text class="metric-value accent">{{ resultInterest }}</text>
+					</view>
+					<view class="metric-row">
+						<text class="metric-label">本息合计</text>
+						<text class="metric-value">{{ resultTotal }}</text>
+					</view>
 				</view>
-				<view class="metric-row">
-					<text class="metric-label">到期利息</text>
-					<text class="metric-value accent">{{ resultInterest }}</text>
-				</view>
-				<view class="metric-row">
-					<text class="metric-label">本息合计</text>
-					<text class="metric-value">{{ resultTotal }}</text>
-				</view>
-			</view>
 
-			<text class="tip-text page-tip">单利估算（利息 = 本金 × 年利率 × 存期）。整存整取到期一次还本付息；天数口径按银行“1 年 360 天”惯例估算，仅供参考。利率请以银行挂牌为准。</text>
-		</view>
-	</scroll-view>
+				<text class="tip-text page-tip">单利估算（利息 = 本金 × 年利率 × 存期）。整存整取到期一次还本付息；天数口径按银行“1 年 360 天”惯例估算，仅供参考。利率请以银行挂牌为准。</text>
+			</view>
+		</scroll-view>
+		<AppMenu />
+	</view>
 </template>
 
 <script setup>
+	import AppMenu from '../../../components/app-menu.uvue'
 	import { calcSavingsInterest } from './lib.uts'
 
 	const unitNames: string[] = ['年', '月', '天']

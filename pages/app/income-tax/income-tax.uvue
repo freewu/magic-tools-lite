@@ -1,69 +1,73 @@
 <template>
-	<scroll-view class="page">
-		<view class="container">
-			<!-- 输入区 -->
-			<view class="card">
-				<text class="card-title">收入与扣除（每月）</text>
+	<view class="page-shell">
+		<scroll-view class="page">
+			<view class="container">
+				<!-- 输入区 -->
+				<view class="card">
+					<text class="card-title">收入与扣除（每月）</text>
 
-				<view class="field-row">
-					<text class="field-label">税前月薪</text>
-					<input class="input-box" type="digit" maxlength="9" placeholder="请输入税前月薪（元）"
-						:value="salaryInput" @input="onSalaryInput" />
+					<view class="field-row">
+						<text class="field-label">税前月薪</text>
+						<input class="input-box" type="digit" maxlength="9" placeholder="请输入税前月薪（元）"
+							:value="salaryInput" @input="onSalaryInput" />
+					</view>
+					<view class="field-row">
+						<text class="field-label">五险一金</text>
+						<input class="input-box" type="digit" maxlength="8" placeholder="个人缴纳部分（元），选填"
+							:value="insuranceInput" @input="onInsuranceInput" />
+					</view>
+					<view class="field-row">
+						<text class="field-label">专项附加</text>
+						<input class="input-box" type="digit" maxlength="8" placeholder="房租/子女教育等合计（元），选填"
+							:value="extraInput" @input="onExtraInput" />
+					</view>
+					<text class="tip-text">起征点按每月 5000 元扣除；三险一金、专项附加扣除按当月合计金额填写。</text>
 				</view>
-				<view class="field-row">
-					<text class="field-label">五险一金</text>
-					<input class="input-box" type="digit" maxlength="8" placeholder="个人缴纳部分（元），选填"
-						:value="insuranceInput" @input="onInsuranceInput" />
+
+				<!-- 结果区 -->
+				<view class="card" v-if="resultVisible">
+					<text class="card-title">计算结果</text>
+
+					<view class="metric-row">
+						<text class="metric-label">月应纳税所得额</text>
+						<text class="metric-value">{{ metricTexts[0] }}</text>
+					</view>
+					<view class="metric-row">
+						<text class="metric-label">年应纳税所得额</text>
+						<text class="metric-value">{{ metricTexts[1] }}</text>
+					</view>
+					<view class="metric-row">
+						<text class="metric-label">适用税率</text>
+						<text class="metric-value">{{ metricTexts[2] }}</text>
+					</view>
+					<view class="metric-row">
+						<text class="metric-label">速算扣除数（月）</text>
+						<text class="metric-value">{{ metricTexts[3] }}</text>
+					</view>
+
+					<view class="metric-row">
+						<text class="metric-label">月应缴个税</text>
+						<text class="metric-value metric-accent">{{ metricTexts[4] }}</text>
+					</view>
+					<view class="metric-row">
+						<text class="metric-label">税后月收入</text>
+						<text class="metric-value">{{ metricTexts[5] }}</text>
+					</view>
+					<view class="metric-row">
+						<text class="metric-label">年应缴个税合计</text>
+						<text class="metric-value">{{ metricTexts[6] }}</text>
+					</view>
+
+					<text class="tip-text">按全年综合所得均摊测算；实际发薪由单位按“累计预扣预缴法”申报，结果会有细微差异。</text>
 				</view>
-				<view class="field-row">
-					<text class="field-label">专项附加</text>
-					<input class="input-box" type="digit" maxlength="8" placeholder="房租/子女教育等合计（元），选填"
-						:value="extraInput" @input="onExtraInput" />
-				</view>
-				<text class="tip-text">起征点按每月 5000 元扣除；三险一金、专项附加扣除按当月合计金额填写。</text>
 			</view>
-
-			<!-- 结果区 -->
-			<view class="card" v-if="resultVisible">
-				<text class="card-title">计算结果</text>
-
-				<view class="metric-row">
-					<text class="metric-label">月应纳税所得额</text>
-					<text class="metric-value">{{ metricTexts[0] }}</text>
-				</view>
-				<view class="metric-row">
-					<text class="metric-label">年应纳税所得额</text>
-					<text class="metric-value">{{ metricTexts[1] }}</text>
-				</view>
-				<view class="metric-row">
-					<text class="metric-label">适用税率</text>
-					<text class="metric-value">{{ metricTexts[2] }}</text>
-				</view>
-				<view class="metric-row">
-					<text class="metric-label">速算扣除数（月）</text>
-					<text class="metric-value">{{ metricTexts[3] }}</text>
-				</view>
-
-				<view class="metric-row">
-					<text class="metric-label">月应缴个税</text>
-					<text class="metric-value metric-accent">{{ metricTexts[4] }}</text>
-				</view>
-				<view class="metric-row">
-					<text class="metric-label">税后月收入</text>
-					<text class="metric-value">{{ metricTexts[5] }}</text>
-				</view>
-				<view class="metric-row">
-					<text class="metric-label">年应缴个税合计</text>
-					<text class="metric-value">{{ metricTexts[6] }}</text>
-				</view>
-
-				<text class="tip-text">按全年综合所得均摊测算；实际发薪由单位按“累计预扣预缴法”申报，结果会有细微差异。</text>
-			</view>
-		</view>
-	</scroll-view>
+		</scroll-view>
+		<AppMenu />
+	</view>
 </template>
 
 <script setup>
+	import AppMenu from '../../../components/app-menu.uvue'
 	import { calcIncomeTax } from './lib.uts'
 
 	let salaryInput = ref('')

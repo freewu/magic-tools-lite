@@ -68,6 +68,7 @@
 │       ├── hourly            # 时薪计算（lib.uts，含本地历史记录）
 │       └── qrcode            # 二维码生成（lib.uts：字节模式编码 / Reed-Solomon / 掩码优化）
 ├── common              # 公共模块（format.uts：数字 / 金额格式化）
+├── components          # 公共组件（app-menu.uvue：工具页底部菜单，复制 tabBar 四项）
 ├── scripts            # justfile 配套脚本（路径转换 to-posix / 图标生成 gen-pin-icons.py / HBuilderX 定位 / 项目自检）
 └── static             # 图片资源（tabBar 图标 8 张 + 置顶图钉 2 张，后者由 gen-pin-icons.py 生成）
 ```

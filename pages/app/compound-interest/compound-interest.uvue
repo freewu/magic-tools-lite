@@ -1,74 +1,78 @@
 <template>
-	<scroll-view class="page">
-		<view class="container">
-			<!-- 输入区 -->
-			<view class="card">
-				<text class="card-title">投入与利率</text>
+	<view class="page-shell">
+		<scroll-view class="page">
+			<view class="container">
+				<!-- 输入区 -->
+				<view class="card">
+					<text class="card-title">投入与利率</text>
 
-				<view class="field-row">
-					<text class="field-label">初始本金</text>
-					<input class="input-box" type="digit" maxlength="10" placeholder="请输入本金（元）"
-						:value="principalInput" @input="onPrincipalInput" />
+					<view class="field-row">
+						<text class="field-label">初始本金</text>
+						<input class="input-box" type="digit" maxlength="10" placeholder="请输入本金（元）"
+							:value="principalInput" @input="onPrincipalInput" />
+					</view>
+					<view class="field-row">
+						<text class="field-label">年利率</text>
+						<input class="input-box" type="digit" maxlength="6" placeholder="如 4（%）"
+							:value="rateInput" @input="onRateInput" />
+					</view>
+					<view class="field-row">
+						<text class="field-label">期限</text>
+						<input class="input-box" type="number" maxlength="3" placeholder="请输入年数，如 10"
+							:value="yearsInput" @input="onYearsInput" />
+					</view>
+					<view class="field-row">
+						<text class="field-label">计息周期</text>
+						<picker mode="selector" :range="periodTexts" :value="periodIndex" @change="onPeriodChange">
+							<view class="pick-box">
+								<text class="pick-text">{{ periodTexts[periodIndex] }}</text>
+								<text class="pick-arrow">▾</text>
+							</view>
+						</picker>
+					</view>
+					<view class="field-row">
+						<text class="field-label">每期追加</text>
+						<input class="input-box" type="digit" maxlength="8" placeholder="定期追加金额（元），选填"
+							:value="contributionInput" @input="onContributionInput" />
+					</view>
+					<text class="tip-text">期限支持 1-100 年（整数）；每期追加默认为每期期末投入（普通年金）。</text>
 				</view>
-				<view class="field-row">
-					<text class="field-label">年利率</text>
-					<input class="input-box" type="digit" maxlength="6" placeholder="如 4（%）"
-						:value="rateInput" @input="onRateInput" />
+
+				<!-- 结果区 -->
+				<view class="card" v-if="resultVisible">
+					<text class="card-title">到期结果</text>
+
+					<view class="metric-row">
+						<text class="metric-label">复利期数</text>
+						<text class="metric-value">{{ metricTexts[0] }}</text>
+					</view>
+					<view class="metric-row">
+						<text class="metric-label">累计投入</text>
+						<text class="metric-value">{{ metricTexts[1] }}</text>
+					</view>
+					<view class="metric-row">
+						<text class="metric-label">总收益</text>
+						<text class="metric-value metric-accent">{{ metricTexts[2] }}</text>
+					</view>
+					<view class="metric-row">
+						<text class="metric-label">到期本息</text>
+						<text class="metric-value">{{ metricTexts[3] }}</text>
+					</view>
+					<view class="metric-row">
+						<text class="metric-label">收益率</text>
+						<text class="metric-value">{{ metricTexts[4] }}</text>
+					</view>
+
+					<text class="tip-text">以上为复利测算结果，不构成任何投资建议；实际收益以产品条款为准。</text>
 				</view>
-				<view class="field-row">
-					<text class="field-label">期限</text>
-					<input class="input-box" type="number" maxlength="3" placeholder="请输入年数，如 10"
-						:value="yearsInput" @input="onYearsInput" />
-				</view>
-				<view class="field-row">
-					<text class="field-label">计息周期</text>
-					<picker mode="selector" :range="periodTexts" :value="periodIndex" @change="onPeriodChange">
-						<view class="pick-box">
-							<text class="pick-text">{{ periodTexts[periodIndex] }}</text>
-							<text class="pick-arrow">▾</text>
-						</view>
-					</picker>
-				</view>
-				<view class="field-row">
-					<text class="field-label">每期追加</text>
-					<input class="input-box" type="digit" maxlength="8" placeholder="定期追加金额（元），选填"
-						:value="contributionInput" @input="onContributionInput" />
-				</view>
-				<text class="tip-text">期限支持 1-100 年（整数）；每期追加默认为每期期末投入（普通年金）。</text>
 			</view>
-
-			<!-- 结果区 -->
-			<view class="card" v-if="resultVisible">
-				<text class="card-title">到期结果</text>
-
-				<view class="metric-row">
-					<text class="metric-label">复利期数</text>
-					<text class="metric-value">{{ metricTexts[0] }}</text>
-				</view>
-				<view class="metric-row">
-					<text class="metric-label">累计投入</text>
-					<text class="metric-value">{{ metricTexts[1] }}</text>
-				</view>
-				<view class="metric-row">
-					<text class="metric-label">总收益</text>
-					<text class="metric-value metric-accent">{{ metricTexts[2] }}</text>
-				</view>
-				<view class="metric-row">
-					<text class="metric-label">到期本息</text>
-					<text class="metric-value">{{ metricTexts[3] }}</text>
-				</view>
-				<view class="metric-row">
-					<text class="metric-label">收益率</text>
-					<text class="metric-value">{{ metricTexts[4] }}</text>
-				</view>
-
-				<text class="tip-text">以上为复利测算结果，不构成任何投资建议；实际收益以产品条款为准。</text>
-			</view>
-		</view>
-	</scroll-view>
+		</scroll-view>
+		<AppMenu />
+	</view>
 </template>
 
 <script setup>
+	import AppMenu from '../../../components/app-menu.uvue'
 	import { calcCompound } from './lib.uts'
 
 	const periodTexts: string[] = ['每月', '每季', '每半年', '每年']

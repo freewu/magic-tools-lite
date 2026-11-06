@@ -1,0 +1,63 @@
+<template>
+	<!-- 工具页底部菜单：复制首页 tabBar 的四项，方便在任意应用内直接切换 -->
+	<view class="app-menu">
+		<view class="menu-cell" hover-class="menu-cell-hover" @click="open('/pages/appstore/appstore')">
+			<image class="menu-icon" src="/static/app-deactive.png" mode="aspectFit" />
+			<text class="menu-label">应用</text>
+		</view>
+		<view class="menu-cell" hover-class="menu-cell-hover" @click="open('/pages/ad/ad')">
+			<image class="menu-icon" src="/static/ad-deactive.png" mode="aspectFit" />
+			<text class="menu-label">广告</text>
+		</view>
+		<view class="menu-cell" hover-class="menu-cell-hover" @click="open('/pages/settings/settings')">
+			<image class="menu-icon" src="/static/setting-deactive.png" mode="aspectFit" />
+			<text class="menu-label">设置</text>
+		</view>
+		<view class="menu-cell" hover-class="menu-cell-hover" @click="open('/pages/about/about')">
+			<image class="menu-icon" src="/static/about-deactive.png" mode="aspectFit" />
+			<text class="menu-label">关于</text>
+		</view>
+	</view>
+</template>
+
+<script setup>
+	// tabBar 页面必须用 switchTab 切换，navigateTo 会失败
+	const open = (url: string) => {
+		uni.switchTab({
+			url: url
+		})
+	}
+</script>
+
+<style>
+	.app-menu {
+		flex-direction: row;
+		height: 100rpx;
+		background-color: #F8F8F8;
+		border-top-width: 1rpx;
+		border-top-style: solid;
+		border-top-color: #E5E5E5;
+	}
+
+	.menu-cell {
+		flex: 1;
+		align-items: center;
+		justify-content: center;
+	}
+
+	.menu-cell-hover {
+		background-color: #EEF3FA;
+	}
+
+	.menu-icon {
+		width: 44rpx;
+		height: 44rpx;
+	}
+
+	.menu-label {
+		margin-top: 6rpx;
+		font-size: 20rpx;
+		line-height: 26rpx;
+		color: #7A7E83;
+	}
+</style>

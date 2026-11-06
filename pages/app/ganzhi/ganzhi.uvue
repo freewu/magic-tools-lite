@@ -1,45 +1,49 @@
 <template>
-	<scroll-view class="page">
-		<view class="container">
-			<!-- 日期 -->
-			<view class="card">
-				<text class="card-title">公历日期</text>
-				<view class="field-row">
-					<picker mode="date" :value="dateStr" @change="onDateChange">
-						<view class="pick-box">
-							<text class="pick-text">{{ dateStr }}</text>
-							<text class="pick-arrow">▾</text>
-						</view>
-					</picker>
+	<view class="page-shell">
+		<scroll-view class="page">
+			<view class="container">
+				<!-- 日期 -->
+				<view class="card">
+					<text class="card-title">公历日期</text>
+					<view class="field-row">
+						<picker mode="date" :value="dateStr" @change="onDateChange">
+							<view class="pick-box">
+								<text class="pick-text">{{ dateStr }}</text>
+								<text class="pick-arrow">▾</text>
+							</view>
+						</picker>
+					</view>
+					<view class="metric-row" v-if="dateMetricLabels.length > 0"
+						v-for="(label, index) in dateMetricLabels" :key="index">
+						<text class="metric-label">{{ label }}</text>
+						<text class="metric-value">{{ dateMetrics[index] }}</text>
+					</view>
 				</view>
-				<view class="metric-row" v-if="dateMetricLabels.length > 0"
-					v-for="(label, index) in dateMetricLabels" :key="index">
-					<text class="metric-label">{{ label }}</text>
-					<text class="metric-value">{{ dateMetrics[index] }}</text>
-				</view>
-			</view>
 
-			<!-- 只填年份 -->
-			<view class="card">
-				<text class="card-title">只填年份</text>
-				<view class="field-row">
-					<text class="field-label">年份</text>
-					<input class="input-box" type="number" maxlength="4" placeholder="如 2026"
-						:value="yearInput" @input="onYearInput" />
+				<!-- 只填年份 -->
+				<view class="card">
+					<text class="card-title">只填年份</text>
+					<view class="field-row">
+						<text class="field-label">年份</text>
+						<input class="input-box" type="number" maxlength="4" placeholder="如 2026"
+							:value="yearInput" @input="onYearInput" />
+					</view>
+					<view class="metric-row" v-if="yearVisible"
+						v-for="(label, index) in yearMetricLabels" :key="index">
+						<text class="metric-label">{{ label }}</text>
+						<text class="metric-value">{{ yearMetrics[index] }}</text>
+					</view>
 				</view>
-				<view class="metric-row" v-if="yearVisible"
-					v-for="(label, index) in yearMetricLabels" :key="index">
-					<text class="metric-label">{{ label }}</text>
-					<text class="metric-value">{{ yearMetrics[index] }}</text>
-				</view>
-			</view>
 
-			<text class="tip-text page-tip">日干支按公历逐日连续计算，可直接用于择日；年干支与生肖的“换年”实际在立春前后（年份输入按公历元旦粗略划分，春节前出生需自行核对农历）。</text>
-		</view>
-	</scroll-view>
+				<text class="tip-text page-tip">日干支按公历逐日连续计算，可直接用于择日；年干支与生肖的“换年”实际在立春前后（年份输入按公历元旦粗略划分，春节前出生需自行核对农历）。</text>
+			</view>
+		</scroll-view>
+		<AppMenu />
+	</view>
 </template>
 
 <script setup>
+	import AppMenu from '../../../components/app-menu.uvue'
 	import { dayGanzhi, yearGanzhi, zodiacOfYear, daysFrom1900 } from './lib.uts'
 
 	const weekNames: string[] = ['星期一', '星期二', '星期三', '星期四', '星期五', '星期六', '星期日']

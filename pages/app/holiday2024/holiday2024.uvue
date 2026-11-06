@@ -1,38 +1,42 @@
 <template>
-	<scroll-view class="page">
-		<view class="container">
-			<view class="card holiday-card" v-for="(holiday, index) in holidays" :key="index">
-				<view class="holiday-head">
-					<view class="holiday-name-box">
-						<text class="holiday-name">{{ holiday.name }}</text>
-					</view>
-					<view class="holiday-days-box">
-						<text class="holiday-days">共 {{ holiday.days }} 天</text>
-					</view>
-				</view>
-
-				<view class="holiday-row">
-					<text class="meta-label">放假时间</text>
-					<text class="meta-value">{{ holiday.rangeText }}</text>
-				</view>
-
-				<view class="holiday-row">
-					<text class="meta-label">调休上班</text>
-					<view v-if="holiday.exchange.length > 0" class="exchange-list">
-						<view class="exchange-tag" v-for="(day, dayIndex) in holiday.exchange" :key="dayIndex">
-							<text class="exchange-text">{{ day }}</text>
+	<view class="page-shell">
+		<scroll-view class="page">
+			<view class="container">
+				<view class="card holiday-card" v-for="(holiday, index) in holidays" :key="index">
+					<view class="holiday-head">
+						<view class="holiday-name-box">
+							<text class="holiday-name">{{ holiday.name }}</text>
+						</view>
+						<view class="holiday-days-box">
+							<text class="holiday-days">共 {{ holiday.days }} 天</text>
 						</view>
 					</view>
-					<text v-else class="meta-value">无需调休</text>
-				</view>
-			</view>
 
-			<text class="source">※ {{ holidaySource }}</text>
-		</view>
-	</scroll-view>
+					<view class="holiday-row">
+						<text class="meta-label">放假时间</text>
+						<text class="meta-value">{{ holiday.rangeText }}</text>
+					</view>
+
+					<view class="holiday-row">
+						<text class="meta-label">调休上班</text>
+						<view v-if="holiday.exchange.length > 0" class="exchange-list">
+							<view class="exchange-tag" v-for="(day, dayIndex) in holiday.exchange" :key="dayIndex">
+								<text class="exchange-text">{{ day }}</text>
+							</view>
+						</view>
+						<text v-else class="meta-value">无需调休</text>
+					</view>
+				</view>
+
+				<text class="source">※ {{ holidaySource }}</text>
+			</view>
+		</scroll-view>
+		<AppMenu />
+	</view>
 </template>
 
 <script setup>
+	import AppMenu from '../../../components/app-menu.uvue'
 	import { holidays, holidaySource } from './data.uts'
 </script>
 

@@ -1,54 +1,58 @@
 <template>
-	<scroll-view class="page">
-		<view class="container">
-			<!-- 昵称输入 -->
-			<view class="card">
-				<text class="card-title">昵称</text>
-				<view class="field-row">
-					<input class="name-input" maxlength="20" placeholder="请输入昵称" :value="nickInput"
-						@input="onNickInput" />
-					<text v-if="showClear" class="clear-btn" @click="clearAll">×</text>
-				</view>
-				<view class="hint-row" v-if="nickInput != ''">
-					<text class="hint-label">原色昵称</text>
-					<text class="hint-value">{{ nickInput }}</text>
-				</view>
-			</view>
-
-			<!-- 效果设置：效果与强度同一行切换 -->
-			<view class="card">
-				<text class="card-title">模糊效果</text>
-				<view class="switch-row">
-					<text class="switch-label">效果</text>
-					<view class="seg-chip" :class="chipClass(effectIndex == eIndex)" v-for="(item, eIndex) in effectNames"
-						:key="'e' + eIndex"
-						@click="pickEffect(eIndex)">
-						<text class="chip-text" :class="chipTextClass(effectIndex == eIndex)">{{ item }}</text>
+	<view class="page-shell">
+		<scroll-view class="page">
+			<view class="container">
+				<!-- 昵称输入 -->
+				<view class="card">
+					<text class="card-title">昵称</text>
+					<view class="field-row">
+						<input class="name-input" maxlength="20" placeholder="请输入昵称" :value="nickInput"
+							@input="onNickInput" />
+						<text v-if="showClear" class="clear-btn" @click="clearAll">×</text>
 					</view>
-					<text class="switch-label switch-label-gap">强度</text>
-					<view class="seg-chip" :class="chipClass(strengthIndex == sIndex)"
-						v-for="(item, sIndex) in strengthShortTexts" :key="'s' + sIndex" @click="pickStrength(sIndex)">
-						<text class="chip-text" :class="chipTextClass(strengthIndex == sIndex)">{{ item }}</text>
+					<view class="hint-row" v-if="nickInput != ''">
+						<text class="hint-label">原色昵称</text>
+						<text class="hint-value">{{ nickInput }}</text>
 					</view>
 				</view>
-				<text class="tip-text">「模糊」在每个字符后加 ҈（如 b҈l҈u҈e҈…）；「雪点」「雨点」分别在字符上方、下方叠加组合符，强度即每个字符叠加的层数（1~4 层）。</text>
-			</view>
 
-			<!-- 结果 -->
-			<view class="card" v-if="resultVisible">
-				<text class="card-title">模糊昵称</text>
-				<view class="result-box" @click="copyResult">
-					<text class="result-text" selectable="true">{{ resultText }}</text>
+				<!-- 效果设置：效果与强度同一行切换 -->
+				<view class="card">
+					<text class="card-title">模糊效果</text>
+					<view class="switch-row">
+						<text class="switch-label">效果</text>
+						<view class="seg-chip" :class="chipClass(effectIndex == eIndex)" v-for="(item, eIndex) in effectNames"
+							:key="'e' + eIndex"
+							@click="pickEffect(eIndex)">
+							<text class="chip-text" :class="chipTextClass(effectIndex == eIndex)">{{ item }}</text>
+						</view>
+						<text class="switch-label switch-label-gap">强度</text>
+						<view class="seg-chip" :class="chipClass(strengthIndex == sIndex)"
+							v-for="(item, sIndex) in strengthShortTexts" :key="'s' + sIndex" @click="pickStrength(sIndex)">
+							<text class="chip-text" :class="chipTextClass(strengthIndex == sIndex)">{{ item }}</text>
+						</view>
+					</view>
+					<text class="tip-text">「模糊」在每个字符后加 ҈（如 b҈l҈u҈e҈…）；「雪点」「雨点」分别在字符上方、下方叠加组合符，强度即每个字符叠加的层数（1~4 层）。</text>
 				</view>
-				<text class="tip-text">共 {{ resultLength }} 个字符（含组合符）。轻点结果即可复制，实际观感取决于聊天软件字体对组合符的支持。</text>
-			</view>
 
-			<text class="tip-text page-tip">昵称、效果与强度会自动记住；把昵称留空后下次进入会回到默认昵称 bluefrog。</text>
-		</view>
-	</scroll-view>
+				<!-- 结果 -->
+				<view class="card" v-if="resultVisible">
+					<text class="card-title">模糊昵称</text>
+					<view class="result-box" @click="copyResult">
+						<text class="result-text" selectable="true">{{ resultText }}</text>
+					</view>
+					<text class="tip-text">共 {{ resultLength }} 个字符（含组合符）。轻点结果即可复制，实际观感取决于聊天软件字体对组合符的支持。</text>
+				</view>
+
+				<text class="tip-text page-tip">昵称、效果与强度会自动记住；把昵称留空后下次进入会回到默认昵称 bluefrog。</text>
+			</view>
+		</scroll-view>
+		<AppMenu />
+	</view>
 </template>
 
 <script setup>
+	import AppMenu from '../../../components/app-menu.uvue'
 	import { effectNames, strengthShortTexts } from './data.uts'
 	import { fuzzyNickname, loadFuzzyDraft, saveFuzzyDraft, fuzzyDraftText, FuzzyDraft } from './lib.uts'
 

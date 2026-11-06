@@ -1,44 +1,48 @@
 <template>
-	<scroll-view class="page">
-		<view class="container">
-			<view class="card">
-				<text class="card-title">周期信息</text>
-				<view class="field-row">
-					<text class="field-label">末次月经</text>
-					<picker mode="date" :value="lmpStr" @change="onLmpChange">
-						<view class="pick-box">
-							<text class="pick-text">{{ lmpStr }}</text>
-							<text class="pick-arrow">▾</text>
-						</view>
-					</picker>
+	<view class="page-shell">
+		<scroll-view class="page">
+			<view class="container">
+				<view class="card">
+					<text class="card-title">周期信息</text>
+					<view class="field-row">
+						<text class="field-label">末次月经</text>
+						<picker mode="date" :value="lmpStr" @change="onLmpChange">
+							<view class="pick-box">
+								<text class="pick-text">{{ lmpStr }}</text>
+								<text class="pick-arrow">▾</text>
+							</view>
+						</picker>
+					</view>
+					<view class="field-row">
+						<text class="field-label">月经周期</text>
+						<input class="input-box" type="number" maxlength="2" placeholder="28（天）"
+							:value="cycleInput" @input="onCycleInput" />
+					</view>
+					<view class="field-row">
+						<text class="field-label">经期天数</text>
+						<input class="input-box" type="number" maxlength="2" placeholder="5（天）"
+							:value="periodInput" @input="onPeriodInput" />
+					</view>
 				</view>
-				<view class="field-row">
-					<text class="field-label">月经周期</text>
-					<input class="input-box" type="number" maxlength="2" placeholder="28（天）"
-						:value="cycleInput" @input="onCycleInput" />
-				</view>
-				<view class="field-row">
-					<text class="field-label">经期天数</text>
-					<input class="input-box" type="number" maxlength="2" placeholder="5（天）"
-						:value="periodInput" @input="onPeriodInput" />
-				</view>
-			</view>
 
-			<view class="card">
-				<text class="card-title">推算结果（按本轮周期）</text>
-				<view class="metric-row" v-for="(label, index) in metricLabels" :key="index">
-					<text class="metric-label">{{ label }}</text>
-					<text class="metric-value" :class="index == 2 ? 'accent' : ''">{{ metrics[index] }}</text>
+				<view class="card">
+					<text class="card-title">推算结果（按本轮周期）</text>
+					<view class="metric-row" v-for="(label, index) in metricLabels" :key="index">
+						<text class="metric-label">{{ label }}</text>
+						<text class="metric-value" :class="index == 2 ? 'accent' : ''">{{ metrics[index] }}</text>
+					</view>
+					<text class="tip-text" style="margin-top:16rpx">{{ stateText }}</text>
 				</view>
-				<text class="tip-text" style="margin-top:16rpx">{{ stateText }}</text>
-			</view>
 
-			<text class="tip-text page-tip">按“下次月经前 14 天排卵、排卵前 5 天 + 排卵后 4 天为易孕期”的日历法估算；安全期并不绝对安全，不适用于避孕决策，身体异常请咨询医生。</text>
-		</view>
-	</scroll-view>
+				<text class="tip-text page-tip">按“下次月经前 14 天排卵、排卵前 5 天 + 排卵后 4 天为易孕期”的日历法估算；安全期并不绝对安全，不适用于避孕决策，身体异常请咨询医生。</text>
+			</view>
+		</scroll-view>
+		<AppMenu />
+	</view>
 </template>
 
 <script setup>
+	import AppMenu from '../../../components/app-menu.uvue'
 	import { calcSafePeriod, addDays } from './lib.uts'
 
 	let lmpStr = ref('')

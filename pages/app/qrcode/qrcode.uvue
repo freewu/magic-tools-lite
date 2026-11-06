@@ -1,66 +1,70 @@
 <template>
-	<scroll-view class="page">
-		<view class="container">
-			<!-- 输入 -->
-			<view class="card">
-				<text class="card-title">二维码内容</text>
-				<textarea class="input-area" auto-height="false" maxlength="-1" :value="text"
-					placeholder="输入文本、网址、名片或 WIFI 信息" @input="onTextInput" />
-				<view class="chips">
-					<view class="chip" v-for="(sample, index) in sampleLabels" :key="index" hover-class="chip-hover"
-						@click="applySample(index)">
-						<text class="chip-text">{{ sample }}</text>
-					</view>
-				</view>
-				<view class="field-row">
-					<text class="field-label">纠错</text>
-					<view class="segments">
-						<view class="segment" v-for="(label, index) in ecLabels" :key="index"
-							:style="index == ecIndex ? 'background-color:#007AFF' : 'background-color:#F7F8FA'"
-							@click="selectEc(index)">
-							<text class="segment-text"
-								:style="index == ecIndex ? 'color:#FFFFFF' : 'color:#666666'">{{ label }}</text>
+	<view class="page-shell">
+		<scroll-view class="page">
+			<view class="container">
+				<!-- 输入 -->
+				<view class="card">
+					<text class="card-title">二维码内容</text>
+					<textarea class="input-area" auto-height="false" maxlength="-1" :value="text"
+						placeholder="输入文本、网址、名片或 WIFI 信息" @input="onTextInput" />
+					<view class="chips">
+						<view class="chip" v-for="(sample, index) in sampleLabels" :key="index" hover-class="chip-hover"
+							@click="applySample(index)">
+							<text class="chip-text">{{ sample }}</text>
 						</view>
 					</view>
+					<view class="field-row">
+						<text class="field-label">纠错</text>
+						<view class="segments">
+							<view class="segment" v-for="(label, index) in ecLabels" :key="index"
+								:style="index == ecIndex ? 'background-color:#007AFF' : 'background-color:#F7F8FA'"
+								@click="selectEc(index)">
+								<text class="segment-text"
+									:style="index == ecIndex ? 'color:#FFFFFF' : 'color:#666666'">{{ label }}</text>
+							</view>
+						</view>
+					</view>
+					<text class="hint-text">纠错级别越高越耐污损，可容纳的内容越少；当前最多 {{ maxBytes }} 字节，最大版本 V{{ maxVersion }}。</text>
 				</view>
-				<text class="hint-text">纠错级别越高越耐污损，可容纳的内容越少；当前最多 {{ maxBytes }} 字节，最大版本 V{{ maxVersion }}。</text>
-			</view>
 
-			<!-- 结果 -->
-			<view class="card" v-if="hasQr">
-				<text class="card-title">二维码</text>
-				<view class="qr-stage">
-					<view class="qr-frame" :style="frameStyle">
-						<view v-for="(cellStyle, index) in cellStyles" :key="index" :style="cellStyle" />
+				<!-- 结果 -->
+				<view class="card" v-if="hasQr">
+					<text class="card-title">二维码</text>
+					<view class="qr-stage">
+						<view class="qr-frame" :style="frameStyle">
+							<view v-for="(cellStyle, index) in cellStyles" :key="index" :style="cellStyle" />
+						</view>
+					</view>
+					<view class="metric-row">
+						<text class="metric-label">版本 / 尺寸</text>
+						<text class="metric-value">{{ versionText }}</text>
+					</view>
+					<view class="metric-row">
+						<text class="metric-label">纠错级别</text>
+						<text class="metric-value">{{ ecText }}</text>
+					</view>
+					<view class="metric-row">
+						<text class="metric-label">内容字节</text>
+						<text class="metric-value">{{ bytesText }}</text>
+					</view>
+					<view class="metric-row">
+						<text class="metric-label">掩码 / 黑块</text>
+						<text class="metric-value">{{ maskText }}</text>
 					</view>
 				</view>
-				<view class="metric-row">
-					<text class="metric-label">版本 / 尺寸</text>
-					<text class="metric-value">{{ versionText }}</text>
+				<view class="card" v-else>
+					<text class="empty-text">{{ emptyText }}</text>
 				</view>
-				<view class="metric-row">
-					<text class="metric-label">纠错级别</text>
-					<text class="metric-value">{{ ecText }}</text>
-				</view>
-				<view class="metric-row">
-					<text class="metric-label">内容字节</text>
-					<text class="metric-value">{{ bytesText }}</text>
-				</view>
-				<view class="metric-row">
-					<text class="metric-label">掩码 / 黑块</text>
-					<text class="metric-value">{{ maskText }}</text>
-				</view>
-			</view>
-			<view class="card" v-else>
-				<text class="empty-text">{{ emptyText }}</text>
-			</view>
 
-			<text class="tip-text">二维码按 ISO/IEC 18004 字节模式生成，中文按 UTF-8 编码（每个汉字 3 字节）；纯文本即可离线计算，内容不会上传。请用手机相机或扫码工具识别。</text>
-		</view>
-	</scroll-view>
+				<text class="tip-text">二维码按 ISO/IEC 18004 字节模式生成，中文按 UTF-8 编码（每个汉字 3 字节）；纯文本即可离线计算，内容不会上传。请用手机相机或扫码工具识别。</text>
+			</view>
+		</scroll-view>
+		<AppMenu />
+	</view>
 </template>
 
 <script setup>
+	import AppMenu from '../../../components/app-menu.uvue'
 	import { QrBuild, QrRun, QR_EC_LEVELS, QR_MAX_VERSION, buildQr, qrMaxBytes } from './lib.uts'
 
 	// 展示宽度上限（rpx），模块尺寸取整避免相邻色块出现缝隙

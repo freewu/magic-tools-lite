@@ -8,4 +8,8 @@
 
 <style>
 	/* 全局样式（页面内通过 class 引用） */
+	/* 工具页外壳：scroll-view 占满剩余空间，底部固定 AppMenu 菜单 */
+	.page-shell {
+		flex: 1;
+	}
 </style>

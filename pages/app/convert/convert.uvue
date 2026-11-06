@@ -1,78 +1,82 @@
 <template>
-	<scroll-view class="page">
-		<view class="container">
-			<!-- 常见参照物：点一下直接代入 -->
-			<view class="card" v-if="sampleLabels.length > 0">
-				<view class="card-head" @click="toggleSamples">
-					<text class="card-title">常见{{ catalogName }}</text>
-					<text class="head-action">{{ samplesExpanded ? '收起' : '展开' }}</text>
-				</view>
-				<view class="chips" v-if="samplesExpanded">
-					<view class="chip" v-for="(label, index) in sampleLabels" :key="index" hover-class="chip-hover"
-						@click="applySample(index)">
-						<text class="chip-text">{{ label }}</text>
+	<view class="page-shell">
+		<scroll-view class="page">
+			<view class="container">
+				<!-- 常见参照物：点一下直接代入 -->
+				<view class="card" v-if="sampleLabels.length > 0">
+					<view class="card-head" @click="toggleSamples">
+						<text class="card-title">常见{{ catalogName }}</text>
+						<text class="head-action">{{ samplesExpanded ? '收起' : '展开' }}</text>
+					</view>
+					<view class="chips" v-if="samplesExpanded">
+						<view class="chip" v-for="(label, index) in sampleLabels" :key="index" hover-class="chip-hover"
+							@click="applySample(index)">
+							<text class="chip-text">{{ label }}</text>
+						</view>
 					</view>
 				</view>
-			</view>
 
-			<!-- 输入 -->
-			<view class="card">
-				<text class="card-title">输入</text>
-				<view class="field-row">
-					<text class="field-label">数值</text>
-					<input class="input-box" type="digit" placeholder="0" :value="valueInput" @input="onValueInput" />
-					<text class="unit-suffix">{{ fromSymbol }}</text>
-				</view>
-				<view class="field-row" v-if="splitsBySystem">
-					<text class="field-label">体系</text>
-					<picker mode="selector" :range="systemTexts" :value="systemIndex" @change="onSystemChange">
-						<view class="pick-box">
-							<text class="pick-text">{{ systemTexts[systemIndex] }}</text>
-							<text class="pick-arrow">▾</text>
-						</view>
-					</picker>
-				</view>
-				<view class="field-row">
-					<text class="field-label">单位</text>
-					<picker mode="selector" :range="unitTexts" :value="unitIndex" @change="onUnitChange">
-						<view class="pick-box">
-							<text class="pick-text">{{ unitTexts[unitIndex] }}</text>
-							<text class="pick-arrow">▾</text>
-						</view>
-					</picker>
-				</view>
-				<text class="unit-note" v-if="fromNote != ''">{{ fromNote }}</text>
-			</view>
-
-			<!-- 结果 -->
-			<view class="card" v-if="hasAmount">
-				<text class="card-title">换算结果</text>
-				<view class="result-head">
-					<text class="result-value">{{ amountText }}</text>
-					<text class="result-unit">{{ fromLabel }}</text>
-				</view>
-				<view class="tabs" v-if="splitsBySystem">
-					<view class="tab" v-for="(label, index) in systemTexts" :key="index"
-						@click="selectTab(index)">
-						<text class="tab-text" :style="index == tabIndex ? 'color:#007AFF' : 'color:#666666'">{{ label }}</text>
+				<!-- 输入 -->
+				<view class="card">
+					<text class="card-title">输入</text>
+					<view class="field-row">
+						<text class="field-label">数值</text>
+						<input class="input-box" type="digit" placeholder="0" :value="valueInput" @input="onValueInput" />
+						<text class="unit-suffix">{{ fromSymbol }}</text>
 					</view>
+					<view class="field-row" v-if="splitsBySystem">
+						<text class="field-label">体系</text>
+						<picker mode="selector" :range="systemTexts" :value="systemIndex" @change="onSystemChange">
+							<view class="pick-box">
+								<text class="pick-text">{{ systemTexts[systemIndex] }}</text>
+								<text class="pick-arrow">▾</text>
+							</view>
+						</picker>
+					</view>
+					<view class="field-row">
+						<text class="field-label">单位</text>
+						<picker mode="selector" :range="unitTexts" :value="unitIndex" @change="onUnitChange">
+							<view class="pick-box">
+								<text class="pick-text">{{ unitTexts[unitIndex] }}</text>
+								<text class="pick-arrow">▾</text>
+							</view>
+						</picker>
+					</view>
+					<text class="unit-note" v-if="fromNote != ''">{{ fromNote }}</text>
 				</view>
-				<view class="result-row" v-for="(row, index) in resultRows" :key="index" hover-class="result-hover"
-					@click="copyRow(index)">
-					<text class="row-label" :style="row.highlight ? 'color:#007AFF' : 'color:#666666'">{{ row.label }}</text>
-					<text class="row-value" :style="row.highlight ? 'color:#007AFF' : 'color:#333333'">{{ row.text }}</text>
-					<text class="row-symbol">{{ row.symbol }}</text>
+
+				<!-- 结果 -->
+				<view class="card" v-if="hasAmount">
+					<text class="card-title">换算结果</text>
+					<view class="result-head">
+						<text class="result-value">{{ amountText }}</text>
+						<text class="result-unit">{{ fromLabel }}</text>
+					</view>
+					<view class="tabs" v-if="splitsBySystem">
+						<view class="tab" v-for="(label, index) in systemTexts" :key="index"
+							@click="selectTab(index)">
+							<text class="tab-text" :style="index == tabIndex ? 'color:#007AFF' : 'color:#666666'">{{ label }}</text>
+						</view>
+					</view>
+					<view class="result-row" v-for="(row, index) in resultRows" :key="index" hover-class="result-hover"
+						@click="copyRow(index)">
+						<text class="row-label" :style="row.highlight ? 'color:#007AFF' : 'color:#666666'">{{ row.label }}</text>
+						<text class="row-value" :style="row.highlight ? 'color:#007AFF' : 'color:#333333'">{{ row.text }}</text>
+						<text class="row-symbol">{{ row.symbol }}</text>
+					</view>
+					<text class="tip-text">基准单位：{{ baseName }}；点击任意一行可复制结果</text>
 				</view>
-				<text class="tip-text">基准单位：{{ baseName }}；点击任意一行可复制结果</text>
+				<view class="card" v-else>
+					<text class="empty-text">输入数值后显示全部单位的换算结果</text>
+				</view>
 			</view>
-			<view class="card" v-else>
-				<text class="empty-text">输入数值后显示全部单位的换算结果</text>
-			</view>
-		</view>
-	</scroll-view>
+		</scroll-view>
+		<AppMenu />
+	</view>
 </template>
 
 <script setup>
+	import AppMenu from '../../../components/app-menu.uvue'
 	import { MeasureCatalog, MeasureSample, MeasureUnit, ConvertRow, systemLabelOf } from './catalog.uts'
 	import { CONVERT_CATALOGS, catalogById } from './catalogs.uts'
 	import { formatNumber, trimNumber } from '../../../common/format.uts'
