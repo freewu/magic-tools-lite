@@ -65,7 +65,7 @@
 │       ├── id-card           # 身份证号码解析（lib.uts）
 │       ├── convert           # 单位换算（catalog.uts 数据模型 / catalogs.uts 8 套数据 / convert.uvue 通用页）
 │       ├── bmr               # 基础代谢（lib.uts）
-│       ├── hourly            # 时薪计算（lib.uts，含本地历史记录）
+│       ├── hourly            # 时薪计算（lib.uts，默认月薪 10000 / 记住上次输入 / 本地历史记录）
 │       └── qrcode            # 二维码生成（lib.uts：字节模式编码 / Reed-Solomon / 掩码优化）
 ├── common              # 公共模块（format.uts：数字 / 金额格式化）
 ├── components          # 公共组件（app-menu.uvue：工具页底部菜单，复制 tabBar 四项）

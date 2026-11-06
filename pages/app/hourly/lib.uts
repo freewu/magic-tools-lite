@@ -49,6 +49,68 @@ export function scheduleByCode(code: string): WorkSchedule | null {
 	return null
 }
 
+// 按标识查制度序号（radio 选中用），找不到返回 -1
+export function scheduleIndexOf(code: string): number {
+	for (let i = 0; i < WORK_SCHEDULES.length; i++) {
+		if (WORK_SCHEDULES[i].code == code) {
+			return i
+		}
+	}
+	return -1
+}
+
+// ---- 上次输入：月薪 / 制度 / 每日工时，下次打开时恢复 ----
+
+const HOURLY_DRAFT_KEY = 'hourly-draft'
+
+// 首次使用时的默认月薪
+export const DEFAULT_SALARY_TEXT = '10000'
+
+export type HourlyDraft = {
+	// 月薪输入框原文
+	salaryText: string
+	scheduleCode: string
+	// 每日工时输入框原文
+	hoursText: string
+}
+
+export function defaultDraft(): HourlyDraft {
+	return { salaryText: DEFAULT_SALARY_TEXT, scheduleCode: 'standard', hoursText: '8' }
+}
+
+// 读取上次输入：缺失或字段越界时逐项回落到默认值
+export function loadHourlyDraft(): HourlyDraft {
+	const draft = defaultDraft()
+	const raw = uni.getStorageSync(HOURLY_DRAFT_KEY)
+	if (raw == null) {
+		return draft
+	}
+	const text = raw as string
+	if (text == '') {
+		return draft
+	}
+	const parts = text.split(',')
+	if (parts.length < 3) {
+		return draft
+	}
+	if (isPositive(parseFloat(parts[0]))) {
+		draft.salaryText = parts[0]
+	}
+	if (scheduleByCode(parts[1]) != null) {
+		draft.scheduleCode = parts[1]
+	}
+	const hours = parseFloat(parts[2])
+	if (isPositive(hours) && hours <= 24) {
+		draft.hoursText = parts[2]
+	}
+	return draft
+}
+
+export function saveHourlyDraft(draft: HourlyDraft) {
+	uni.setStorageSync(HOURLY_DRAFT_KEY,
+		draft.salaryText + ',' + draft.scheduleCode + ',' + draft.hoursText)
+}
+
 // 一次计算结果
 export class HourlyResult {
 	// 月薪（元）

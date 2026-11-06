@@ -6,17 +6,20 @@
 					<text class="card-title">工资信息</text>
 					<view class="field-row">
 						<text class="field-label">月薪</text>
-						<input class="input-box" type="digit" placeholder="8000（元）" :value="salaryInput" @input="onSalaryInput" />
+						<input class="input-box" type="digit" placeholder="10000（元）" :value="salaryInput" @input="onSalaryInput" />
 						<text class="unit-suffix">元</text>
 					</view>
 					<view class="field-row">
 						<text class="field-label">制度</text>
-						<picker mode="selector" :range="scheduleLabels" :value="scheduleIndex" @change="onScheduleChange">
-							<view class="pick-box">
-								<text class="pick-text">{{ scheduleLabels[scheduleIndex] }}</text>
-								<text class="pick-arrow">▾</text>
+						<view class="radio-group">
+							<view class="radio-item" v-for="(schedule, si) in schedules" :key="si"
+								hover-class="radio-item-hover"
+								:style="si == scheduleIndex ? 'background-color:#EAF2FF;border-color:#007AFF' : 'background-color:#F7F8FA;border-color:#E5E5E5'"
+								@click="onPickSchedule(si)">
+								<text class="radio-text"
+									:style="si == scheduleIndex ? 'color:#007AFF' : 'color:#666666'">{{ schedule.label }}</text>
 							</view>
-						</picker>
+						</view>
 					</view>
 					<view class="field-row">
 						<text class="field-label">每日工时</text>
@@ -76,8 +79,8 @@
 
 <script setup>
 	import AppMenu from '../../../components/app-menu.uvue'
-	import { HOURLY_HISTORY_LIMIT, WORK_SCHEDULES, HistoryRow, HourlyRecord, HourlyResult, calculateHourly, formatSavedAt,
-		loadHourlyHistory, saveHourlyHistory } from './lib.uts'
+	import { HOURLY_HISTORY_LIMIT, WORK_SCHEDULES, HistoryRow, HourlyRecord, HourlyResult, WorkSchedule, calculateHourly,
+		formatSavedAt, loadHourlyDraft, loadHourlyHistory, saveHourlyDraft, saveHourlyHistory, scheduleIndexOf } from './lib.uts'
 	import { formatFixed, trimNumber } from '../../../common/format.uts'
 
 	// 历史记录对象（不放进响应式状态，界面用 HistoryRow 展示）
@@ -85,7 +88,9 @@
 	// 当前有效结果，供保存与对比使用
 	let current: HourlyResult | null = null
 
-	let scheduleLabels = ref<string[]>([])
+	// 制度全部平铺展示（radio）
+	const schedules: WorkSchedule[] = WORK_SCHEDULES
+
 	let scheduleIndex = ref(0)
 	let salaryInput = ref('')
 	let hoursInput = ref('8')
@@ -97,17 +102,25 @@
 	let daysText = ref('')
 	let historyRows = ref<HistoryRow[]>([])
 
-	function initSchedules() {
-		const labels: string[] = []
-		for (let i = 0; i < WORK_SCHEDULES.length; i++) {
-			labels.push(WORK_SCHEDULES[i].label)
-		}
-		scheduleLabels.value = labels
-		updateHint()
-	}
-
 	function currentSchedule() {
 		return WORK_SCHEDULES[scheduleIndex.value]
+	}
+
+	// 恢复上次输入：月薪 / 制度 / 每日工时
+	function restoreDraft() {
+		const draft = loadHourlyDraft()
+		salaryInput.value = draft.salaryText
+		hoursInput.value = draft.hoursText
+		const index = scheduleIndexOf(draft.scheduleCode)
+		scheduleIndex.value = index < 0 ? 0 : index
+	}
+
+	function saveDraft() {
+		saveHourlyDraft({
+			salaryText: salaryInput.value,
+			scheduleCode: currentSchedule().code,
+			hoursText: hoursInput.value
+		})
 	}
 
 	function updateHint() {
@@ -224,27 +237,30 @@
 
 	function onSalaryInput(event: UniInputEvent) {
 		salaryInput.value = sanitizeDecimal(event.detail.value)
+		saveDraft()
 		recalc()
 	}
 
 	function onHoursInput(event: UniInputEvent) {
 		hoursInput.value = sanitizeDecimal(event.detail.value)
+		saveDraft()
 		recalc()
 	}
 
-	// 切制度时自动填入该制度常见的每日工时
-	function onScheduleChange(event: UniPickerChangeEvent) {
-		const index = event.detail.value as number
+	// 点制度：自动填入该制度常见的每日工时，并记住选择
+	function onPickSchedule(index: number) {
 		if (index < 0 || index >= WORK_SCHEDULES.length) {
 			return
 		}
 		scheduleIndex.value = index
 		hoursInput.value = trimNumber(currentSchedule().hoursPerDay)
 		updateHint()
+		saveDraft()
 		recalc()
 	}
 
-	initSchedules()
+	restoreDraft()
+	updateHint()
 	records = loadHourlyHistory()
 	refreshHistory()
 	recalc()
@@ -314,25 +330,33 @@
 		margin-left: 16rpx;
 	}
 
-	.pick-box {
+	/* 制度 radio：全部平铺，选中项蓝底蓝边 */
+	.radio-group {
 		flex: 1;
 		flex-direction: row;
+		flex-wrap: wrap;
+	}
+
+	.radio-item {
+		height: 60rpx;
+		padding-left: 20rpx;
+		padding-right: 20rpx;
+		margin-right: 12rpx;
+		margin-bottom: 8rpx;
+		border-width: 1rpx;
+		border-style: solid;
+		border-radius: 30rpx;
 		align-items: center;
-		justify-content: space-between;
-		height: 76rpx;
-		background-color: #F7F8FA;
-		border-radius: 12rpx;
-		padding: 0 20rpx;
+		justify-content: center;
 	}
 
-	.pick-text {
-		font-size: 28rpx;
-		color: #333333;
+	.radio-item-hover {
+		opacity: 0.7;
 	}
 
-	.pick-arrow {
-		font-size: 24rpx;
-		color: #999999;
+	.radio-text {
+		font-size: 26rpx;
+		line-height: 32rpx;
 	}
 
 	.result-head {
