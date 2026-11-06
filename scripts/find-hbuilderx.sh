@@ -3,20 +3,12 @@
 # 查找顺序：HBUILDERX_CLI > HBUILDERX_HOME > 常见安装目录（取版本号最新者）。
 set -u
 
+# 路径转换统一交给 scripts/to-posix.sh（兼容 WSL / Git Bash / Linux / macOS）
+script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
 to_posix() {
-	local p="$1"
-	[ -n "$p" ] || return 0
-	if [[ "$p" == *\\* || "$p" =~ ^[A-Za-z]: ]]; then
-		if command -v wslpath >/dev/null 2>&1; then
-			wslpath -u "$p"
-			return 0
-		fi
-		if command -v cygpath >/dev/null 2>&1; then
-			cygpath -u "$p"
-			return 0
-		fi
-	fi
-	printf '%s\n' "$p"
+	[ -n "${1-}" ] || return 0
+	bash "$script_dir/to-posix.sh" "$1"
 }
 
 candidates=()

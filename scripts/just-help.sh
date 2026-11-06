@@ -7,7 +7,23 @@
 
 set -uo pipefail
 
+# 传入的 just 路径可能因 Windows / WSL / Git Bash 路径形式不同而无法直接执行，
+# 这里统一做一次转换，并在失败时回退到 PATH 中的 just。
+script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 JUST_BIN="${1:-just}"
+
+if ! "$JUST_BIN" --version >/dev/null 2>&1; then
+	resolved="$(bash "$script_dir/to-posix.sh" "$JUST_BIN" 2>/dev/null)"
+	[ -n "$resolved" ] && JUST_BIN="$resolved"
+fi
+if ! "$JUST_BIN" --version >/dev/null 2>&1; then
+	JUST_BIN="$(command -v just 2>/dev/null || printf '%s' "$JUST_BIN")"
+fi
+if ! "$JUST_BIN" --version >/dev/null 2>&1; then
+	printf '未找到可执行的 just（已尝试：%s）。\n' "${1:-just}" >&2
+	printf '请确认 just 已安装并在 PATH 中，或直接运行 just --list 查看命令。\n' >&2
+	exit 1
+fi
 
 if ! list=$("$JUST_BIN" --list --unsorted 2>/dev/null) || [ -z "$list" ]; then
 	exec "$JUST_BIN" --list

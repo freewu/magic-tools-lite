@@ -27,7 +27,7 @@ doctor:
 	@echo "项目目录   : {{ justfile_directory() }}"
 	@echo "HBuilderX : {{ if hbx == "" { "未找到（请设置 HBUILDERX_HOME / HBUILDERX_CLI）" } else { hbx } }}"
 	@bash scripts/check-harmony.sh
-	@echo "just      : $("{{ just_executable() }}" --version)"
+	@echo "just      : $(just --version 2>/dev/null || echo 未安装（PATH 中找不到 just）)"
 	@echo "node      : $(node -v 2>/dev/null || echo 未安装)"
 	@echo "git       : $(git --version)"
 	@echo ""

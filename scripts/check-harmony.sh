@@ -14,25 +14,17 @@ set -u
 require=0
 [ "${1:-}" = "--require" ] && require=1
 
+# 路径转换统一交给 scripts/to-posix.sh（兼容 WSL / Git Bash / Linux / macOS）
+script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
 fail() {
 	[ "$require" -eq 1 ] && return 1
 	return 0
 }
 
 to_posix() {
-	local p="$1"
-	[ -n "$p" ] || return 0
-	if [[ "$p" == *\\* || "$p" =~ ^[A-Za-z]: ]]; then
-		if command -v wslpath >/dev/null 2>&1; then
-			wslpath -u "$p"
-			return 0
-		fi
-		if command -v cygpath >/dev/null 2>&1; then
-			cygpath -u "$p"
-			return 0
-		fi
-	fi
-	printf '%s\n' "$p"
+	[ -n "${1-}" ] || return 0
+	bash "$script_dir/to-posix.sh" "$1"
 }
 
 # HBuilderX 用户配置目录（Windows: %APPDATA%\HBuilder X；macOS: ~/Library/Application Support/HBuilder X）

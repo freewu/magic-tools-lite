@@ -68,7 +68,7 @@
 │       ├── hourly            # 时薪计算（lib.uts，含本地历史记录）
 │       └── qrcode            # 二维码生成（lib.uts：字节模式编码 / Reed-Solomon / 掩码优化）
 ├── common              # 公共模块（format.uts：数字 / 金额格式化）
-├── scripts            # justfile 配套脚本（HBuilderX 定位 / 项目自检）
+├── scripts            # justfile 配套脚本（路径转换 to-posix / HBuilderX 定位 / 项目自检）
 └── static             # tabBar 图标（8 张 PNG）
 ```
 
@@ -119,6 +119,18 @@ just doctor          # 同时输出该检查结果
 ```
 
 修改位置：HBuilderX → 工具 → 设置 → 运行配置 → HarmonyOS 开发工具路径；或直接改 `%APPDATA%\HBuilder X\user\settings.json` 后重启 HBuilderX。
+
+### Windows 下的路径兼容（PowerShell / Git Bash / WSL）
+
+`justfile` 用 bash 执行命令，Windows 上会命中 Git Bash 或 WSL 的 `bash`。Windows 原生路径（`D:\env\bin\just.exe`）在这两种 bash 里都不能直接执行，因此项目统一用 `scripts/to-posix.sh` 转换：
+
+- WSL：`D:\a\b` → `/mnt/d/a/b`
+- Git Bash：`D:\a\b` → `/d/a/b`
+- Linux / macOS：原样输出
+
+`just`、`doctor` 以及 `find-hbuilderx.sh`、`check-harmony.sh` 都走这套转换，无需手动设置。
+
+此外，WSL 每次启动会打印 `wsl: 检测到 localhost 代理配置，但未镜像到 WSL`，这是 WSL 自身提示（与项目无关）。要消除它可在 `%USERPROFILE%\.wslconfig` 中加入 `[wsl2]` + `autoProxy=false`，或把系统代理改为非 localhost 地址。
 
 ## 运行方式（HBuilderX 图形界面）
 
