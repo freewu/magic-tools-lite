@@ -9,22 +9,26 @@
 						:value="plateInput" @input="onPlateInput" />
 				</view>
 				<view class="pick-row">
-					<picker class="pick-item" mode="selector" :range="provinceLabels" :value="provinceIndex"
-						@change="onPickProvince">
-						<view class="pick-box" hover-class="pick-box-hover">
-							<text class="pick-text">{{ provinceLabelText }}</text>
-							<text class="pick-arrow">▾</text>
-						</view>
-					</picker>
-					<picker class="pick-item pick-item-gap" mode="selector" :range="letterLabels" :value="letterIndex"
-						@change="onPickLetter">
-						<view class="pick-box" hover-class="pick-box-hover">
-							<text class="pick-text">{{ letterLabelText }}</text>
-							<text class="pick-arrow">▾</text>
-						</view>
-					</picker>
+					<view class="pick-cell">
+						<picker class="pick-picker" mode="selector" :range="provinceLabels" :value="provinceIndex"
+							@change="onPickProvince">
+							<view class="pick-box" hover-class="pick-box-hover">
+								<text class="pick-text">{{ provinceLabelText }}</text>
+								<text class="pick-arrow">▾</text>
+							</view>
+						</picker>
+					</view>
+					<view class="pick-cell pick-cell-gap">
+						<picker class="pick-picker" mode="selector" :range="letterLabels" :value="letterIndex"
+							@change="onPickLetter">
+							<view class="pick-box" hover-class="pick-box-hover">
+								<text class="pick-text">{{ letterLabelText }}</text>
+								<text class="pick-arrow">▾</text>
+							</view>
+						</picker>
+					</view>
 				</view>
-				<text class="hint-text">可以直接输入完整车牌（如 浙A12345），也可以先选省份简称与字母。</text>
+				<text class="hint-text">也可以直接输入完整车牌（如 浙A12345）。只选省份时为该省全部号段。</text>
 				<view class="chips">
 					<view class="chip" v-for="(s, index) in samples" :key="index" @click="onChip(s)">
 						<text class="chip-text">{{ s }}</text>
@@ -48,6 +52,17 @@
 				</view>
 				<text v-if="noteText != ''" class="tip-text" style="margin-top:16rpx">{{ noteText }}</text>
 			</view>
+			<!-- 只选省份（不限字母）时，列出该省份收录的全部号段 -->
+			<view class="card" v-if="showAllRows">
+				<text class="card-title">{{ allRowsTitle }}</text>
+				<view class="row-item" v-for="(row, index) in allRows" :key="index" hover-class="row-item-hover"
+					@click="onPickRow(row.letter)">
+					<text class="row-code">{{ provincePrefix }}{{ row.letter }}</text>
+					<text class="row-city">{{ row.city }}</text>
+				</view>
+				<text class="hint-text">点任意一行可直接查询该字母的归属地。</text>
+			</view>
+
 			<view class="card" v-if="!matched && inputDone">
 				<text class="card-title">查询结果</text>
 				<text class="tip-text">{{ missText }}</text>
@@ -59,9 +74,10 @@
 </template>
 
 <script setup>
-	import { plateProvinces } from './data.uts'
+	import { plateProvinces, PlateCity } from './data.uts'
 	import {
 		lookupPlate,
+		letterRowsOf,
 		provinceLabelOf,
 		provinceIndexOf,
 		letterLabelsOf,
@@ -79,6 +95,12 @@
 	// 选择器上显示的当前值
 	let provinceLabelText = ref('')
 	let letterLabelText = ref('')
+
+	// 只选汉字时展示的省级号段列表
+	let showAllRows = ref(false)
+	let allRows = ref<PlateCity[]>([])
+	let allRowsTitle = ref('')
+	let provincePrefix = ref('')
 
 	let plateInput = ref('')
 	let matched = ref(false)
@@ -116,9 +138,11 @@
 				letterIndex.value = indexOfLetter(r.letter)
 				syncPickers()
 			}
+			refreshRows(r.letter)
 		} else {
 			matched.value = false
 			missText.value = r.note
+			showAllRows.value = false
 		}
 	}
 
@@ -150,6 +174,26 @@
 			return
 		}
 		letterIndex.value = index
+		applySelection()
+	}
+
+	// 只选省份（没选字母）时，列出该省收录的全部号段
+	function refreshRows(letter: string) {
+		if (letter != '') {
+			showAllRows.value = false
+			return
+		}
+		const prov = plateProvinces[provinceIndex.value]
+		const rows = letterRowsOf(prov)
+		provincePrefix.value = prov.prefix
+		allRows.value = rows
+		allRowsTitle.value = prov.prefix + ' · ' + prov.name + '（' + rows.length + ' 个号段）'
+		showAllRows.value = rows.length > 0
+	}
+
+	// 点列表某行 → 直接选中该字母
+	const onPickRow = (letter: string) => {
+		letterIndex.value = indexOfLetter(letter)
 		applySelection()
 	}
 
@@ -223,15 +267,20 @@
 		margin-top: 16rpx;
 	}
 
-	.pick-item {
+	.pick-cell {
 		flex: 1;
 	}
 
-	.pick-item-gap {
+	.pick-cell-gap {
 		margin-left: 16rpx;
 	}
 
+	.pick-picker {
+		width: 100%;
+	}
+
 	.pick-box {
+		width: 100%;
 		flex-direction: row;
 		align-items: center;
 		justify-content: space-between;
@@ -262,6 +311,31 @@
 		font-size: 22rpx;
 		color: #999999;
 		line-height: 32rpx;
+	}
+
+	.row-item {
+		flex-direction: row;
+		align-items: center;
+		justify-content: space-between;
+		height: 76rpx;
+		border-bottom-width: 1rpx;
+		border-bottom-style: solid;
+		border-bottom-color: #F0F1F3;
+	}
+
+	.row-item-hover {
+		background-color: #F7F8FA;
+	}
+
+	.row-code {
+		font-size: 28rpx;
+		font-weight: bold;
+		color: #007AFF;
+	}
+
+	.row-city {
+		font-size: 28rpx;
+		color: #333333;
 	}
 
 	.chips {

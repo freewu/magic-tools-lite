@@ -1,5 +1,5 @@
 // 车牌城市解析逻辑
-import { plateProvinces, plateLetters, PlateProvince } from './data.uts'
+import { plateProvinces, plateLetters, PlateProvince, PlateCity } from './data.uts'
 
 export type PlateResult = {
 	matched: boolean
@@ -131,4 +131,19 @@ export function indexOfLetter(letter: string): number {
 		}
 	}
 	return 0
+}
+
+// 某省份收录的全部号段，按 A~Z 顺序排列（只选汉字时列表用）
+export function letterRowsOf(prov: PlateProvince): PlateCity[] {
+	const out: PlateCity[] = []
+	for (let i = 0; i < plateLetters.length; i++) {
+		const letter = plateLetters[i]
+		for (let j = 0; j < prov.cities.length; j++) {
+			if (prov.cities[j].letter == letter) {
+				out.push(prov.cities[j])
+				break
+			}
+		}
+	}
+	return out
 }
