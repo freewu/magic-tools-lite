@@ -12,7 +12,7 @@ export type AppItem = {
 export const appList: AppItem[] = [
 	{ name: '人民币大写', icon: '💴', path: 'rmb-converter/rmb-converter', query: '' },
 	{ name: 'BMI 计算', icon: '⚖️', path: 'bmi/bmi', query: '' },
-	{ name: '2024 放假', icon: '🗓️', path: 'holiday2024/holiday2024', query: '' },
+	{ name: '2027 放假', icon: '🗓️', path: 'holiday2027/holiday2027', query: '' },
 	{ name: '世界时间', icon: '🌍', path: 'world-time/world-time', query: '' },
 	{ name: '模糊昵称', icon: '✨', path: 'fuzzy-nickname/fuzzy-nickname', query: '' },
 	{ name: '个人所得税', icon: '🧾', path: 'income-tax/income-tax', query: '' },
