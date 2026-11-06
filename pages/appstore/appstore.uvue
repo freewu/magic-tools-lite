@@ -4,10 +4,8 @@
 			<view class="app-item" v-for="app in displayList" :key="app.name"
 				:style="isPinned(app.name) ? 'border-color:#007AFF' : 'border-color:#E5E5E5'">
 				<view class="pin-row">
-					<view class="pin-btn" hover-class="pin-btn-hover"
-						:style="isPinned(app.name) ? 'background-color:#007AFF' : 'background-color:#F1F2F6'"
-						@click="onTogglePin(app)">
-						<text class="pin-icon" :style="isPinned(app.name) ? 'color:#FFFFFF' : 'color:#8A8F99'">📌</text>
+					<view class="pin-btn" hover-class="pin-btn-hover" @click="onTogglePin(app)">
+						<text class="pin-icon" :style="isPinned(app.name) ? 'color:#007AFF' : 'color:#C4C8D0'">↑</text>
 					</view>
 				</view>
 				<view class="app-body" hover-class="app-body-hover" @click="openApp(app)">
@@ -86,25 +84,26 @@
 	.pin-row {
 		flex-direction: row;
 		justify-content: flex-end;
-		padding-top: 8rpx;
+		padding-top: 4rpx;
 		padding-right: 8rpx;
 	}
 
 	.pin-btn {
-		width: 40rpx;
-		height: 40rpx;
-		border-radius: 20rpx;
+		width: 44rpx;
+		height: 44rpx;
 		align-items: center;
 		justify-content: center;
 	}
 
 	.pin-btn-hover {
-		opacity: 0.6;
+		opacity: 0.5;
 	}
 
 	.pin-icon {
-		font-size: 20rpx;
-		color: #8A8F99;
+		font-size: 32rpx;
+		line-height: 34rpx;
+		font-weight: bold;
+		color: #C4C8D0;
 	}
 
 	.app-body {
