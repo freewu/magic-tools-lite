@@ -3,16 +3,24 @@
 		<view class="grid">
 			<view class="app-item" v-for="app in displayList" :key="app.name"
 				:style="isPinned(app.name) ? 'border-color:#007AFF' : 'border-color:#E5E5E5'">
-				<view class="pin-row">
-					<view class="pin-btn" hover-class="pin-btn-hover" @click="onTogglePin(app)">
-						<image class="pin-icon" :src="pinIcon(app.name)" mode="aspectFit" />
-					</view>
-				</view>
 				<view class="app-body" hover-class="app-body-hover" @click="openApp(app)">
 					<view class="app-icon" :style="'background-color:' + tintAt(app.name)">
 						<text class="app-icon-text">{{ app.icon }}</text>
 					</view>
 					<text class="app-name">{{ app.name }}</text>
+				</view>
+				<!-- 卡片底部常驻菜单：置顶状态、分享、详情 -->
+				<view class="menu-row">
+					<view class="menu-item" hover-class="menu-item-hover" @click="onTogglePin(app)">
+						<text class="menu-text"
+							:style="isPinned(app.name) ? 'color:#007AFF' : 'color:#777777'">{{ isPinned(app.name) ? '已置顶' : '置顶' }}</text>
+					</view>
+					<view class="menu-item menu-item-split" hover-class="menu-item-hover" @click="onShare(app)">
+						<text class="menu-text">分享</text>
+					</view>
+					<view class="menu-item menu-item-split" hover-class="menu-item-hover" @click="onShowDetail(app)">
+						<text class="menu-text">详情</text>
+					</view>
 				</view>
 			</view>
 		</view>
@@ -42,14 +50,36 @@
 		return pinnedNames.value.indexOf(name) >= 0
 	}
 
-	// 置顶图钉：未置顶灰色、已置顶主题蓝（两张 PNG 由 scripts/gen-pin-icons.py 生成）
-	const pinIcon = (name: string): string => {
-		return isPinned(name) ? '/static/pin-blue.png' : '/static/pin-gray.png'
-	}
-
+	// 置顶菜单项：已置顶显示主题蓝，点击切换状态并立即重排
 	const onTogglePin = (app: AppItem) => {
 		pinnedNames.value = togglePin(pinnedNames.value, app.name)
 		displayList.value = arrangeApps(pinnedNames.value)
+	}
+
+	// 分享：把应用名与简介复制到剪贴板（无需第三方 SDK，各端可用）
+	const onShare = (app: AppItem) => {
+		const text = '【' + app.name + '】' + app.desc + ' —— MagicTools Lite 小工具集'
+		uni.setClipboardData({
+			data: text,
+			success: () => {
+				uni.showToast({ title: '分享文案已复制', icon: 'none' })
+			}
+		})
+	}
+
+	// 详情：弹窗展示图标 / 名称 / 简介，确认则直接打开
+	const onShowDetail = (app: AppItem) => {
+		uni.showModal({
+			title: app.name,
+			content: app.desc,
+			confirmText: '打开',
+			cancelText: '关闭',
+			success: (res) => {
+				if (res.confirm) {
+					openApp(app)
+				}
+			}
+		})
 	}
 
 	const openApp = (app: AppItem) => {
@@ -78,35 +108,12 @@
 
 	.app-item {
 		width: 226rpx;
-		height: 196rpx;
+		height: 248rpx;
 		margin: 10rpx;
 		background-color: #FFFFFF;
 		border-width: 1rpx;
 		border-style: solid;
 		border-radius: 16rpx;
-	}
-
-	.pin-row {
-		flex-direction: row;
-		justify-content: flex-end;
-		padding-top: 4rpx;
-		padding-right: 8rpx;
-	}
-
-	.pin-btn {
-		width: 44rpx;
-		height: 44rpx;
-		align-items: center;
-		justify-content: center;
-	}
-
-	.pin-btn-hover {
-		opacity: 0.5;
-	}
-
-	.pin-icon {
-		width: 30rpx;
-		height: 30rpx;
 	}
 
 	.app-body {
@@ -139,6 +146,37 @@
 		line-height: 34rpx;
 		color: #333333;
 		text-align: center;
+	}
+
+	/* 卡片底部常驻菜单 */
+	.menu-row {
+		flex-direction: row;
+		height: 56rpx;
+		border-top-width: 1rpx;
+		border-top-style: solid;
+		border-top-color: #F0F0F0;
+	}
+
+	.menu-item {
+		flex: 1;
+		align-items: center;
+		justify-content: center;
+	}
+
+	.menu-item-split {
+		border-left-width: 1rpx;
+		border-left-style: solid;
+		border-left-color: #F0F0F0;
+	}
+
+	.menu-item-hover {
+		background-color: #F5F7FA;
+	}
+
+	.menu-text {
+		font-size: 22rpx;
+		line-height: 28rpx;
+		color: #777777;
 	}
 
 	.footer-tip {
