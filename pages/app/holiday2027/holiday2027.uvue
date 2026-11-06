@@ -16,7 +16,8 @@
 						</view>
 						<view class="week-row">
 							<view class="week-cell" v-for="(w, wi) in weekLabels" :key="wi">
-								<text class="week-text">{{ w }}</text>
+								<text class="week-text"
+									:style="isWeekendColumn(wi) ? 'color:#999999' : 'color:#666666'">{{ w }}</text>
 							</view>
 						</view>
 						<view class="days-wrap">
@@ -36,6 +37,14 @@
 							<view class="legend-item legend-item-gap">
 								<view class="legend-dot legend-dot-workday"></view>
 								<text class="legend-text">调休上班</text>
+							</view>
+							<view class="legend-item legend-item-gap">
+								<view class="legend-dot legend-dot-weekend"></view>
+								<text class="legend-text">双休</text>
+							</view>
+							<view class="legend-item legend-item-gap">
+								<view class="legend-dot legend-dot-normal"></view>
+								<text class="legend-text">工作日</text>
 							</view>
 						</view>
 					</view>
@@ -134,7 +143,12 @@
 		refresh(monthOf(plan.start))
 	}
 
-	// 放假浅绿、调休上班浅红，补位格不填色
+	// 星期表头里周六 / 周日单独置灰
+	const isWeekendColumn = (index: number): boolean => {
+		return index == 0 || index == 6
+	}
+
+	// 法定放假浅绿、调休上班浅红、双休浅灰，普通工作日不填色
 	const cellBg = (cell: DayCell): string => {
 		if (!cell.inMonth) {
 			return 'transparent'
@@ -144,6 +158,9 @@
 		}
 		if (cell.state == 'workday') {
 			return '#FDECEC'
+		}
+		if (cell.state == 'weekend') {
+			return '#F1F3F6'
 		}
 		return 'transparent'
 	}
@@ -157,6 +174,9 @@
 		}
 		if (cell.state == 'workday') {
 			return '#D93025'
+		}
+		if (cell.state == 'weekend') {
+			return '#666666'
 		}
 		return '#333333'
 	}
@@ -278,13 +298,24 @@
 	}
 
 	.legend-item-gap {
-		margin-left: 24rpx;
+		margin-left: 16rpx;
 	}
 
 	.legend-dot {
 		width: 18rpx;
 		height: 18rpx;
 		border-radius: 4rpx;
+	}
+
+	.legend-dot-weekend {
+		background-color: #F1F3F6;
+	}
+
+	.legend-dot-normal {
+		background-color: #FFFFFF;
+		border-width: 1rpx;
+		border-style: solid;
+		border-color: #DDDDDD;
 	}
 
 	.legend-dot-holiday {

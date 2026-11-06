@@ -11,9 +11,9 @@ export type DayCell = {
 	day: number
 	// 是否属于当前展示的月份（前后补位为 false）
 	inMonth: boolean
-	// 'holiday' 放假 / 'workday' 调休上班 / 'normal' 普通
+	// 'holiday' 法定放假 / 'workday' 调休上班 / 'weekend' 双休 / 'normal' 普通工作日
 	state: string
-	// 日历格右下角标记：休 / 班 / 空
+	// 日历格内标记：休 / 班 / 工
 	mark: string
 }
 
@@ -99,6 +99,10 @@ export function dayStateOf(date: string): string {
 	if (holidayDates.indexOf(date) >= 0) {
 		return 'holiday'
 	}
+	const weekday = weekdayOf(yearOf(date), monthOf(date), dayOf(date))
+	if (weekday == 0 || weekday == 6) {
+		return 'weekend'
+	}
 	return 'normal'
 }
 
@@ -109,7 +113,10 @@ function markOf(state: string): string {
 	if (state == 'workday') {
 		return '班'
 	}
-	return ''
+	if (state == 'weekend') {
+		return '休'
+	}
+	return '工'
 }
 
 // 前后月份补位格：只显示日号，不参与节假日标注
