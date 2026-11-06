@@ -8,6 +8,23 @@
 					<input class="input-box" type="text" maxlength="10" placeholder="如 浙A12345 / 粤B"
 						:value="plateInput" @input="onPlateInput" />
 				</view>
+				<view class="pick-row">
+					<picker class="pick-item" mode="selector" :range="provinceLabels" :value="provinceIndex"
+						@change="onPickProvince">
+						<view class="pick-box" hover-class="pick-box-hover">
+							<text class="pick-text">{{ provinceLabelText }}</text>
+							<text class="pick-arrow">▾</text>
+						</view>
+					</picker>
+					<picker class="pick-item pick-item-gap" mode="selector" :range="letterLabels" :value="letterIndex"
+						@change="onPickLetter">
+						<view class="pick-box" hover-class="pick-box-hover">
+							<text class="pick-text">{{ letterLabelText }}</text>
+							<text class="pick-arrow">▾</text>
+						</view>
+					</picker>
+				</view>
+				<text class="hint-text">可以直接输入完整车牌（如 浙A12345），也可以先选省份简称与字母。</text>
 				<view class="chips">
 					<view class="chip" v-for="(s, index) in samples" :key="index" @click="onChip(s)">
 						<text class="chip-text">{{ s }}</text>
@@ -42,9 +59,26 @@
 </template>
 
 <script setup>
-	import { lookupPlate } from './lib.uts'
+	import { plateProvinces } from './data.uts'
+	import {
+		lookupPlate,
+		provinceLabelOf,
+		provinceIndexOf,
+		letterLabelsOf,
+		letterOfIndex,
+		indexOfLetter
+	} from './lib.uts'
 
 	const samples: string[] = ['浙A', '粤B', '京A12345', '苏E', '川A']
+
+	// 省份 / 字母选择器（下标 0 的字母表示不限）
+	let provinceIndex = ref(0)
+	let letterIndex = ref(0)
+	let provinceLabels = ref<string[]>([])
+	let letterLabels = ref<string[]>([])
+	// 选择器上显示的当前值
+	let provinceLabelText = ref('')
+	let letterLabelText = ref('')
 
 	let plateInput = ref('')
 	let matched = ref(false)
@@ -55,6 +89,17 @@
 	let noteText = ref('')
 	let missText = ref('')
 
+	// 按当前省份重建字母候选，并刷新两个选择器上的文案
+	function syncPickers() {
+		const prov = plateProvinces[provinceIndex.value]
+		letterLabels.value = letterLabelsOf(prov)
+		if (letterIndex.value >= letterLabels.value.length) {
+			letterIndex.value = 0
+		}
+		provinceLabelText.value = provinceLabelOf(prov)
+		letterLabelText.value = letterLabels.value[letterIndex.value]
+	}
+
 	function recalc() {
 		const r = lookupPlate(plateInput.value)
 		inputDone.value = true
@@ -64,6 +109,13 @@
 			provinceText.value = r.provinceName
 			prefixText.value = r.prefix + (r.letter == '' ? '' : r.letter)
 			noteText.value = r.note
+			// 输入框里认出了省份/字母时，选择器跟着动
+			const index = provinceIndexOf(r.prefix)
+			if (index >= 0) {
+				provinceIndex.value = index
+				letterIndex.value = indexOfLetter(r.letter)
+				syncPickers()
+			}
 		} else {
 			matched.value = false
 			missText.value = r.note
@@ -79,6 +131,48 @@
 		plateInput.value = s
 		recalc()
 	}
+
+	// 选省份：重置字母为不限，并把选择结果写回输入框
+	const onPickProvince = (event: UniPickerChangeEvent) => {
+		const index = event.detail.value as number
+		if (index < 0 || index >= plateProvinces.length) {
+			return
+		}
+		provinceIndex.value = index
+		letterIndex.value = 0
+		applySelection()
+	}
+
+	// 选字母：0 是不限字母
+	const onPickLetter = (event: UniPickerChangeEvent) => {
+		const index = event.detail.value as number
+		if (index < 0 || index >= letterLabels.value.length) {
+			return
+		}
+		letterIndex.value = index
+		applySelection()
+	}
+
+	// 用选择结果拼出车牌前缀并查询
+	function applySelection() {
+		const prov = plateProvinces[provinceIndex.value]
+		plateInput.value = prov.prefix + letterOfIndex(letterIndex.value)
+		syncPickers()
+		recalc()
+	}
+
+	// 省份候选文案只建一次
+	function buildProvinceLabels() {
+		const labels: string[] = []
+		for (let i = 0; i < plateProvinces.length; i++) {
+			labels.push(provinceLabelOf(plateProvinces[i]))
+		}
+		provinceLabels.value = labels
+	}
+
+	buildProvinceLabels()
+	syncPickers()
+	applySelection()
 </script>
 
 <style>
@@ -121,6 +215,53 @@
 		height: 80rpx;
 		font-size: 32rpx;
 		color: #333333;
+	}
+
+	.pick-row {
+		flex-direction: row;
+		align-items: center;
+		margin-top: 16rpx;
+	}
+
+	.pick-item {
+		flex: 1;
+	}
+
+	.pick-item-gap {
+		margin-left: 16rpx;
+	}
+
+	.pick-box {
+		flex-direction: row;
+		align-items: center;
+		justify-content: space-between;
+		height: 76rpx;
+		background-color: #F7F8FA;
+		border-radius: 12rpx;
+		padding-left: 20rpx;
+		padding-right: 20rpx;
+	}
+
+	.pick-box-hover {
+		background-color: #EFF3F8;
+	}
+
+	.pick-text {
+		font-size: 28rpx;
+		color: #333333;
+	}
+
+	.pick-arrow {
+		font-size: 24rpx;
+		color: #999999;
+	}
+
+	.hint-text {
+		display: block;
+		margin-top: 12rpx;
+		font-size: 22rpx;
+		color: #999999;
+		line-height: 32rpx;
 	}
 
 	.chips {

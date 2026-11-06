@@ -1,5 +1,11 @@
 // 车牌城市对照数据（92 式号牌常见编排；部分城市号段/新发字母或有调整，仅供参考）
 
+// 号牌字母表：A~Z 全列（国标编排不使用 I、O，选择时会有标注）
+export const plateLetters: string[] = [
+	'A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M',
+	'N', 'O', 'P', 'Q', 'R', 'S', 'T', 'U', 'V', 'W', 'X', 'Y', 'Z'
+]
+
 export type PlateCity = {
 	letter: string
 	city: string
