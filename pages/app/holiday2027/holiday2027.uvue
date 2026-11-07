@@ -231,7 +231,7 @@
 	}
 
 	.month-title {
-		font-size: 24rpx;
+		font-size: 20rpx;
 		font-weight: bold;
 		color: #333333;
 	}
@@ -248,7 +248,7 @@
 
 	.block-title {
 		display: block;
-		font-size: 20rpx;
+		font-size: 16rpx;
 		font-weight: bold;
 		color: #333333;
 		margin-top: 12rpx;
@@ -266,7 +266,7 @@
 	}
 
 	.week-text {
-		font-size: 18rpx;
+		font-size: 14rpx;
 		color: #999999;
 	}
 
@@ -289,14 +289,14 @@
 	}
 
 	.day-num {
-		font-size: 22rpx;
-		line-height: 26rpx;
+		font-size: 16rpx;
+		line-height: 20rpx;
 	}
 
 	/* 休 / 班 / 工：比日号（26rpx）小两号以上，只作角标 */
 	.day-mark {
 		font-size: 8rpx;
-		line-height: 10rpx;
+		line-height: 9rpx;
 		margin-top: 1rpx;
 	}
 
@@ -342,7 +342,7 @@
 
 	.legend-text {
 		margin-left: 8rpx;
-		font-size: 18rpx;
+		font-size: 14rpx;
 		color: #999999;
 	}
 
