@@ -38,10 +38,10 @@ doctor:
 harmony-check:
 	@bash scripts/check-harmony.sh --require
 
-# 启动 HBuilderX（未运行时）
+# 启动 HBuilderX（未运行时；以能否连上实例判断就绪，失败自动重试）
 _ready:
 	@if [ -z "{{ hbx }}" ]; then echo "未找到 HBuilderX CLI：请设置 HBUILDERX_HOME 或 HBUILDERX_CLI"; exit 1; fi
-	@"{{ hbx }}" open
+	@bash scripts/hbx-ready.sh "{{ hbx }}"
 
 # 启动 HBuilderX 并确认 HarmonyOS 工具链可用（run-harmony / pack-harmony 前置）
 _ready-harmony: _ready
