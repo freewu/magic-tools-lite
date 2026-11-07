@@ -69,7 +69,7 @@
 │       └── qrcode            # 二维码生成（lib.uts：字节模式编码 / Reed-Solomon / 掩码优化）
 ├── common              # 公共模块（format.uts：数字 / 金额格式化）
 ├── components          # 公共组件（app-menu.uvue：工具页底部菜单，复制 tabBar 四项）
-├── scripts            # justfile 配套脚本（路径转换 to-posix / 图标生成 gen-pin-icons.py / HBuilderX 定位 / 项目自检）
+├── scripts            # justfile 配套脚本（路径转换 to-posix / to-win / 图标生成 gen-pin-icons.py / HBuilderX 定位与就绪 / 安装 apk·ipa / 项目自检）
 └── static             # 图片资源（tabBar 图标 8 张 + 置顶图钉 2 张，后者由 gen-pin-icons.py 生成）
 ```
 
@@ -84,7 +84,7 @@
 - 若 HBuilderX 不在常见安装目录，设置环境变量 `HBUILDERX_HOME` 指向 HBuilderX 根目录（含 `cli.exe`），或 `HBUILDERX_CLI` 直接指向 `cli.exe`。
 
 ```shell
-just                 # 显示全部命令说明（按 环境 / 运行 / 发行 / 维护 分组）
+just                 # 显示全部命令说明（按 环境 / 运行·调试 / 安装 / 发行·打包 / 维护 分组）
 just doctor          # 检查 just / HBuilderX / node / git 环境（含 HarmonyOS 工具链）
 just open            # 启动 HBuilderX 并打开本项目
 
@@ -103,12 +103,18 @@ just logcat app-android    # 查看运行日志
 just devices android       # 查看设备列表
 just screenshot app-android shot.png  # 截图
 
+just install-android       # 安装 APK 到 Android 模拟器 / 真机（自动选设备与最新 apk）
+just install-android unpackage/release/apk/app.apk de8da692   # 指定安装包与设备
+just install-ios app.ipa   # 安装 IPA 到 iOS 真机
+
 just check           # 结构自检（路由 / 图标 / text 颜色 / import 路径）
 just clean           # 清理 unpackage 构建产物
 just commit "feat: xxx"  # git add -A + commit + push
 ```
 
 > `just` 的 `launch`/`run-*` 默认以纯 CLI 模式运行，会自动启动 HBuilderX；需要 IDE 界面接管时加 `--ui true`。
+
+> `install-android` / `install-ios` 走 HBuilderX CLI 的 `install apk|ipa`：不传安装包时自动取 `unpackage` 下最新的 `.apk` / `.ipa`；不传 `deviceId` 时若只连了一台设备（模拟器或真机）自动使用，多台会列出列表让你指定。注意 CLI 即使 adb 报错也返回 0，脚本已额外检查输出关键词以判定真实结果。
 
 ### HarmonyOS 工具链（DevEco Studio）
 
@@ -129,7 +135,9 @@ just doctor          # 同时输出该检查结果
 - Git Bash：`D:\a\b` → `/d/a/b`
 - Linux / macOS：原样输出
 
-`just`、`doctor` 以及 `find-hbuilderx.sh`、`check-harmony.sh` 都走这套转换，无需手动设置。
+反方向（POSIX → Windows，供 `cli.exe` 等 Windows 程序使用）由 `scripts/to-win.sh` 处理，`install-android` 传 `--file` 时即走这条转换。
+
+`just`、`doctor` 以及 `find-hbuilderx.sh`、`check-harmony.sh`、`hbx-ready.sh`、`hbx-install.sh` 都走这套转换，无需手动设置。
 
 此外，WSL 每次启动会打印 `wsl: 检测到 localhost 代理配置，但未镜像到 WSL`，这是 WSL 自身提示（与项目无关）。要消除它可在 `%USERPROFILE%\.wslconfig` 中加入 `[wsl2]` + `autoProxy=false`，或把系统代理改为非 localhost 地址。
 

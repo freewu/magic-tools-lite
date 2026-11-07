@@ -96,6 +96,18 @@ devices platform="android": _ready
 screenshot platform="app-android" file="shot.png": _ready
 	@"{{ hbx }}" screencap {{ platform }} --project "{{ project_win }}" --saveFile "{{ project_win }}/{{ file }}"
 
+# ---------------------------------------------------------------- 安装
+
+# 安装 APK 到 Android 模拟器 / 真机（不传 file 时取 unpackage 下最新的 apk；deviceId 可省略）
+[group('安装')]
+install-android file="" deviceId="": _ready
+	@bash scripts/hbx-install.sh "{{ hbx }}" apk "{{ file }}" "{{ deviceId }}"
+
+# 安装 IPA 到 iOS 真机（不传 file 时取 unpackage 下最新的 ipa；deviceId 可省略）
+[group('安装')]
+install-ios file="" deviceId="": _ready
+	@bash scripts/hbx-install.sh "{{ hbx }}" ipa "{{ file }}" "{{ deviceId }}"
+
 # ---------------------------------------------------------------- 发行 / 打包
 
 # 发行 Web（产物：unpackage/dist/build/web）
