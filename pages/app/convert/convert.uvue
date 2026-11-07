@@ -24,11 +24,11 @@
 						<input class="input-box" type="digit" placeholder="0" :value="valueInput" @input="onValueInput" />
 						<text class="unit-suffix">{{ fromSymbol }}</text>
 					</view>
-					<!-- 体系与单位同一行：体系（仅分组单位表） + 单位 -->
+					<!-- 体系与单位同一行：左边选体系，右边选单位（不分组单位表只留单位） -->
 					<view class="field-row">
-						<text class="field-label">单位</text>
 						<view class="pick-group">
-							<view class="pick-item pick-item-system" v-if="splitsBySystem">
+							<view class="pick-col pick-col-system" v-if="splitsBySystem">
+								<text class="pick-caption">体系</text>
 								<picker mode="selector" :range="systemTexts" :value="systemIndex"
 									@change="onSystemChange">
 									<view class="pick-box">
@@ -37,7 +37,8 @@
 									</view>
 								</picker>
 							</view>
-							<view class="pick-item">
+							<view class="pick-col">
+								<text class="pick-caption">单位</text>
 								<picker mode="selector" :range="unitTexts" :value="unitIndex" @change="onUnitChange">
 									<view class="pick-box">
 										<text class="pick-text">{{ unitTexts[unitIndex] }}</text>
@@ -489,22 +490,31 @@
 		margin-left: 16rpx;
 	}
 
-	/* 体系 + 单位同一行：体系固定宽度，单位占剩余 */
+	/* 体系 + 单位同一行：左边体系固定宽度，右边单位占剩余 */
 	.pick-group {
 		flex: 1;
 		flex-direction: row;
-		align-items: center;
+		align-items: flex-end;
 	}
 
-	.pick-item {
+	.pick-col {
 		flex: 1;
+		align-items: stretch;
 	}
 
-	.pick-item-system {
+	.pick-col-system {
 		flex-grow: 0;
 		flex-shrink: 0;
-		width: 176rpx;
-		margin-right: 12rpx;
+		width: 180rpx;
+		margin-right: 16rpx;
+	}
+
+	.pick-caption {
+		display: block;
+		font-size: 22rpx;
+		line-height: 32rpx;
+		color: #999999;
+		margin-bottom: 4rpx;
 	}
 
 	.pick-box {
