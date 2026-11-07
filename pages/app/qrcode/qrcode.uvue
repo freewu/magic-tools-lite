@@ -199,7 +199,6 @@
 	}
 
 	.card-title {
-		display: block;
 		font-size: 30rpx;
 		font-weight: bold;
 		color: #333333;
@@ -308,7 +307,6 @@
 	}
 
 	.hint-text {
-		display: block;
 		font-size: 24rpx;
 		color: #999999;
 		line-height: 36rpx;
@@ -316,7 +314,6 @@
 	}
 
 	.tip-text {
-		display: block;
 		font-size: 24rpx;
 		color: #999999;
 		line-height: 36rpx;

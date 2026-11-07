@@ -281,7 +281,6 @@
 	}
 
 	.tip-text {
-		display: block;
 		margin-top: 16rpx;
 		font-size: 24rpx;
 		color: #999999;

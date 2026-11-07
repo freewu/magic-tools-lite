@@ -302,7 +302,6 @@
 	}
 
 	.card-title {
-		display: block;
 		font-size: 30rpx;
 		font-weight: bold;
 		color: #333333;
@@ -310,14 +309,12 @@
 	}
 
 	.card-tip {
-		display: block;
 		font-size: 24rpx;
 		color: #999999;
 		line-height: 36rpx;
 	}
 
 	.empty-text {
-		display: block;
 		font-size: 26rpx;
 		color: #999999;
 		line-height: 40rpx;
@@ -480,7 +477,7 @@
 
 	.city-body {
 		flex-direction: row;
-		align-items: baseline;
+		align-items: flex-end;
 		justify-content: space-between;
 		margin-top: 8rpx;
 	}
@@ -497,7 +494,6 @@
 	}
 
 	.city-date {
-		display: block;
 		margin-top: 6rpx;
 		font-size: 22rpx;
 		color: #999999;

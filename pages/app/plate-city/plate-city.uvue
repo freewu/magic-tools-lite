@@ -310,7 +310,6 @@
 	}
 
 	.hint-text {
-		display: block;
 		margin-top: 12rpx;
 		font-size: 22rpx;
 		color: #999999;
@@ -395,7 +394,6 @@
 	}
 
 	.page-tip {
-		display: block;
 		padding-left: 8rpx;
 		padding-right: 8rpx;
 	}

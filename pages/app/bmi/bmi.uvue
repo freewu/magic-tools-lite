@@ -398,7 +398,6 @@
 	}
 
 	.hint-text {
-		display: block;
 		font-size: 22rpx;
 		color: #999999;
 		line-height: 34rpx;
@@ -605,7 +604,6 @@
 	}
 
 	.disclaimer {
-		display: block;
 		font-size: 20rpx;
 		color: #999999;
 		line-height: 32rpx;

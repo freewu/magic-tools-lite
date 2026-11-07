@@ -169,7 +169,6 @@
 	}
 
 	.footer-tip {
-		display: block;
 		text-align: center;
 		margin-top: 40rpx;
 		font-size: 24rpx;

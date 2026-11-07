@@ -47,7 +47,6 @@
 	}
 
 	.card-title {
-		display: block;
 		font-size: 30rpx;
 		font-weight: bold;
 		color: #333333;
@@ -55,7 +54,6 @@
 	}
 
 	.card-text {
-		display: block;
 		font-size: 28rpx;
 		color: #555555;
 		line-height: 44rpx;

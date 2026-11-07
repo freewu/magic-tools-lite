@@ -556,7 +556,6 @@
 	}
 
 	.unit-note {
-		display: block;
 		font-size: 24rpx;
 		color: #999999;
 		line-height: 36rpx;
@@ -565,7 +564,7 @@
 
 	.result-head {
 		flex-direction: row;
-		align-items: baseline;
+		align-items: flex-end;
 		margin-top: 4rpx;
 	}
 
@@ -635,7 +634,6 @@
 	}
 
 	.tip-text {
-		display: block;
 		font-size: 24rpx;
 		color: #999999;
 		line-height: 36rpx;

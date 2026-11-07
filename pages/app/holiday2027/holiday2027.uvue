@@ -247,7 +247,6 @@
 	}
 
 	.block-title {
-		display: block;
 		font-size: 16rpx;
 		font-weight: bold;
 		color: #333333;
@@ -423,7 +422,6 @@
 	}
 
 	.note-text {
-		display: block;
 		margin-top: 12rpx;
 		font-size: 22rpx;
 		line-height: 32rpx;
@@ -431,7 +429,6 @@
 	}
 
 	.source {
-		display: block;
 		margin-top: 20rpx;
 		font-size: 22rpx;
 		color: #BBBBBB;

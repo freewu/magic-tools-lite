@@ -212,7 +212,6 @@
 	}
 
 	.page-tip {
-		display: block;
 		padding-left: 8rpx;
 		padding-right: 8rpx;
 	}

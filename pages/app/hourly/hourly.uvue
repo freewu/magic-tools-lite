@@ -290,7 +290,6 @@
 	}
 
 	.card-title {
-		display: block;
 		font-size: 30rpx;
 		font-weight: bold;
 		color: #333333;
@@ -361,7 +360,7 @@
 
 	.result-head {
 		flex-direction: row;
-		align-items: baseline;
+		align-items: flex-end;
 		margin-top: 8rpx;
 	}
 
@@ -445,14 +444,12 @@
 	}
 
 	.history-detail {
-		display: block;
 		font-size: 24rpx;
 		color: #666666;
 		margin-top: 6rpx;
 	}
 
 	.history-diff {
-		display: block;
 		font-size: 22rpx;
 		color: #FF9500;
 		margin-top: 4rpx;
@@ -464,7 +461,6 @@
 	}
 
 	.hint-text {
-		display: block;
 		font-size: 24rpx;
 		color: #999999;
 		line-height: 36rpx;
