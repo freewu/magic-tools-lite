@@ -381,10 +381,13 @@
 	.tab-col {
 		width: 150rpx;
 		margin-left: 16rpx;
+		/* 跨月时内容变高，tab 不跟着拉伸 */
+		justify-content: flex-start;
 	}
 
 	.tab-item {
-		flex: 1;
+		/* 固定高度：跨月两月卡片时不会被撑大 */
+		height: 72rpx;
 		border-radius: 12rpx;
 		align-items: center;
 		justify-content: center;
