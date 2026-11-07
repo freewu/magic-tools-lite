@@ -56,10 +56,14 @@
 
 						<!-- 刻度条：14~34 四段 + 当前位置游标 + 边界标注 + 图例 -->
 						<view class="gauge">
-							<view class="gauge-bar">
-								<view class="gauge-seg" v-for="(seg, index) in gaugeSegments" :key="index"
-									:style="'width:' + seg.width + '%;background-color:' + seg.color"></view>
-								<view class="gauge-marker" :style="'left:' + markerPercent + '%'"></view>
+							<!-- 刻度条：外层不裁剪，顶部放一个跟随当前位置的向下箭头 -->
+							<view class="gauge-track">
+								<view class="gauge-bar">
+									<view class="gauge-seg" v-for="(seg, index) in gaugeSegments" :key="index"
+										:style="'width:' + seg.width + '%;background-color:' + seg.color"></view>
+									<view class="gauge-marker" :style="'left:' + markerPercent + '%'"></view>
+								</view>
+								<text class="gauge-arrow" :style="'left:' + markerPercent + '%'">▼</text>
 							</view>
 							<view class="gauge-scale">
 								<view class="scale-item" v-for="(seg, index) in gaugeSegments" :key="index"
@@ -466,6 +470,24 @@
 
 	.gauge {
 		margin-top: 30rpx;
+	}
+
+	/* 外层留出箭头位置，本身不裁剪 */
+	.gauge-track {
+		position: relative;
+		padding-top: 18rpx;
+	}
+
+	/* 当前位置上方的向下三角，随游标一起移动 */
+	.gauge-arrow {
+		position: absolute;
+		top: 0;
+		width: 40rpx;
+		margin-left: -20rpx;
+		font-size: 18rpx;
+		line-height: 18rpx;
+		text-align: center;
+		color: #007AFF;
 	}
 
 	.gauge-bar {
