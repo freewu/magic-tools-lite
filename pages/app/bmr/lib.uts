@@ -193,6 +193,15 @@ export function defaultBmrDraft(): BmrDraft {
 }
 
 // 读取上次输入：缺失或字段非法时逐项回落到默认值
+// 输入框原文是否是一个可用的正数
+function isValidNumberText(text: string): boolean {
+	if (text == '') {
+		return false
+	}
+	const value = parseFloat(text)
+	return isFinite(value) && value > 0
+}
+
 export function loadBmrDraft(): BmrDraft {
 	const draft = defaultBmrDraft()
 	const raw = uni.getStorageSync(BMR_DRAFT_KEY)
@@ -230,11 +239,3 @@ export function saveBmrDraft(draft: BmrDraft) {
 	uni.setStorageSync(BMR_DRAFT_KEY, draft.genderCode + ',' + draft.ageText + ',' + draft.heightText + ',' + draft.weightText + ',' + draft.activityCode)
 }
 
-// 输入框原文是否是一个可用的正数
-function isValidNumberText(text: string): boolean {
-	if (text == '') {
-		return false
-	}
-	const value = parseFloat(text)
-	return isFinite(value) && value > 0
-}

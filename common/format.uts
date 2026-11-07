@@ -3,6 +3,65 @@
 // 换算工具用 formatNumber（10~12 位有效数字），金额工具用 formatMoney（千分位 + 两位小数），
 // 把参照物数值回填到输入框用 trimNumber。
 
+// 有效数字 → 定点字符串（内部用）
+function formatSignificant(value: number, significantDigits: number): string {
+	const digits = significantDigits < 1 ? 1 : significantDigits
+	const magnitude = Math.abs(value)
+	let exponent = 0
+	if (magnitude > 0) {
+		exponent = Math.floor(Math.log(magnitude) / Math.log(10))
+	}
+	// 需要的小数位数 = 有效数字 - 1 - 数量级
+	let decimals = digits - 1 - exponent
+	if (decimals < 0) {
+		decimals = 0
+	}
+	if (decimals > 20) {
+		decimals = 20
+	}
+	return value.toFixed(decimals)
+}
+
+// 去掉小数末尾多余的 0 与孤立的小数点（内部用）
+function trimZeros(text: string): string {
+	if (text.indexOf('.') < 0) {
+		return text
+	}
+	let end = text.length
+	while (end > 0) {
+		const c = text.substring(end - 1, end)
+		if (c != '0') {
+			break
+		}
+		end--
+	}
+	let result = text.substring(0, end)
+	if (result.length > 0 && result.substring(result.length - 1, result.length) == '.') {
+		result = result.substring(0, result.length - 1)
+	}
+	if (result == '' || result == '-') {
+		return '0'
+	}
+	return result
+}
+
+// 科学计数法：1.5e+21 这类（内部用）
+function formatExponential(value: number, mantissaDecimals: number): string {
+	let exponent = 0
+	const magnitude = Math.abs(value)
+	if (magnitude > 0) {
+		exponent = Math.floor(Math.log(magnitude) / Math.log(10))
+	}
+	let mantissa = value / Math.pow(10, exponent)
+	// 四舍五入后可能进位到 10（如 9.9999 → 10.0），此时退一位
+	if (Math.abs(mantissa) >= 10) {
+		mantissa = mantissa / 10
+		exponent = exponent + 1
+	}
+	const decimals = mantissaDecimals < 0 ? 0 : mantissaDecimals
+	return trimZeros(mantissa.toFixed(decimals)) + 'e' + exponent.toString()
+}
+
 // 有效数字格式化：0.30000000000000004 → 0.3
 export function formatNumber(value: number, significantDigits: number = 12): string {
 	if (!isFinite(value)) {
@@ -39,7 +98,7 @@ export function formatMoney(value: number, decimals: number = 2): string {
 		if (i > 0 && (integer.length - i) % 3 == 0) {
 			grouped += ','
 		}
-		grouped += integer.substr(i, 1)
+		grouped += integer.substring(i, i + 1)
 	}
 	const result = grouped + decimalsPart
 	if (!negative) {
@@ -67,61 +126,3 @@ export function trimNumber(value: number): string {
 	return trimZeros(value.toFixed(10))
 }
 
-// 有效数字 → 定点字符串（内部用）
-function formatSignificant(value: number, significantDigits: number): string {
-	const digits = significantDigits < 1 ? 1 : significantDigits
-	const magnitude = Math.abs(value)
-	let exponent = 0
-	if (magnitude > 0) {
-		exponent = Math.floor(Math.log(magnitude) / Math.log(10))
-	}
-	// 需要的小数位数 = 有效数字 - 1 - 数量级
-	let decimals = digits - 1 - exponent
-	if (decimals < 0) {
-		decimals = 0
-	}
-	if (decimals > 20) {
-		decimals = 20
-	}
-	return value.toFixed(decimals)
-}
-
-// 科学计数法：1.5e+21 这类（内部用）
-function formatExponential(value: number, mantissaDecimals: number): string {
-	let exponent = 0
-	const magnitude = Math.abs(value)
-	if (magnitude > 0) {
-		exponent = Math.floor(Math.log(magnitude) / Math.log(10))
-	}
-	let mantissa = value / Math.pow(10, exponent)
-	// 四舍五入后可能进位到 10（如 9.9999 → 10.0），此时退一位
-	if (Math.abs(mantissa) >= 10) {
-		mantissa = mantissa / 10
-		exponent = exponent + 1
-	}
-	const decimals = mantissaDecimals < 0 ? 0 : mantissaDecimals
-	return trimZeros(mantissa.toFixed(decimals)) + 'e' + exponent.toString()
-}
-
-// 去掉小数末尾多余的 0 与孤立的小数点（内部用）
-function trimZeros(text: string): string {
-	if (text.indexOf('.') < 0) {
-		return text
-	}
-	let end = text.length
-	while (end > 0) {
-		const c = text.substr(end - 1, 1)
-		if (c != '0') {
-			break
-		}
-		end--
-	}
-	let result = text.substr(0, end)
-	if (result.length > 0 && result.substr(result.length - 1, 1) == '.') {
-		result = result.substr(0, result.length - 1)
-	}
-	if (result == '' || result == '-') {
-		return '0'
-	}
-	return result
-}

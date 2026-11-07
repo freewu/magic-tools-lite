@@ -54,7 +54,7 @@
 	}
 
 	const onPrizesInput = (event: UniInputEvent) => {
-		prizesInput.value = event.detail.value
+		prizesInput.value = (event.detail.value as string)
 		syncList()
 	}
 
@@ -75,7 +75,8 @@
 		const len = prizes.value.length
 		let ticks = 0
 		const totalTicks = 20 + Math.floor(Math.random() * 8)
-		const timer = setInterval(() => {
+		let timer: number = 0
+		timer = setInterval(() => {
 			ticks++
 			cursor.value = (cursor.value + 1) % len
 			if (ticks >= totalTicks) {

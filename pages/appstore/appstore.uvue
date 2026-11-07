@@ -34,7 +34,7 @@
 	const tintAt = (name: string): string => {
 		let sum = 0
 		for (let i = 0; i < name.length; i++) {
-			sum += name.charCodeAt(i)
+			sum += (name.charCodeAt(i) ?? 0)
 		}
 		return tints[sum % tints.length]
 	}

@@ -74,8 +74,8 @@
 		let int = parts[0]
 		let out = ''
 		while (int.length > 3) {
-			out = ',' + int.substr(int.length - 3) + out
-			int = int.substr(0, int.length - 3)
+			out = ',' + int.substring(int.length - 3) + out
+			int = int.substring(0, int.length - 3)
 		}
 		return int + out + '.' + parts[1]
 	}
@@ -96,22 +96,22 @@
 	}
 
 	const onPrincipalInput = (event: UniInputEvent) => {
-		principalInput.value = event.detail.value
+		principalInput.value = (event.detail.value as string)
 		recalc()
 	}
 
 	const onRateInput = (event: UniInputEvent) => {
-		rateInput.value = event.detail.value
+		rateInput.value = (event.detail.value as string)
 		recalc()
 	}
 
 	const onPeriodInput = (event: UniInputEvent) => {
-		periodInput.value = event.detail.value
+		periodInput.value = (event.detail.value as string)
 		recalc()
 	}
 
 	const onUnitChange = (event: UniPickerChangeEvent) => {
-		unitIndex.value = parseInt(event.detail.value)
+		unitIndex.value = event.detail.value as number
 		recalc()
 	}
 </script>

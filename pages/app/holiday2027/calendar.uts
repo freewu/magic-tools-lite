@@ -26,15 +26,15 @@ export function dateKey(year: number, month: number, day: number): string {
 }
 
 export function yearOf(date: string): number {
-	return parseInt(date.substr(0, 4))
+	return parseInt(date.substring(0, 4))
 }
 
 export function monthOf(date: string): number {
-	return parseInt(date.substr(5, 2))
+	return parseInt(date.substring(5, 5 + 2))
 }
 
 export function dayOf(date: string): number {
-	return parseInt(date.substr(8, 2))
+	return parseInt(date.substring(8, 8 + 2))
 }
 
 export function daysInMonth(year: number, month: number): number {
@@ -107,6 +107,11 @@ export function dayStateOf(date: string): string {
 }
 
 // 日期是否落在某节日的放假区间内（含首尾）
+// 日期换算成可比较的整数：20270104
+export function dateNumber(date: string): number {
+	return yearOf(date) * 10000 + monthOf(date) * 100 + dayOf(date)
+}
+
 function withinPlan(date: string, plan: HolidayPlan): boolean {
 	const n = dateNumber(date)
 	return n >= dateNumber(plan.start) && n <= dateNumber(plan.end)
@@ -287,11 +292,6 @@ export function todayKey(): string {
 	return dateKey(d.getFullYear(), d.getMonth() + 1, d.getDate())
 }
 
-// 日期换算成可比较的整数：20270104
-export function dateNumber(date: string): number {
-	return yearOf(date) * 10000 + monthOf(date) * 100 + dayOf(date)
-}
-
 // 就近节日：今天还在某节日里则选它，否则选下一个节日；年末已过完则选最后一个
 export function nearestPlanIndex(today: string): number {
 	const t = dateNumber(today)
@@ -304,6 +304,10 @@ export function nearestPlanIndex(today: string): number {
 }
 
 // 本月出现的「其他节日的调休上班日」，如 1 月的 1/31 属于春节
+function dayText(date: string): string {
+	return '' + monthOf(date) + '月' + dayOf(date) + '日（' + weekdayTextOf(date) + '）'
+}
+
 export function crossWorkdayNote(month: number): string {
 	for (let i = 0; i < holidays.length; i++) {
 		const plan = holidays[i]
@@ -333,10 +337,6 @@ export function crossWorkdayNote(month: number): string {
 		}
 	}
 	return ''
-}
-
-function dayText(date: string): string {
-	return '' + monthOf(date) + '月' + dayOf(date) + '日（' + weekdayTextOf(date) + '）'
 }
 
 export function rangeTextOf(plan: HolidayPlan): string {

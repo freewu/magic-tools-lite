@@ -126,6 +126,20 @@
 		letterLabelText.value = letterLabels.value[letterIndex.value]
 	}
 
+	// 只选省份（没选字母）时，列出该省收录的全部号段
+	function refreshRows(letter: string) {
+		if (letter != '') {
+			showAllRows.value = false
+			return
+		}
+		const prov = plateProvinces[provinceIndex.value]
+		const rows = letterRowsOf(prov)
+		provincePrefix.value = prov.prefix
+		allRows.value = rows
+		allRowsTitle.value = prov.prefix + ' · ' + prov.name + '（' + rows.length + ' 个号段）'
+		showAllRows.value = rows.length > 0
+	}
+
 	function recalc() {
 		const r = lookupPlate(plateInput.value)
 		inputDone.value = true
@@ -151,7 +165,7 @@
 	}
 
 	const onPlateInput = (event: UniInputEvent) => {
-		plateInput.value = event.detail.value
+		plateInput.value = (event.detail.value as string)
 		recalc()
 	}
 
@@ -161,6 +175,14 @@
 	}
 
 	// 选省份：重置字母为不限，并把选择结果写回输入框
+	// 用选择结果拼出车牌前缀并查询
+	function applySelection() {
+		const prov = plateProvinces[provinceIndex.value]
+		plateInput.value = prov.prefix + letterOfIndex(letterIndex.value)
+		syncPickers()
+		recalc()
+	}
+
 	const onPickProvince = (event: UniPickerChangeEvent) => {
 		const index = event.detail.value as number
 		if (index < 0 || index >= plateProvinces.length) {
@@ -181,32 +203,10 @@
 		applySelection()
 	}
 
-	// 只选省份（没选字母）时，列出该省收录的全部号段
-	function refreshRows(letter: string) {
-		if (letter != '') {
-			showAllRows.value = false
-			return
-		}
-		const prov = plateProvinces[provinceIndex.value]
-		const rows = letterRowsOf(prov)
-		provincePrefix.value = prov.prefix
-		allRows.value = rows
-		allRowsTitle.value = prov.prefix + ' · ' + prov.name + '（' + rows.length + ' 个号段）'
-		showAllRows.value = rows.length > 0
-	}
-
 	// 点列表某行 → 直接选中该字母
 	const onPickRow = (letter: string) => {
 		letterIndex.value = indexOfLetter(letter)
 		applySelection()
-	}
-
-	// 用选择结果拼出车牌前缀并查询
-	function applySelection() {
-		const prov = plateProvinces[provinceIndex.value]
-		plateInput.value = prov.prefix + letterOfIndex(letterIndex.value)
-		syncPickers()
-		recalc()
 	}
 
 	// 省份候选文案只建一次

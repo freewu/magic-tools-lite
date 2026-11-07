@@ -96,17 +96,17 @@
 	}
 
 	const onYearInput = (event: UniInputEvent) => {
-		yearInput.value = event.detail.value
+		yearInput.value = (event.detail.value as string)
 		recalc()
 	}
 
 	const onMonthChange = (event: UniPickerChangeEvent) => {
-		monthIndex.value = parseInt(event.detail.value)
+		monthIndex.value = event.detail.value as number
 		recalc()
 	}
 
 	const onGroupChange = (event: UniPickerChangeEvent) => {
-		groupIndex.value = parseInt(event.detail.value)
+		groupIndex.value = event.detail.value as number
 		recalc()
 	}
 </script>

@@ -57,7 +57,7 @@
 	}
 
 	function parseDate(s: string): number[] {
-		return [parseInt(s.substr(0, 4)), parseInt(s.substr(5, 2)), parseInt(s.substr(8, 2))]
+		return [parseInt(s.substring(0, 4)), parseInt(s.substring(5, 5 + 2)), parseInt(s.substring(8, 8 + 2))]
 	}
 
 	function recalc() {
@@ -75,17 +75,17 @@
 	}
 
 	const onLmpChange = (event: UniPickerChangeEvent) => {
-		lmpStr.value = event.detail.value
+		lmpStr.value = (event.detail.value as string)
 		recalc()
 	}
 
 	const onCycleInput = (event: UniInputEvent) => {
-		cycleInput.value = event.detail.value
+		cycleInput.value = (event.detail.value as string)
 		recalc()
 	}
 
 	const onPeriodInput = (event: UniInputEvent) => {
-		periodInput.value = event.detail.value
+		periodInput.value = (event.detail.value as string)
 		recalc()
 	}
 

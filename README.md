@@ -99,6 +99,12 @@ just publish-wgt app-android  # 制作 wgt 资源包（可用于 app-ios / app-h
 just pack android --android.packagename com.example.app --android.androidpacktype 1  # 云打包（需先配 appid）
 just pack-harmony    # HarmonyOS 本地打包
 
+just debug-android         # 编译 + 安装调试基座并启动（自动选唯一设备）
+just debug-android de8da692            # 指定设备
+just debug-android "" --cleanCache true  # 透传 launch 参数（走 -- 亦可）
+just debug-harmony         # 同上，HarmonyOS
+just debug-ios             # 同上，iOS（模拟器加 -- --iosTarget simulator）
+
 just logcat app-android    # 查看运行日志
 just devices android       # 查看设备列表
 just screenshot app-android shot.png  # 截图
@@ -124,6 +130,8 @@ just commit "feat: xxx"  # git add -A + commit + push
 4. 获取成功后 appid 会自动写入 manifest.json，再执行 `just pack android` 即可。
 
 `just check` 也会就 appid 为空给出一条警告（不影响 Web / 运行调试）。
+
+> `debug-android` / `debug-harmony` / `debug-ios` 走 HBuilderX CLI 的 `launch`，即「编译 → 安装调试基座 → 启动到设备」一条龙，不传 `deviceId` 时自动选唯一设备（多台会列出来让你指定）；`install-*` 则是把已有的 apk/ipa 装到设备上，二者互补。首次运行会自动下载并安装 HBuilderX 的 uts Android 运行扩展，耗时较长。若设备端拒绝安装（如小米报 `INSTALL_FAILED_USER_RESTRICTED: Install canceled by user`），需在手机上开启「USB 安装 / 通过 USB 安装应用」并在弹窗中点允许。
 
 > `install-android` / `install-ios` 走 HBuilderX CLI 的 `install apk|ipa`：不传安装包时自动取 `unpackage` 下最新的 `.apk` / `.ipa`；不传 `deviceId` 时若只连了一台设备（模拟器或真机）自动使用，多台会列出列表让你指定。注意 CLI 即使 adb 报错也返回 0，脚本已额外检查输出关键词以判定真实结果。
 

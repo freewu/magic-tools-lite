@@ -95,8 +95,22 @@
 		saveFuzzyDraft(next)
 	}
 
+	function recalc() {
+		const nick = nickInput.value
+		if (nick == '') {
+			resultVisible.value = false
+			resultText.value = ''
+			resultLength.value = 0
+			return
+		}
+		const text = fuzzyNickname(nick, effectIndex.value, strengthIndex.value + 1)
+		resultText.value = text
+		resultLength.value = text.length
+		resultVisible.value = true
+	}
+
 	const onNickInput = (event: UniInputEvent) => {
-		nickInput.value = event.detail.value
+		nickInput.value = (event.detail.value as string)
 		showClear.value = nickInput.value.length > 0
 		recalc()
 	}
@@ -125,20 +139,6 @@
 		resultVisible.value = false
 		resultText.value = ''
 		resultLength.value = 0
-	}
-
-	function recalc() {
-		const nick = nickInput.value
-		if (nick == '') {
-			resultVisible.value = false
-			resultText.value = ''
-			resultLength.value = 0
-			return
-		}
-		const text = fuzzyNickname(nick, effectIndex.value, strengthIndex.value + 1)
-		resultText.value = text
-		resultLength.value = text.length
-		resultVisible.value = true
 	}
 
 	const copyResult = () => {

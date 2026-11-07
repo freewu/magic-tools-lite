@@ -45,12 +45,12 @@ export function fuzzyNickname(raw: string, effect: number, strength: number): st
 	let out = ''
 	let pos = 0
 	while (pos < raw.length) {
-		const code = raw.charCodeAt(pos)
-		let unit = raw.substr(pos, 1)
+		const code: number = raw.charCodeAt(pos) ?? 0
+		let unit = raw.substring(pos, pos + 1)
 		let isPair = false
 		// 代理对（如 emoji）作为一个整体处理，避免拆散后乱码
 		if (code >= 0xD800 && code <= 0xDBFF && pos + 1 < raw.length) {
-			unit = raw.substr(pos, 2)
+			unit = raw.substring(pos, pos + 2)
 			isPair = true
 		}
 		out += unit

@@ -172,9 +172,9 @@ export function qrUtf8Bytes(text: string): number[] {
 	const out: number[] = []
 	let i = 0
 	while (i < text.length) {
-		let code = text.charCodeAt(i)
+		let code: number = text.charCodeAt(i) ?? 0
 		if (code >= 0xD800 && code <= 0xDBFF && i + 1 < text.length) {
-			const low = text.charCodeAt(i + 1)
+			const low: number = text.charCodeAt(i + 1) ?? 0
 			if (low >= 0xDC00 && low <= 0xDFFF) {
 				code = 0x10000 + (code - 0xD800) * 0x400 + (low - 0xDC00)
 				i++

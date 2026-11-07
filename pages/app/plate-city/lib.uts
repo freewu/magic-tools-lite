@@ -27,7 +27,7 @@ export function lookupPlate(plate: string): PlateResult {
 		return { matched: false, provinceName: '', prefix: '', letter: '', detail: '', note: '未识别到省份简称（如 京、浙、粤）' }
 	}
 	const prefix = candidates[0]
-	const rest = raw.substr(prefix.length)
+	const rest = raw.substring(prefix.length)
 	let letter = ''
 	for (let i = 0; i < rest.length; i++) {
 		const ch = rest.charAt(i)
@@ -83,7 +83,7 @@ export function provinceIndexOf(prefix: string): number {
 export function shortCityName(city: string): string {
 	const at = city.indexOf('（')
 	if (at > 0) {
-		return city.substr(0, at)
+		return city.substring(0, at)
 	}
 	return city
 }

@@ -53,12 +53,12 @@
 	}
 
 	const onFatherChange = (event: UniPickerChangeEvent) => {
-		fatherIdx.value = parseInt(event.detail.value)
+		fatherIdx.value = event.detail.value as number
 		recalc()
 	}
 
 	const onMotherChange = (event: UniPickerChangeEvent) => {
-		motherIdx.value = parseInt(event.detail.value)
+		motherIdx.value = event.detail.value as number
 		recalc()
 	}
 </script>

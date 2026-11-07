@@ -145,11 +145,7 @@ export function filterOptions(catalog: CityOption[], cities: CityClock[]): CityO
 	return out
 }
 
-// 选择器上的显示文案：东京（JST, UTC+9）
-export function cityLabel(option: CityOption): string {
-	return option.name + '（' + option.code + ', ' + formatOffset(option.offset) + '）'
-}
-
+// 偏移文案：UTC+8 / UTC-5 / UTC+5:30 / UTC+5:45
 function pad2(num: number): string {
 	if (num < 10) {
 		return '0' + num
@@ -157,7 +153,6 @@ function pad2(num: number): string {
 	return '' + num
 }
 
-// 偏移文案：UTC+8 / UTC-5 / UTC+5:30 / UTC+5:45
 export function formatOffset(offset: number): string {
 	const sign = offset < 0 ? '-' : '+'
 	const abs = Math.abs(offset)
@@ -167,6 +162,11 @@ export function formatOffset(offset: number): string {
 		return 'UTC' + sign + hours.toString()
 	}
 	return 'UTC' + sign + hours.toString() + ':' + pad2(minutes)
+}
+
+// 选择器上的显示文案：东京（JST, UTC+9）
+export function cityLabel(option: CityOption): string {
+	return option.name + '（' + option.code + ', ' + formatOffset(option.offset) + '）'
 }
 
 // 时区缩写：自定义城市没填时显示「自定义」

@@ -67,7 +67,7 @@
 	}
 
 	function parseDate(s: string): number[] {
-		return [parseInt(s.substr(0, 4)), parseInt(s.substr(5, 2)), parseInt(s.substr(8, 2))]
+		return [parseInt(s.substring(0, 4)), parseInt(s.substring(5, 5 + 2)), parseInt(s.substring(8, 8 + 2))]
 	}
 
 	function isLeap(y: number): boolean {
@@ -109,12 +109,12 @@
 	}
 
 	const onDateChange = (event: UniPickerChangeEvent) => {
-		dateStr.value = event.detail.value
+		dateStr.value = (event.detail.value as string)
 		recalcDate()
 	}
 
 	const onYearInput = (event: UniInputEvent) => {
-		yearInput.value = event.detail.value
+		yearInput.value = (event.detail.value as string)
 		recalcYear()
 	}
 

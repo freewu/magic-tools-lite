@@ -79,6 +79,10 @@ export function defaultDraft(): HourlyDraft {
 }
 
 // 读取上次输入：缺失或字段越界时逐项回落到默认值
+function isPositive(value: number): boolean {
+	return isFinite(value) && value > 0
+}
+
 export function loadHourlyDraft(): HourlyDraft {
 	const draft = defaultDraft()
 	const raw = uni.getStorageSync(HOURLY_DRAFT_KEY)
@@ -248,10 +252,6 @@ export class HourlyRecord {
 	}
 }
 
-function isPositive(value: number): boolean {
-	return isFinite(value) && value > 0
-}
-
 // 历史列表的一行（纯展示数据，避免把类实例放进响应式状态）
 export type HistoryRow = {
 	// 时薪，如「¥ 42.35 / 小时」
@@ -298,6 +298,13 @@ export function saveHourlyHistory(records: HourlyRecord[]) {
 }
 
 // 记录保存时间 → 「MM-DD HH:mm」
+function pad2(value: number): string {
+	if (value < 10) {
+		return '0' + value.toString()
+	}
+	return value.toString()
+}
+
 export function formatSavedAt(savedAt: number): string {
 	if (!isFinite(savedAt) || savedAt <= 0) {
 		return ''
@@ -307,9 +314,3 @@ export function formatSavedAt(savedAt: number): string {
 		pad2(date.getMinutes())
 }
 
-function pad2(value: number): string {
-	if (value < 10) {
-		return '0' + value.toString()
-	}
-	return value.toString()
-}

@@ -41,7 +41,7 @@ export function convertCurrency(money: string): string {
 	} else {
 		const parts: string[] = money.split('.')
 		integerNum = parts[0]
-		decimalNum = parts[1].substr(0, 4)
+		decimalNum = parts[1].substring(0, 4)
 	}
 
 	// 输出
@@ -52,7 +52,7 @@ export function convertCurrency(money: string): string {
 		let zeroCount = 0
 		const intLen = integerNum.length
 		for (let i = 0; i < intLen; i++) {
-			const n = integerNum.substr(i, 1)
+			const n = integerNum.substring(i, i + 1)
 			const p = intLen - i - 1
 			const rem = p % 4
 			if (n == '0') {
@@ -76,7 +76,7 @@ export function convertCurrency(money: string): string {
 	if (decimalNum != '') {
 		const decLen = decimalNum.length
 		for (let i = 0; i < decLen; i++) {
-			const n = decimalNum.substr(i, 1)
+			const n = decimalNum.substring(i, i + 1)
 			if (n != '0') {
 				chineseStr += cnNums[parseInt(n, 10)] + cnDecUnits[i]
 			}

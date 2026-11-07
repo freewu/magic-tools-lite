@@ -28,7 +28,7 @@
 					<view class="row" v-for="(item, index) in dynasties" :key="index">
 						<view class="row-left">
 							<text class="row-name">{{ item.name }}</text>
-							<text class="row-sub">{{ fmtRange(item.startYear, item.endYear) }}</text>
+							<text class="row-sub">{{ rangeText(item.startYear, item.endYear) }}</text>
 						</view>
 						<text class="row-right">{{ item.capital }}</text>
 					</view>
@@ -44,6 +44,11 @@
 <script setup>
 	import AppMenu from '../../../components/app-menu.uvue'
 	import { findDynasty, getDynasties, getDynasty, fmtRange } from './lib.uts'
+
+	// 模板里不能直接调用 import 进来的函数，这里包一层
+	function rangeText(startYear: number, endYear: number): string {
+		return fmtRange(startYear, endYear)
+	}
 
 	const dynasties = getDynasties()
 
@@ -91,8 +96,14 @@
 	}
 
 	const onYearInput = (event: UniInputEvent) => {
-		let v = event.detail.value.replace(/[^0-9-]/g, '')
-		if ((v.match(/-/g) || []).length > 1) {
+		let v = (event.detail.value as string).replace(/[^0-9-]/g, '')
+		let dashes = 0
+		for (let i = 0; i < v.length; i++) {
+			if (v.substring(i, i + 1) == '-') {
+				dashes++
+			}
+		}
+		if (dashes > 1) {
 			v = v.replace(/-/g, '')
 		}
 		if (v.indexOf('-') > 0) {

@@ -93,7 +93,7 @@
 		let out = ''
 		let hasDot = false
 		for (let i = 0; i < raw.length; i++) {
-			const c = raw.substr(i, 1)
+			const c = raw.substring(i, i + 1)
 			if (c >= '0' && c <= '9') {
 				out += c
 			} else if (c == '.' && !hasDot && out.length > 0) {
@@ -102,21 +102,6 @@
 			}
 		}
 		return out
-	}
-
-	const onSalaryInput = (event: UniInputEvent) => {
-		salaryInput.value = sanitizeDecimal(event.detail.value)
-		recalc()
-	}
-
-	const onInsuranceInput = (event: UniInputEvent) => {
-		insuranceInput.value = sanitizeDecimal(event.detail.value)
-		recalc()
-	}
-
-	const onExtraInput = (event: UniInputEvent) => {
-		extraInput.value = sanitizeDecimal(event.detail.value)
-		recalc()
 	}
 
 	function fmtMoney(v: number): string {
@@ -129,7 +114,7 @@
 		let out = ''
 		let cnt = 0
 		for (let i = s.length - 1; i >= 0; i--) {
-			out = s.substr(i, 1) + out
+			out = s.substring(i, i + 1) + out
 			cnt++
 			if (cnt % 3 == 0 && i > 0) {
 				out = ',' + out
@@ -157,6 +142,22 @@
 		]
 		resultVisible.value = true
 	}
+
+	const onSalaryInput = (event: UniInputEvent) => {
+		salaryInput.value = sanitizeDecimal((event.detail.value as string))
+		recalc()
+	}
+
+	const onInsuranceInput = (event: UniInputEvent) => {
+		insuranceInput.value = sanitizeDecimal((event.detail.value as string))
+		recalc()
+	}
+
+	const onExtraInput = (event: UniInputEvent) => {
+		extraInput.value = sanitizeDecimal((event.detail.value as string))
+		recalc()
+	}
+
 </script>
 
 <style>

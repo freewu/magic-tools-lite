@@ -19,7 +19,7 @@ const WEIGHTS: number[] = [7, 9, 10, 5, 8, 4, 2, 1, 6, 3, 7, 9, 10, 5, 8, 4, 2]
 const CHECK_CHARS: string = '10X98765432'
 
 function provinceOf(regionCode: string): string {
-	const two = regionCode.substr(0, 2)
+	const two = regionCode.substring(0, 2)
 	for (let i = 0; i < PROVINCES.length; i++) {
 		const parts = PROVINCES[i].split(' ')
 		if (parts[0] == two) {
@@ -45,7 +45,7 @@ export function parseIdCard(id: string, ty: number, tm: number, td: number): IdC
 	let sum = 0
 	let allDigits = true
 	for (let i = 0; i < 17; i++) {
-		const ch = raw.charCodeAt(i)
+		const ch: number = raw.charCodeAt(i) ?? 0
 		if (ch < 48 || ch > 57) {
 			allDigits = false
 			break
@@ -59,11 +59,11 @@ export function parseIdCard(id: string, ty: number, tm: number, td: number): IdC
 	const expectChar = CHECK_CHARS.charAt(sum % 11)
 	const checksumOk = checkChar == expectChar
 
-	const regionRaw = raw.substr(0, 6)
-	const birthYear = parseInt(raw.substr(6, 4))
-	const birthMonth = parseInt(raw.substr(10, 2))
-	const birthDay = parseInt(raw.substr(12, 2))
-	const seq = parseInt(raw.substr(14, 3))
+	const regionRaw = raw.substring(0, 6)
+	const birthYear = parseInt(raw.substring(6, 6 + 4))
+	const birthMonth = parseInt(raw.substring(10, 10 + 2))
+	const birthDay = parseInt(raw.substring(12, 12 + 2))
+	const seq = parseInt(raw.substring(14, 14 + 3))
 	const gender = seq % 2 == 1 ? '男' : '女'
 	const province = provinceOf(regionRaw)
 

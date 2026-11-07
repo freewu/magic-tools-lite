@@ -69,9 +69,9 @@ export function calcSafePeriod(lmpY: number, lmpM: number, lmpD: number, cycle: 
 	const safe2Start = addDays(dangerEnd[0], dangerEnd[1], dangerEnd[2], 1)
 	const safe2End = addDays(next[0], next[1], next[2], -1)
 
-	let menses = rng([lmpY, lmpM, lmpD], mensesEnd)
 	// 格式化区间
 	const rng = (a: number[], b: number[]): string => fmtMD(a) + ' ~ ' + fmtMD(b)
+	const menses = rng([lmpY, lmpM, lmpD], mensesEnd)
 	let s1 = ''
 	if (daysFrom1900(safe1Start[0], safe1Start[1], safe1Start[2]) <= daysFrom1900(safe1End[0], safe1End[1], safe1End[2])) {
 		s1 = rng(safe1Start, safe1End)

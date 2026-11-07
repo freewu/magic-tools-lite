@@ -236,17 +236,6 @@
 		return amount
 	}
 
-	function rebuildRows() {
-		const amount = parseAmount()
-		if (amount == null) {
-			hasAmount.value = false
-			amountText.value = ''
-			resultRows.value = []
-			return
-		}
-		renderRows(fromUnit(), amount)
-	}
-
 	// amount 已确认有效，这里把每个单位的结果换算出来
 	function renderRows(unit: MeasureUnit, amount: number) {
 		hasAmount.value = true
@@ -266,6 +255,17 @@
 			rows.push({ label: target.label, symbol: target.symbol, text: text, highlight: target.id == unit.id })
 		}
 		resultRows.value = rows
+	}
+
+	function rebuildRows() {
+		const amount = parseAmount()
+		if (amount == null) {
+			hasAmount.value = false
+			amountText.value = ''
+			resultRows.value = []
+			return
+		}
+		renderRows(fromUnit(), amount)
 	}
 
 	// 切换单位表（页面创建时先调一次，onLoad 再按 ?id= 确认真实类型）
@@ -329,7 +329,7 @@
 		let out = ''
 		let hasDot = false
 		for (let i = 0; i < raw.length; i++) {
-			const c = raw.substr(i, 1)
+			const c = raw.substring(i, i + 1)
 			if (c >= '0' && c <= '9') {
 				out += c
 			} else if (c == '-' && out.length == 0) {
@@ -343,7 +343,7 @@
 	}
 
 	function onValueInput(event: UniInputEvent) {
-		valueInput.value = sanitizeDecimal(event.detail.value)
+		valueInput.value = sanitizeDecimal((event.detail.value as string))
 		rebuildRows()
 	}
 

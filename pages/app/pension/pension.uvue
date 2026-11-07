@@ -88,8 +88,8 @@
 		let int = parts[0]
 		let out = ''
 		while (int.length > 3) {
-			out = ',' + int.substr(int.length - 3) + out
-			int = int.substr(0, int.length - 3)
+			out = ',' + int.substring(int.length - 3) + out
+			int = int.substring(0, int.length - 3)
 		}
 		return int + out + '.' + parts[1]
 	}
@@ -122,27 +122,27 @@
 	}
 
 	const onBaseInput = (event: UniInputEvent) => {
-		baseInput.value = event.detail.value
+		baseInput.value = (event.detail.value as string)
 		recalc()
 	}
 
 	const onIndexInput = (event: UniInputEvent) => {
-		indexInput.value = event.detail.value
+		indexInput.value = (event.detail.value as string)
 		recalc()
 	}
 
 	const onYearsInput = (event: UniInputEvent) => {
-		yearsInput.value = event.detail.value
+		yearsInput.value = (event.detail.value as string)
 		recalc()
 	}
 
 	const onAgeChange = (event: UniPickerChangeEvent) => {
-		ageIndex.value = parseInt(event.detail.value)
+		ageIndex.value = event.detail.value as number
 		recalc()
 	}
 
 	const onAccountInput = (event: UniInputEvent) => {
-		accountInput.value = event.detail.value
+		accountInput.value = (event.detail.value as string)
 		recalc()
 	}
 </script>

@@ -119,7 +119,7 @@
 	}
 
 	const onShowSamplesChange = (event: UniSwitchChangeEvent) => {
-		prefs.showSamples = event.detail.value
+		prefs.showSamples = (event.detail.value as boolean)
 		savePrefs(prefs)
 	}
 
@@ -131,16 +131,16 @@
 		refreshBlocks()
 	}
 
-	const onBlockSystemChange = (index: number, event: UniPickerChangeEvent) => {
-		afterEdit(setBlockSystem(prefs, index, event.detail.value as number))
+	const onBlockSystemChange = (index: number, event: any) => {
+		afterEdit(setBlockSystem(prefs, index, (event as UniPickerChangeEvent).detail.value as number))
 	}
 
-	const onBlockUnitChange = (index: number, event: UniPickerChangeEvent) => {
-		afterEdit(setBlockUnit(prefs, index, event.detail.value as number))
+	const onBlockUnitChange = (index: number, event: any) => {
+		afterEdit(setBlockUnit(prefs, index, (event as UniPickerChangeEvent).detail.value as number))
 	}
 
-	const onBlockTabChange = (index: number, event: UniPickerChangeEvent) => {
-		afterEdit(setBlockTabSystem(prefs, index, event.detail.value as number))
+	const onBlockTabChange = (index: number, event: any) => {
+		afterEdit(setBlockTabSystem(prefs, index, (event as UniPickerChangeEvent).detail.value as number))
 	}
 
 	refreshBlocks()

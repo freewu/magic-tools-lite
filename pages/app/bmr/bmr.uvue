@@ -154,7 +154,7 @@
 		let out = ''
 		let hasDot = false
 		for (let i = 0; i < raw.length; i++) {
-			const c = raw.substr(i, 1)
+			const c = raw.substring(i, i + 1)
 			if (c >= '0' && c <= '9') {
 				out += c
 			} else if (c == '.' && !hasDot && out.length > 0) {
@@ -168,29 +168,12 @@
 	function sanitizeInteger(raw: string): string {
 		let out = ''
 		for (let i = 0; i < raw.length; i++) {
-			const c = raw.substr(i, 1)
+			const c = raw.substring(i, i + 1)
 			if (c >= '0' && c <= '9') {
 				out += c
 			}
 		}
 		return out
-	}
-
-	function recalc() {
-		const age = parseInput(ageInput.value)
-		const height = parseInput(heightInput.value)
-		const weight = parseInput(weightInput.value)
-		const result = calculateBmr(BMR_GENDERS[genderIndex.value].code, age, height, weight,
-			BMR_ACTIVITIES[activityIndex.value].code)
-		if (result == null) {
-			hasResult.value = false
-			bmrText.value = ''
-			tdeeText.value = ''
-			activityText.value = ''
-			tdeeRows.value = []
-			return
-		}
-		renderResult(result)
 	}
 
 	// result 已确认有效，这里只做展示映射
@@ -212,6 +195,23 @@
 		tdeeRows.value = rows
 	}
 
+	function recalc() {
+		const age = parseInput(ageInput.value)
+		const height = parseInput(heightInput.value)
+		const weight = parseInput(weightInput.value)
+		const result = calculateBmr(BMR_GENDERS[genderIndex.value].code, age, height, weight,
+			BMR_ACTIVITIES[activityIndex.value].code)
+		if (result == null) {
+			hasResult.value = false
+			bmrText.value = ''
+			tdeeText.value = ''
+			activityText.value = ''
+			tdeeRows.value = []
+			return
+		}
+		renderResult(result)
+	}
+
 	// 选中的性别只加蓝色边框 + 浅蓝底，文字改用主题蓝（不再白字看不见）
 	function genderStyle(index: number): string {
 		if (index == genderIndex.value) {
@@ -227,19 +227,19 @@
 	}
 
 	function onAgeInput(event: UniInputEvent) {
-		ageInput.value = sanitizeInteger(event.detail.value)
+		ageInput.value = sanitizeInteger((event.detail.value as string))
 		persist()
 		recalc()
 	}
 
 	function onHeightInput(event: UniInputEvent) {
-		heightInput.value = sanitizeDecimal(event.detail.value)
+		heightInput.value = sanitizeDecimal((event.detail.value as string))
 		persist()
 		recalc()
 	}
 
 	function onWeightInput(event: UniInputEvent) {
-		weightInput.value = sanitizeDecimal(event.detail.value)
+		weightInput.value = sanitizeDecimal((event.detail.value as string))
 		persist()
 		recalc()
 	}

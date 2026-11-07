@@ -50,7 +50,7 @@
 	}
 
 	function recalc() {
-		const p = [parseInt(lmpStr.value.substr(0, 4)), parseInt(lmpStr.value.substr(5, 2)), parseInt(lmpStr.value.substr(8, 2))]
+		const p = [parseInt(lmpStr.value.substring(0, 4)), parseInt(lmpStr.value.substring(5, 5 + 2)), parseInt(lmpStr.value.substring(8, 8 + 2))]
 		const t = new Date()
 		const r = calcDueDate(p[0], p[1], p[2], t.getFullYear(), t.getMonth() + 1, t.getDate())
 		dueDate.value = r.dueDate
@@ -65,7 +65,7 @@
 	}
 
 	const onLmpChange = (event: UniPickerChangeEvent) => {
-		lmpStr.value = event.detail.value
+		lmpStr.value = (event.detail.value as string)
 		recalc()
 	}
 

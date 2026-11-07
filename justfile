@@ -73,6 +73,21 @@ run-web browser="Built": _ready
 [group('运行 / 调试')]
 run-android: (launch "app-android")
 
+# 打包安装到本机 Android 真机 / 模拟器并进入调试（自动选唯一设备；deviceId 可指定）
+[group('运行 / 调试')]
+debug-android deviceId="" *args: _ready
+	@bash scripts/hbx-debug.sh "{{ hbx }}" app-android "{{ project_win }}" "{{ deviceId }}" {{ args }}
+
+# 打包安装到本机 HarmonyOS 真机 / 模拟器并进入调试
+[group('运行 / 调试')]
+debug-harmony deviceId="" *args: _ready-harmony
+	@bash scripts/hbx-debug.sh "{{ hbx }}" app-harmony "{{ project_win }}" "{{ deviceId }}" {{ args }}
+
+# 打包安装到本机 iOS 真机 / 模拟器并进入调试（模拟器请加 -- --iosTarget simulator）
+[group('运行 / 调试')]
+debug-ios deviceId="" *args: _ready
+	@bash scripts/hbx-debug.sh "{{ hbx }}" app-ios "{{ project_win }}" "{{ deviceId }}" {{ args }}
+
 # 运行到 HarmonyOS
 [group('运行 / 调试')]
 run-harmony: _ready-harmony (launch "app-harmony")
