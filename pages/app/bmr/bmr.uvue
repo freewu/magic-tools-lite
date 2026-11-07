@@ -78,17 +78,18 @@
 
 <script setup>
 	import AppMenu from '../../../components/app-menu.uvue'
-	import { BMR_ACTIVITIES, BMR_GENDERS, ActivityLevel, BmrResult, TdeeRow, calculateBmr } from './lib.uts'
+	import { BMR_ACTIVITIES, BMR_GENDERS, ActivityLevel, BmrDraft, BmrResult, TdeeRow, calculateBmr, loadBmrDraft,
+		saveBmrDraft } from './lib.uts'
 	import { formatFixed } from '../../../common/format.uts'
 
 	let genderLabels = ref<string[]>([])
 	let genderIndex = ref(0)
 	let activityLabels = ref<string[]>([])
 	let activityIndex = ref(1)
-	// 默认填一组常见数值，打开即可看到结果
-	let ageInput = ref('30')
-	let heightInput = ref('175')
-	let weightInput = ref('70')
+	// 输入框内容；首次打开用默认值，之后用上次保存的输入
+	let ageInput = ref('')
+	let heightInput = ref('')
+	let weightInput = ref('')
 	let hasResult = ref(false)
 	let bmrText = ref('')
 	let tdeeText = ref('')
@@ -107,6 +108,39 @@
 			aLabels.push(BMR_ACTIVITIES[i].label)
 		}
 		activityLabels.value = aLabels
+	}
+
+	// 把上次输入套回界面：性别 / 活动按 code 回查下标，越界的 code 用默认值
+	function applyDraft(draft: BmrDraft) {
+		let gIndex = 0
+		for (let i = 0; i < BMR_GENDERS.length; i++) {
+			if (BMR_GENDERS[i].code == draft.genderCode) {
+				gIndex = i
+			}
+		}
+		genderIndex.value = gIndex
+		let aIndex = 0
+		for (let i = 0; i < BMR_ACTIVITIES.length; i++) {
+			if (BMR_ACTIVITIES[i].code == draft.activityCode) {
+				aIndex = i
+			}
+		}
+		activityIndex.value = aIndex
+		ageInput.value = draft.ageText
+		heightInput.value = draft.heightText
+		weightInput.value = draft.weightText
+	}
+
+	// 每次改动都存一份，下次打开直接回显
+	function persist() {
+		const draft: BmrDraft = {
+			genderCode: BMR_GENDERS[genderIndex.value].code,
+			ageText: ageInput.value,
+			heightText: heightInput.value,
+			weightText: weightInput.value,
+			activityCode: BMR_ACTIVITIES[activityIndex.value].code
+		}
+		saveBmrDraft(draft)
 	}
 
 	function parseInput(text: string): number {
@@ -188,30 +222,36 @@
 
 	function selectGender(index: number) {
 		genderIndex.value = index
+		persist()
 		recalc()
 	}
 
 	function onAgeInput(event: UniInputEvent) {
 		ageInput.value = sanitizeInteger(event.detail.value)
+		persist()
 		recalc()
 	}
 
 	function onHeightInput(event: UniInputEvent) {
 		heightInput.value = sanitizeDecimal(event.detail.value)
+		persist()
 		recalc()
 	}
 
 	function onWeightInput(event: UniInputEvent) {
 		weightInput.value = sanitizeDecimal(event.detail.value)
+		persist()
 		recalc()
 	}
 
 	function onActivityChange(event: UniPickerChangeEvent) {
 		activityIndex.value = event.detail.value as number
+		persist()
 		recalc()
 	}
 
 	initOptions()
+	applyDraft(loadBmrDraft())
 	recalc()
 </script>
 

@@ -159,3 +159,82 @@ export function calculateBmr(genderCode: string, age: number, height: number, we
 	}
 	return new BmrResult(bmr, genderCode, years, cm, weightKg, activityCode)
 }
+
+// ---------------------------------------------------------------- 上次输入
+
+// 存储键：与其它工具一致，单独一个键
+const BMR_DRAFT_KEY = 'bmr-draft'
+
+// 首次打开时的默认值（男 / 30 岁 / 175cm / 70kg / 轻度活动）
+export const DEFAULT_AGE_TEXT = '30'
+export const DEFAULT_HEIGHT_TEXT = '175'
+export const DEFAULT_WEIGHT_TEXT = '70'
+export const DEFAULT_GENDER_CODE = 'male'
+export const DEFAULT_ACTIVITY_CODE = 'light'
+
+// 页面输入的一份快照
+export type BmrDraft = {
+	genderCode: string
+	// 输入框原文，原样存回去，避免 1.75 被改写成 1.750
+	ageText: string
+	heightText: string
+	weightText: string
+	activityCode: string
+}
+
+export function defaultBmrDraft(): BmrDraft {
+	return {
+		genderCode: DEFAULT_GENDER_CODE,
+		ageText: DEFAULT_AGE_TEXT,
+		heightText: DEFAULT_HEIGHT_TEXT,
+		weightText: DEFAULT_WEIGHT_TEXT,
+		activityCode: DEFAULT_ACTIVITY_CODE
+	}
+}
+
+// 读取上次输入：缺失或字段非法时逐项回落到默认值
+export function loadBmrDraft(): BmrDraft {
+	const draft = defaultBmrDraft()
+	const raw = uni.getStorageSync(BMR_DRAFT_KEY)
+	if (raw == null) {
+		return draft
+	}
+	const text = raw as string
+	if (text == '') {
+		return draft
+	}
+	const parts = text.split(',')
+	if (parts.length < 5) {
+		return draft
+	}
+	if (genderByCode(parts[0]) != null) {
+		draft.genderCode = parts[0]
+	}
+	if (isValidNumberText(parts[1])) {
+		draft.ageText = parts[1]
+	}
+	if (isValidNumberText(parts[2])) {
+		draft.heightText = parts[2]
+	}
+	if (isValidNumberText(parts[3])) {
+		draft.weightText = parts[3]
+	}
+	if (activityByCode(parts[4]) != null) {
+		draft.activityCode = parts[4]
+	}
+	return draft
+}
+
+// 存成逗号串：性别,年龄,身高,体重,活动
+export function saveBmrDraft(draft: BmrDraft) {
+	uni.setStorageSync(BMR_DRAFT_KEY, draft.genderCode + ',' + draft.ageText + ',' + draft.heightText + ',' + draft.weightText + ',' + draft.activityCode)
+}
+
+// 输入框原文是否是一个可用的正数
+function isValidNumberText(text: string): boolean {
+	if (text == '') {
+		return false
+	}
+	const value = parseFloat(text)
+	return isFinite(value) && value > 0
+}
