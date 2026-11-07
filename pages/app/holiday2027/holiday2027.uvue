@@ -121,9 +121,15 @@
 		const list = monthBlocksOf(HOLIDAY_YEAR, m)
 		blocks.value = list
 		multiMonth.value = list.length > 1
-		// 跨月假期的标题带上起止月份，如「2027 年 1 月 ~ 2 月」
+		// 跨月（含调休上班日跨月）的标题带上起止月份，如「2027 年 1 月 ~ 2 月」
 		if (list.length > 1) {
-			monthTitle.value = list[0].year + ' 年 ' + list[0].month + ' 月 ~ ' + list[list.length - 1].month + ' 月'
+			const first = list[0]
+			const last = list[list.length - 1]
+			if (first.year != last.year) {
+				monthTitle.value = first.year + ' 年 ' + first.month + ' 月 ~ ' + last.year + ' 年 ' + last.month + ' 月'
+			} else {
+				monthTitle.value = first.year + ' 年 ' + first.month + ' 月 ~ ' + last.month + ' 月'
+			}
 		} else {
 			monthTitle.value = list[0].year + ' 年 ' + list[0].month + ' 月'
 		}

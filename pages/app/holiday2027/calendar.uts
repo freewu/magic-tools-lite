@@ -208,16 +208,48 @@ export function monthBlockOf(year: number, month: number): MonthBlock {
 	}
 }
 
-// 该月要展示的月历区块：普通月份 1 块；跨月假期展示起止两个月的卡片
+// 某节日涉及到的（年, 月）：放假区间本身可能跨月，调休上班日也可能落在别的月份
+// 例如 2027 春节放假 2/5~2/13、调休上班 1/31 与 2/14，就涉及 1 月和 2 月
+export function planMonthKeys(plan: HolidayPlan): number[] {
+	const raw: number[] = []
+	let y = yearOf(plan.start)
+	let m = monthOf(plan.start)
+	const endY = yearOf(plan.end)
+	const endM = monthOf(plan.end)
+	while (y < endY || (y == endY && m <= endM)) {
+		raw.push(y * 100 + m)
+		m = m + 1
+		if (m > 12) {
+			m = 1
+			y = y + 1
+		}
+	}
+	for (let k = 0; k < plan.workdays.length; k++) {
+		const date = plan.workdays[k]
+		raw.push(yearOf(date) * 100 + monthOf(date))
+	}
+	// 去重后按年月升序
+	const keys: number[] = []
+	for (let i = 0; i < raw.length; i++) {
+		if (keys.indexOf(raw[i]) < 0) {
+			keys.push(raw[i])
+		}
+	}
+	keys.sort((a: number, b: number): number => a - b)
+	return keys
+}
+
+// 该月要展示的月历区块：普通月份 1 块；跨月（含调休上班日跨月）时展示涉及的每个月
 export function monthBlocksOf(year: number, month: number): MonthBlock[] {
 	const blocks: MonthBlock[] = []
 	const plan = planCovering(month)
 	if (plan != null) {
-		const startMonth = monthOf(plan.start)
-		const endMonth = monthOf(plan.end)
-		if (startMonth != endMonth) {
-			blocks.push(monthBlockOf(yearOf(plan.start), startMonth))
-			blocks.push(monthBlockOf(yearOf(plan.end), endMonth))
+		const keys = planMonthKeys(plan)
+		if (keys.length > 1) {
+			for (let i = 0; i < keys.length; i++) {
+				const key = keys[i]
+				blocks.push(monthBlockOf(Math.floor(key / 100), key % 100))
+			}
 			return blocks
 		}
 	}
