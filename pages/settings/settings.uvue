@@ -27,50 +27,49 @@
 				<text class="field-tip">打开“BMI 计算”时会自动使用这里选择的默认单位</text>
 			</view>
 
-			<!-- 单位换算默认值：每种换算类型单独保存 -->
+			<!-- 单位换算：每种换算类型各占一块，全部展开 -->
 			<view class="card">
 				<text class="card-title">单位换算</text>
 				<view class="field-row">
 					<text class="field-label">显示常见参照物</text>
 					<switch :checked="showSamples" color="#007AFF" @change="onShowSamplesChange" />
 				</view>
-				<view class="field-row">
-					<text class="field-label">换算类型</text>
-					<picker mode="selector" :range="catalogNames" :value="catalogIndex" @change="onCatalogChange">
-						<view class="picker-box">
-							<text class="picker-text">{{ catalogNames[catalogIndex] }}</text>
-							<text class="picker-arrow">▾</text>
-						</view>
-					</picker>
+
+				<view class="block" v-for="(block, index) in blocks" :key="block.catalogId">
+					<text class="block-title">{{ block.title }}</text>
+					<view class="field-row" v-if="block.systems.length > 1">
+						<text class="field-label">默认展示体系</text>
+						<picker mode="selector" :range="block.systems" :value="block.systemIndex"
+							@change="onBlockSystemChange(index, $event)">
+							<view class="picker-box">
+								<text class="picker-text">{{ block.systems[block.systemIndex] }}</text>
+								<text class="picker-arrow">▾</text>
+							</view>
+						</picker>
+					</view>
+					<view class="field-row">
+						<text class="field-label">默认展示单位</text>
+						<picker mode="selector" :range="block.units" :value="block.unitIndex"
+							@change="onBlockUnitChange(index, $event)">
+							<view class="picker-box">
+								<text class="picker-text">{{ block.units[block.unitIndex] }}</text>
+								<text class="picker-arrow">▾</text>
+							</view>
+						</picker>
+					</view>
+					<view class="field-row" v-if="block.systems.length > 1">
+						<text class="field-label">默认换算结果体系</text>
+						<picker mode="selector" :range="block.systems" :value="block.tabIndex"
+							@change="onBlockTabChange(index, $event)">
+							<view class="picker-box">
+								<text class="picker-text">{{ block.systems[block.tabIndex] }}</text>
+								<text class="picker-arrow">▾</text>
+							</view>
+						</picker>
+					</view>
 				</view>
-				<view class="field-row" v-if="splitsBySystem">
-					<text class="field-label">默认展示体系</text>
-					<picker mode="selector" :range="systemTexts" :value="systemIndex" @change="onSystemChange">
-						<view class="picker-box">
-							<text class="picker-text">{{ systemTexts[systemIndex] }}</text>
-							<text class="picker-arrow">▾</text>
-						</view>
-					</picker>
-				</view>
-				<view class="field-row">
-					<text class="field-label">默认展示单位</text>
-					<picker mode="selector" :range="unitTexts" :value="unitIndex" @change="onUnitChange">
-						<view class="picker-box">
-							<text class="picker-text">{{ unitTexts[unitIndex] }}</text>
-							<text class="picker-arrow">▾</text>
-						</view>
-					</picker>
-				</view>
-				<view class="field-row" v-if="splitsBySystem">
-					<text class="field-label">默认换算结果体系</text>
-					<picker mode="selector" :range="systemTexts" :value="tabSystemIndex" @change="onTabSystemChange">
-						<view class="picker-box">
-							<text class="picker-text">{{ systemTexts[tabSystemIndex] }}</text>
-							<text class="picker-arrow">▾</text>
-						</view>
-					</picker>
-				</view>
-				<text class="field-tip">每种换算类型（长度 / 面积 / 容量 / 重量 / 温度 / 热量 / 压力 / 速度）单独保存默认体系与单位，打开对应页面时按其初始化；“显示常见参照物”关闭后所有换算页都不再显示常见参照物卡片</text>
+
+				<text class="field-tip">每种换算类型单独保存默认体系与单位，打开对应页面时按其初始化；“显示常见参照物”关闭后所有换算页都不再显示常见参照物卡片</text>
 			</view>
 		</view>
 	</scroll-view>
@@ -90,9 +89,8 @@
 		setDefaultLengthUnit,
 		setDefaultWeightUnit
 	} from '../app/bmi/lib.uts'
-	import { MeasureCatalog, MeasureUnit, systemLabelOf } from '../app/convert/catalog.uts'
-	import { CONVERT_CATALOGS } from '../app/convert/catalogs.uts'
-	import { CatalogPrefEntry, ConvertPrefs, findEntry, loadPrefs, putEntry, savePrefs } from '../app/convert/prefs.uts'
+	import { ConvertPrefs, loadPrefs, savePrefs } from '../app/convert/prefs.uts'
+	import { ConvertBlock, buildBlocks, setBlockSystem, setBlockTabSystem, setBlockUnit } from '../app/convert/blocks.uts'
 
 	let weightUnitIndex = ref(unitValueIndex(weightUnitValues, getDefaultWeightUnit()))
 	let lengthUnitIndex = ref(unitValueIndex(lengthUnitValues, getDefaultLengthUnit()))
@@ -109,145 +107,43 @@
 		setDefaultLengthUnit(lengthUnitValues[index])
 	}
 
-	// ---- 单位换算：显示常见参照物 + 每种类型的默认体系 / 单位 / 结果体系 ----
+	// ---- 单位换算：显示常见参照物 + 每种换算类型各自的默认体系 / 单位 / 结果体系 ----
 
 	let prefs: ConvertPrefs = loadPrefs()
-
 	let showSamples = ref(prefs.showSamples)
-	// 换算类型（长度 / 面积 / …）
-	let catalogNames = ref<string[]>([])
-	let catalogIndex = ref(0)
-	// 该类型是否按体系分组（温度、热量、压力不分）
-	let splitsBySystem = ref(false)
-	// 体系名（公制 / 英制 / 市制），两个体系选择器共用
-	let systemTexts = ref<string[]>([])
-	let systemIndex = ref(0)
-	let unitTexts = ref<string[]>([])
-	let unitIds = ref<string[]>([])
-	let unitIndex = ref(0)
-	let tabSystemIndex = ref(0)
+	// 每种换算类型一块，全部展开
+	let blocks = ref<ConvertBlock[]>([])
 
-	function currentCatalog(): MeasureCatalog {
-		return CONVERT_CATALOGS[catalogIndex.value]
-	}
-
-	function systemIndexOf(catalog: MeasureCatalog, systemId: string): number {
-		for (let i = 0; i < catalog.systems.length; i++) {
-			if (catalog.systems[i] == systemId) {
-				return i
-			}
-		}
-		return 0
-	}
-
-	// 当前换算类型的设置；还没有记录时按该类型自己的默认单位建一条
-	function currentEntry(): CatalogPrefEntry {
-		const catalog = currentCatalog()
-		const found = findEntry(prefs, catalog.id)
-		if (found != null) {
-			return found
-		}
-		const unit = catalog.defaultUnit()
-		const entry: CatalogPrefEntry = {
-			catalogId: catalog.id,
-			systemId: unit.system,
-			unitId: unit.id,
-			tabSystemId: unit.system
-		}
-		putEntry(prefs, entry)
-		return entry
-	}
-
-	// 按当前体系重建单位选项；preserveUnitId 为 false 时选第一个
-	function refreshUnitOptions(preserveUnitId: boolean) {
-		const catalog = currentCatalog()
-		const entry = currentEntry()
-		const list: MeasureUnit[] = catalog.unitsOf(catalog.systems[systemIndex.value])
-		const texts: string[] = []
-		const ids: string[] = []
-		let index = 0
-		for (let i = 0; i < list.length; i++) {
-			const unit = list[i]
-			texts.push(unit.label + '（' + unit.symbol + '）')
-			ids.push(unit.id)
-			if (preserveUnitId && unit.id == entry.unitId) {
-				index = i
-			}
-		}
-		unitTexts.value = texts
-		unitIds.value = ids
-		unitIndex.value = index
-		if (index < ids.length) {
-			entry.unitId = ids[index]
-		}
-	}
-
-	// 切换换算类型或重新进入时刷新全部选项
-	function refreshAll() {
-		const catalog = currentCatalog()
-		splitsBySystem.value = catalog.splitsBySystem()
-		const texts: string[] = []
-		for (let i = 0; i < catalog.systems.length; i++) {
-			texts.push(systemLabelOf(catalog.systems[i]))
-		}
-		systemTexts.value = texts
-		const entry = currentEntry()
-		systemIndex.value = systemIndexOf(catalog, entry.systemId)
-		tabSystemIndex.value = systemIndexOf(catalog, entry.tabSystemId)
-		refreshUnitOptions(true)
-	}
-
-	function initConvertPrefs() {
-		const names: string[] = []
-		for (let i = 0; i < CONVERT_CATALOGS.length; i++) {
-			names.push(CONVERT_CATALOGS[i].name + '换算')
-		}
-		catalogNames.value = names
-		showSamples.value = prefs.showSamples
-		refreshAll()
+	function refreshBlocks() {
+		blocks.value = buildBlocks(prefs)
 	}
 
 	const onShowSamplesChange = (event: UniSwitchChangeEvent) => {
 		prefs.showSamples = event.detail.value
-		showSamples.value = event.detail.value
 		savePrefs(prefs)
 	}
 
-	const onCatalogChange = (event: UniPickerChangeEvent) => {
-		const index = event.detail.value as number
-		if (index < 0 || index >= CONVERT_CATALOGS.length) {
+	function afterEdit(ok: boolean) {
+		if (!ok) {
 			return
 		}
-		catalogIndex.value = index
-		refreshAll()
 		savePrefs(prefs)
+		refreshBlocks()
 	}
 
-	// 改体系时单位重置为该体系第一个
-	const onSystemChange = (event: UniPickerChangeEvent) => {
-		systemIndex.value = event.detail.value as number
-		const entry = currentEntry()
-		entry.systemId = currentCatalog().systems[systemIndex.value]
-		refreshUnitOptions(false)
-		savePrefs(prefs)
+	const onBlockSystemChange = (index: number, event: UniPickerChangeEvent) => {
+		afterEdit(setBlockSystem(prefs, index, event.detail.value as number))
 	}
 
-	const onUnitChange = (event: UniPickerChangeEvent) => {
-		const index = event.detail.value as number
-		unitIndex.value = index
-		if (index < unitIds.value.length) {
-			currentEntry().unitId = unitIds.value[index]
-		}
-		savePrefs(prefs)
+	const onBlockUnitChange = (index: number, event: UniPickerChangeEvent) => {
+		afterEdit(setBlockUnit(prefs, index, event.detail.value as number))
 	}
 
-	const onTabSystemChange = (event: UniPickerChangeEvent) => {
-		tabSystemIndex.value = event.detail.value as number
-		currentEntry().tabSystemId = currentCatalog().systems[tabSystemIndex.value]
-		savePrefs(prefs)
+	const onBlockTabChange = (index: number, event: UniPickerChangeEvent) => {
+		afterEdit(setBlockTabSystem(prefs, index, event.detail.value as number))
 	}
 
-	initConvertPrefs()
+	refreshBlocks()
 </script>
 
 <style>
@@ -272,6 +168,23 @@
 		font-weight: bold;
 		color: #333333;
 		margin-bottom: 24rpx;
+	}
+
+	/* 每种换算类型一块，用细分隔线 + 小标题隔开 */
+	.block {
+		margin-top: 8rpx;
+	}
+
+	.block-title {
+		display: block;
+		font-size: 26rpx;
+		font-weight: bold;
+		color: #333333;
+		margin-top: 16rpx;
+		padding-top: 20rpx;
+		border-top-width: 1rpx;
+		border-top-style: solid;
+		border-top-color: #F0F0F0;
 	}
 
 	.field-row {

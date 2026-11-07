@@ -172,6 +172,59 @@ export function planInMonth(month: number): HolidayPlan | null {
 	return null
 }
 
+// 与该月有交集的节日：跨月假期（如 12/31 ~ 1/2）在两个月里都算
+// 同年内比较月号；跨年（起始月 > 结束月）时用「月号 >= 起始 或 <= 结束」判定
+export function planCovering(month: number): HolidayPlan | null {
+	for (let i = 0; i < holidays.length; i++) {
+		const plan = holidays[i]
+		const startMonth = monthOf(plan.start)
+		const endMonth = monthOf(plan.end)
+		if (startMonth <= endMonth) {
+			if (month >= startMonth && month <= endMonth) {
+				return plan
+			}
+		} else if (month >= startMonth || month <= endMonth) {
+			return plan
+		}
+	}
+	return null
+}
+
+// 月历区块（一屏可能同时展示两个月）
+export type MonthBlock = {
+	year: number
+	month: number
+	// 区块小标题，如「1 月」
+	title: string
+	cells: DayCell[]
+}
+
+export function monthBlockOf(year: number, month: number): MonthBlock {
+	return {
+		year: year,
+		month: month,
+		title: month + ' 月',
+		cells: buildMonthCells(year, month)
+	}
+}
+
+// 该月要展示的月历区块：普通月份 1 块；跨月假期展示起止两个月的卡片
+export function monthBlocksOf(year: number, month: number): MonthBlock[] {
+	const blocks: MonthBlock[] = []
+	const plan = planCovering(month)
+	if (plan != null) {
+		const startMonth = monthOf(plan.start)
+		const endMonth = monthOf(plan.end)
+		if (startMonth != endMonth) {
+			blocks.push(monthBlockOf(yearOf(plan.start), startMonth))
+			blocks.push(monthBlockOf(yearOf(plan.end), endMonth))
+			return blocks
+		}
+	}
+	blocks.push(monthBlockOf(year, month))
+	return blocks
+}
+
 // 今天（YYYY-MM-DD），打开页面时用来定位默认选中的节日
 export function todayKey(): string {
 	const d = new Date()
@@ -198,7 +251,14 @@ export function nearestPlanIndex(today: string): number {
 export function crossWorkdayNote(month: number): string {
 	for (let i = 0; i < holidays.length; i++) {
 		const plan = holidays[i]
-		if (monthOf(plan.start) == month) {
+		// 本月就是该节日的展示范围（含跨月假期的另一半）时，调休已在详情卡里说过
+		const startMonth = monthOf(plan.start)
+		const endMonth = monthOf(plan.end)
+		if (startMonth <= endMonth) {
+			if (month >= startMonth && month <= endMonth) {
+				continue
+			}
+		} else if (month >= startMonth || month <= endMonth) {
 			continue
 		}
 		let days = ''

@@ -63,7 +63,7 @@
 │       ├── blood-type        # 血型遗传（lib.uts）
 │       ├── plate-city        # 车牌城市（lib.uts / data.uts）
 │       ├── id-card           # 身份证号码解析（lib.uts）
-│       ├── convert           # 单位换算（catalog.uts 数据模型 / catalogs.uts 8 套数据 / prefs.uts 按类型保存的偏好 / convert.uvue 通用页）
+│       ├── convert           # 单位换算（catalog.uts 数据模型 / catalogs.uts 8 套数据 / prefs.uts 按类型保存的偏好 / blocks.uts 设置页分块数据 / convert.uvue 通用页）
 │       ├── bmr               # 基础代谢（lib.uts）
 │       ├── hourly            # 时薪计算（lib.uts，默认月薪 10000 / 记住上次输入 / 本地历史记录）
 │       └── qrcode            # 二维码生成（lib.uts：字节模式编码 / Reed-Solomon / 掩码优化）
