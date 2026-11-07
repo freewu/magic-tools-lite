@@ -50,7 +50,10 @@ export function entryFor(prefs: ConvertPrefs, catalog: MeasureCatalog): CatalogP
 function blockOf(prefs: ConvertPrefs, catalog: MeasureCatalog): ConvertBlock {
 	const entry = entryFor(prefs, catalog)
 	const systemIndex = systemIndexOf(catalog, entry.systemId)
-	const list: MeasureUnit[] = catalog.unitsOf(catalog.systems[systemIndex])
+	// 不分体系的换算（如温度）一次列出全部单位
+	const list: MeasureUnit[] = catalog.splitsBySystem()
+		? catalog.unitsOf(catalog.systems[systemIndex])
+		: catalog.units
 	const units: string[] = []
 	const unitIds: string[] = []
 	let unitIndex = 0
@@ -111,7 +114,9 @@ export function setBlockUnit(prefs: ConvertPrefs, catalogIndex: number, pickInde
 	}
 	const catalog = CONVERT_CATALOGS[catalogIndex]
 	const entry = entryFor(prefs, catalog)
-	const list = catalog.unitsOf(catalog.systems[systemIndexOf(catalog, entry.systemId)])
+	const list = catalog.splitsBySystem()
+		? catalog.unitsOf(catalog.systems[systemIndexOf(catalog, entry.systemId)])
+		: catalog.units
 	if (pickIndex < 0 || pickIndex >= list.length) {
 		return false
 	}
