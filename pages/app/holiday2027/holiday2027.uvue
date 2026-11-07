@@ -127,10 +127,10 @@
 		} else {
 			monthTitle.value = list[0].year + ' 年 ' + list[0].month + ' 月'
 		}
-		// 本月若出现其他节日的调休上班日（如 1 月的 1/31 属春节），补充说明
-		noteText.value = crossWorkdayNote(m)
 		// 跨月假期在本月也能看到它的详情（起止月份都算）
 		const plan = planCovering(m)
+		// 有节日时只看该节日的标注，不再提示别的节日；空态月份才补一句「本月某天是某节日的调休」
+		noteText.value = plan != null ? '' : crossWorkdayNote(m)
 		if (plan != null) {
 			hasPlan.value = true
 			planName.value = plan.name

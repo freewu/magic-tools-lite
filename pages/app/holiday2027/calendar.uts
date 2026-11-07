@@ -262,6 +262,7 @@ export function planMonthKeys(plan: HolidayPlan): number[] {
 }
 
 // 该月要展示的月历区块：普通月份 1 块；跨月（含调休上班日跨月）时展示涉及的每个月
+// 两种情况都只标注 plan 这一个月所属节日的放假与调休，不再混进别的节日
 export function monthBlocksOf(year: number, month: number): MonthBlock[] {
 	const blocks: MonthBlock[] = []
 	const plan = planCovering(month)
@@ -276,7 +277,7 @@ export function monthBlocksOf(year: number, month: number): MonthBlock[] {
 			return blocks
 		}
 	}
-	blocks.push(monthBlockOf(year, month))
+	blocks.push(monthBlockOf(year, month, plan))
 	return blocks
 }
 
