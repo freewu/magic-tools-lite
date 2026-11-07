@@ -96,7 +96,7 @@ just run-ios         # 运行到 iOS
 
 just publish-web     # 发行 Web（unpackage/dist/build/web）
 just publish-wgt app-android  # 制作 wgt 资源包（可用于 app-ios / app-harmony）
-just pack android --android.packagename com.example.app --android.androidpacktype 1  # 云打包
+just pack android --android.packagename com.example.app --android.androidpacktype 1  # 云打包（需先配 appid）
 just pack-harmony    # HarmonyOS 本地打包
 
 just logcat app-android    # 查看运行日志
@@ -113,6 +113,17 @@ just commit "feat: xxx"  # git add -A + commit + push
 ```
 
 > `just` 的 `launch`/`run-*` 默认以纯 CLI 模式运行，会自动启动 HBuilderX；需要 IDE 界面接管时加 `--ui true`。
+
+### 首次云打包：先获取 AppID
+
+`just pack android|ios` 是云打包，需要项目自己的 AppID；appid 由 DCloud 分配给具体项目，**不能本地生成**。manifest.json 的 `appid` 为空时，`just pack` 会在启动 HBuilderX 之前直接拦截并提示。获取方式：
+
+1. HBuilderX 打开本项目的 `manifest.json`（可视化界面）；
+2. 进入「基础配置」→「uni-app 应用标识（AppID）」，点右侧「重新获取」；
+3. 需登录 DCloud 账号（菜单 `文件 → 登录`）；
+4. 获取成功后 appid 会自动写入 manifest.json，再执行 `just pack android` 即可。
+
+`just check` 也会就 appid 为空给出一条警告（不影响 Web / 运行调试）。
 
 > `install-android` / `install-ios` 走 HBuilderX CLI 的 `install apk|ipa`：不传安装包时自动取 `unpackage` 下最新的 `.apk` / `.ipa`；不传 `deviceId` 时若只连了一台设备（模拟器或真机）自动使用，多台会列出列表让你指定。注意 CLI 即使 adb 报错也返回 0，脚本已额外检查输出关键词以判定真实结果。
 

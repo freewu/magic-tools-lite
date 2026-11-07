@@ -130,15 +130,19 @@ publish-resource platform="app-android": _ready
 publish-harmony-resource: _ready-harmony
 	@"{{ hbx }}" publish app-harmony --type appResource --project "{{ project_win }}"
 
-# 云打包：android / ios（打包参数见 README）
+# 云打包：android / ios（打包参数见 README；需要 manifest.json 已配置 appid）
 [group('发行 / 打包')]
-pack platform="android" *args: _ready
+pack platform="android" *args: _ready _check-appid
 	@set -- {{ args }}; [ "${1:-}" = "--" ] && shift; exec "{{ hbx }}" pack --project "{{ project_win }}" --platform "{{ platform }}" "$@"
 
 # HarmonyOS 本地打包
 [group('发行 / 打包')]
 pack-harmony: _ready-harmony
 	@"{{ hbx }}" pack app-harmony --project "{{ project_win }}"
+
+# 校验 manifest.json 的 appid（云打包前置）
+_check-appid:
+	@bash scripts/check-appid.sh
 
 # ---------------------------------------------------------------- 维护
 

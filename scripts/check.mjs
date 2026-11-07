@@ -39,7 +39,7 @@ if (manifest) {
 		error('manifest.json 缺少 "uni-app-x" 节点，HBuilderX 会将其识别为 uni-app（非 x）项目')
 	}
 	if (!manifest.appid) {
-		warn('manifest.json 的 appid 为空：打包前需在 HBuilderX 中获取并填入')
+		warn('manifest.json 的 appid 为空：云打包前需在 HBuilderX 的 manifest.json → 基础配置 里点「重新获取」（需登录 DCloud 账号）')
 	}
 }
 
