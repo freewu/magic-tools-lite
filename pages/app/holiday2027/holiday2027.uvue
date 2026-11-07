@@ -320,9 +320,11 @@
 		line-height: 30rpx;
 	}
 
+	/* 休 / 班 / 工：比日号（26rpx）小两号以上，只作角标 */
 	.day-mark {
-		font-size: 12rpx;
-		line-height: 16rpx;
+		font-size: 10rpx;
+		line-height: 12rpx;
+		margin-top: 1rpx;
 	}
 
 	.legend-row {
