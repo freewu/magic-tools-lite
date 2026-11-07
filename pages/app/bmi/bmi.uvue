@@ -4,7 +4,6 @@
 			<view class="container">
 				<!-- 输入：身高 / 体重并排，右侧单位可切换 -->
 				<view class="card">
-					<text class="card-title">输入</text>
 					<view class="field-row">
 						<view class="field">
 							<text class="field-label">身高</text>
@@ -436,7 +435,7 @@
 	.result-value {
 		font-size: 76rpx;
 		font-weight: bold;
-		color: #333333;
+		color: #007AFF;
 		margin-left: 12rpx;
 	}
 
