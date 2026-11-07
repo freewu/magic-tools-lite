@@ -24,25 +24,28 @@
 						<input class="input-box" type="digit" placeholder="0" :value="valueInput" @input="onValueInput" />
 						<text class="unit-suffix">{{ fromSymbol }}</text>
 					</view>
-					<!-- 体系与单位同一行：左边选体系，右边选单位（不分组单位表只留单位） -->
-					<view class="field-row">
-						<view class="pick-group">
-							<view class="pick-col pick-col-system" v-if="splitsBySystem">
-								<text class="pick-caption">体系</text>
-								<picker mode="selector" :range="systemTexts" :value="systemIndex"
+					<!-- 体系与单位并排（双列样式与 BMI 计算一致）：左边选体系，右边选单位 -->
+					<view class="pick-row">
+						<view class="pick-cell" v-if="splitsBySystem">
+							<text class="pick-label">体系</text>
+							<view class="pick-field">
+								<picker class="pick-fill" mode="selector" :range="systemTexts" :value="systemIndex"
 									@change="onSystemChange">
-									<view class="pick-box">
-										<text class="pick-text">{{ systemTexts[systemIndex] }}</text>
-										<text class="pick-arrow">▾</text>
+									<view class="pick-chip" hover-class="pick-chip-hover">
+										<text class="pick-chip-text">{{ systemTexts[systemIndex] }}</text>
+										<text class="pick-chip-arrow">▾</text>
 									</view>
 								</picker>
 							</view>
-							<view class="pick-col">
-								<text class="pick-caption">单位</text>
-								<picker mode="selector" :range="unitTexts" :value="unitIndex" @change="onUnitChange">
-									<view class="pick-box">
-										<text class="pick-text">{{ unitTexts[unitIndex] }}</text>
-										<text class="pick-arrow">▾</text>
+						</view>
+						<view class="pick-cell" :class="splitsBySystem ? 'pick-cell-gap' : ''">
+							<text class="pick-label">单位</text>
+							<view class="pick-field">
+								<picker class="pick-fill" mode="selector" :range="unitTexts" :value="unitIndex"
+									@change="onUnitChange">
+									<view class="pick-chip" hover-class="pick-chip-hover">
+										<text class="pick-chip-text">{{ unitTexts[unitIndex] }}</text>
+										<text class="pick-chip-arrow">▾</text>
 									</view>
 								</picker>
 							</view>
@@ -490,51 +493,66 @@
 		margin-left: 16rpx;
 	}
 
-	/* 体系 + 单位同一行：左边体系固定宽度，右边单位占剩余 */
-	.pick-group {
-		flex: 1;
+	/* 体系 / 单位双列：样式参考 BMI 计算的输入双列 */
+	.pick-row {
 		flex-direction: row;
-		align-items: flex-end;
+		margin-top: 20rpx;
 	}
 
-	.pick-col {
+	.pick-cell {
 		flex: 1;
-		align-items: stretch;
 	}
 
-	.pick-col-system {
-		flex-grow: 0;
-		flex-shrink: 0;
-		width: 180rpx;
-		margin-right: 16rpx;
+	.pick-cell-gap {
+		margin-left: 20rpx;
 	}
 
-	.pick-caption {
-		display: block;
-		font-size: 22rpx;
-		line-height: 32rpx;
-		color: #999999;
-		margin-bottom: 4rpx;
+	.pick-label {
+		font-size: 24rpx;
+		color: #666666;
+		margin-bottom: 10rpx;
 	}
 
-	.pick-box {
+	.pick-field {
+		flex-direction: row;
+		align-items: center;
+		height: 84rpx;
+		background-color: #F7F8FA;
+		border-radius: 12rpx;
+		padding-left: 8rpx;
+		padding-right: 8rpx;
+	}
+
+	/* picker 撑满灰色底框，选中项就占满整行 */
+	.pick-fill {
+		flex: 1;
+	}
+
+	.pick-chip {
+		flex: 1;
 		flex-direction: row;
 		align-items: center;
 		justify-content: space-between;
-		height: 76rpx;
-		background-color: #F7F8FA;
-		border-radius: 12rpx;
-		padding: 0 20rpx;
+		height: 68rpx;
+		padding-left: 16rpx;
+		padding-right: 16rpx;
+		background-color: #EBF2FF;
+		border-radius: 10rpx;
 	}
 
-	.pick-text {
-		font-size: 28rpx;
-		color: #333333;
+	.pick-chip-hover {
+		background-color: #DCE9FF;
 	}
 
-	.pick-arrow {
-		font-size: 24rpx;
-		color: #999999;
+	.pick-chip-text {
+		font-size: 26rpx;
+		color: #007AFF;
+	}
+
+	.pick-chip-arrow {
+		font-size: 18rpx;
+		color: #007AFF;
+		margin-left: 6rpx;
 	}
 
 	.unit-note {
