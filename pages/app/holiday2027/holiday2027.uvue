@@ -252,7 +252,7 @@
 	}
 
 	.month-title {
-		font-size: 24rpx;
+		font-size: 28rpx;
 		font-weight: bold;
 		color: #333333;
 	}
@@ -269,7 +269,7 @@
 
 	.block-title {
 		display: block;
-		font-size: 20rpx;
+		font-size: 24rpx;
 		font-weight: bold;
 		color: #333333;
 		margin-top: 12rpx;
@@ -287,7 +287,7 @@
 	}
 
 	.week-text {
-		font-size: 18rpx;
+		font-size: 22rpx;
 		color: #999999;
 	}
 
@@ -310,8 +310,8 @@
 	}
 
 	.day-num {
-		font-size: 22rpx;
-		line-height: 26rpx;
+		font-size: 26rpx;
+		line-height: 30rpx;
 	}
 
 	.day-mark {
