@@ -106,6 +106,27 @@ export function dayStateOf(date: string): string {
 	return 'normal'
 }
 
+// 日期是否落在某节日的放假区间内（含首尾）
+function withinPlan(date: string, plan: HolidayPlan): boolean {
+	const n = dateNumber(date)
+	return n >= dateNumber(plan.start) && n <= dateNumber(plan.end)
+}
+
+// 只看某一个节日的日历状态：别的节日不参与标注（跨月展示时用）
+export function dayStateOfPlan(date: string, plan: HolidayPlan): string {
+	if (plan.workdays.indexOf(date) >= 0) {
+		return 'workday'
+	}
+	if (withinPlan(date, plan)) {
+		return 'holiday'
+	}
+	const weekday = weekdayOf(yearOf(date), monthOf(date), dayOf(date))
+	if (weekday == 0 || weekday == 6) {
+		return 'weekend'
+	}
+	return 'normal'
+}
+
 function markOf(state: string): string {
 	if (state == 'holiday') {
 		return '休'
@@ -125,7 +146,8 @@ function padCell(date: string, day: number): DayCell {
 }
 
 // 生成 6 行 x 7 列的月历（固定 42 格，切换月份时高度不跳动）
-export function buildMonthCells(year: number, month: number): DayCell[] {
+// onlyPlan 不为 null 时只标注该节日（跨月展示时避免混进别的节日）
+export function buildMonthCells(year: number, month: number, onlyPlan: HolidayPlan | null = null): DayCell[] {
 	const cells: DayCell[] = []
 	const firstWeekday = weekdayOf(year, month, 1)
 
@@ -144,7 +166,7 @@ export function buildMonthCells(year: number, month: number): DayCell[] {
 	const dim = daysInMonth(year, month)
 	for (let day = 1; day <= dim; day++) {
 		const date = dateKey(year, month, day)
-		const state = dayStateOf(date)
+		const state = onlyPlan != null ? dayStateOfPlan(date, onlyPlan) : dayStateOf(date)
 		cells.push({ date: date, day: day, inMonth: true, state: state, mark: markOf(state) })
 	}
 
@@ -199,12 +221,12 @@ export type MonthBlock = {
 	cells: DayCell[]
 }
 
-export function monthBlockOf(year: number, month: number): MonthBlock {
+export function monthBlockOf(year: number, month: number, onlyPlan: HolidayPlan | null = null): MonthBlock {
 	return {
 		year: year,
 		month: month,
 		title: month + ' 月',
-		cells: buildMonthCells(year, month)
+		cells: buildMonthCells(year, month, onlyPlan)
 	}
 }
 
@@ -246,9 +268,10 @@ export function monthBlocksOf(year: number, month: number): MonthBlock[] {
 	if (plan != null) {
 		const keys = planMonthKeys(plan)
 		if (keys.length > 1) {
+			// 跨月展示：两个月卡片都只标注本节目的放假与调休
 			for (let i = 0; i < keys.length; i++) {
 				const key = keys[i]
-				blocks.push(monthBlockOf(Math.floor(key / 100), key % 100))
+				blocks.push(monthBlockOf(Math.floor(key / 100), key % 100, plan))
 			}
 			return blocks
 		}
