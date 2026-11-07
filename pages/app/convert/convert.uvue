@@ -3,15 +3,15 @@
 		<scroll-view class="page">
 			<view class="container">
 				<!-- 常见参照物：点一下直接代入 -->
-				<view class="card" v-if="sampleLabels.length > 0">
+				<view class="card" v-if="samplesVisible && sampleLabels.length > 0">
 					<view class="card-head" @click="toggleSamples">
 						<text class="card-title">常见{{ catalogName }}</text>
 						<text class="head-action">{{ samplesExpanded ? '收起' : '展开' }}</text>
 					</view>
 					<view class="chips" v-if="samplesExpanded">
 						<view class="chip" v-for="(label, index) in sampleLabels" :key="index" hover-class="chip-hover"
-							@click="applySample(index)">
-							<text class="chip-text">{{ label }}</text>
+							:style="chipStyle(index)" @click="applySample(index)">
+							<text class="chip-text" :style="'color:' + chipColor(index)">{{ label }}</text>
 						</view>
 					</view>
 				</view>
@@ -24,23 +24,28 @@
 						<input class="input-box" type="digit" placeholder="0" :value="valueInput" @input="onValueInput" />
 						<text class="unit-suffix">{{ fromSymbol }}</text>
 					</view>
-					<view class="field-row" v-if="splitsBySystem">
-						<text class="field-label">体系</text>
-						<picker mode="selector" :range="systemTexts" :value="systemIndex" @change="onSystemChange">
-							<view class="pick-box">
-								<text class="pick-text">{{ systemTexts[systemIndex] }}</text>
-								<text class="pick-arrow">▾</text>
-							</view>
-						</picker>
-					</view>
+					<!-- 体系与单位同一行：体系（仅分组单位表） + 单位 -->
 					<view class="field-row">
 						<text class="field-label">单位</text>
-						<picker mode="selector" :range="unitTexts" :value="unitIndex" @change="onUnitChange">
-							<view class="pick-box">
-								<text class="pick-text">{{ unitTexts[unitIndex] }}</text>
-								<text class="pick-arrow">▾</text>
+						<view class="pick-group">
+							<view class="pick-item pick-item-system" v-if="splitsBySystem">
+								<picker mode="selector" :range="systemTexts" :value="systemIndex"
+									@change="onSystemChange">
+									<view class="pick-box">
+										<text class="pick-text">{{ systemTexts[systemIndex] }}</text>
+										<text class="pick-arrow">▾</text>
+									</view>
+								</picker>
 							</view>
-						</picker>
+							<view class="pick-item">
+								<picker mode="selector" :range="unitTexts" :value="unitIndex" @change="onUnitChange">
+									<view class="pick-box">
+										<text class="pick-text">{{ unitTexts[unitIndex] }}</text>
+										<text class="pick-arrow">▾</text>
+									</view>
+								</picker>
+							</view>
+						</view>
 					</view>
 					<text class="unit-note" v-if="fromNote != ''">{{ fromNote }}</text>
 				</view>
@@ -79,6 +84,7 @@
 	import AppMenu from '../../../components/app-menu.uvue'
 	import { MeasureCatalog, MeasureSample, MeasureUnit, ConvertRow, systemLabelOf } from './catalog.uts'
 	import { CONVERT_CATALOGS, catalogById } from './catalogs.uts'
+	import { ConvertPrefs, PREF_CATALOG_ID, loadPrefs, prefsKeyOf } from './prefs.uts'
 	import { formatNumber, trimNumber } from '../../../common/format.uts'
 
 	// 当前单位表（onLoad 按 ?id= 切换，未识别时用第一套，保证页面总能打开）
@@ -89,7 +95,11 @@
 	let catalogName = ref('')
 	let baseName = ref('')
 	let sampleLabels = ref<string[]>([])
+	// 与 sampleLabels 一一对应的体系 id，用于给参照物染颜色
+	let sampleSystems = ref<string[]>([])
 	let samplesExpanded = ref(true)
+	// 「是否显示常见参照物」由设置页控制
+	let samplesVisible = ref(true)
 	let systemTexts = ref<string[]>([])
 	let systemIndex = ref(0)
 	let splitsBySystem = ref(false)
@@ -104,6 +114,10 @@
 	let hasAmount = ref(false)
 	let amountText = ref('')
 	let resultRows = ref<ConvertRow[]>([])
+
+	// 设置页的偏好；appliedPrefsKey 用来判断「这次回前台设置有没有改过」
+	let prefs: ConvertPrefs = loadPrefs()
+	let appliedPrefsKey: string = ''
 
 	// 当前输入单位；配置异常时退回默认单位
 	function fromUnit(): MeasureUnit {
@@ -122,6 +136,16 @@
 			}
 		}
 		return 0
+	}
+
+	// 这套单位表里是否有该体系
+	function hasSystem(systemId: string): boolean {
+		for (let i = 0; i < catalog.systems.length; i++) {
+			if (catalog.systems[i] == systemId) {
+				return true
+			}
+		}
+		return false
 	}
 
 	// 重新计算选择器选项、单位说明等派生状态
@@ -146,6 +170,54 @@
 		fromSymbol.value = unit.symbol
 		fromNote.value = unit.note
 		systemIndex.value = systemIndexOf(unit.system)
+	}
+
+	// 设置里的默认体系 / 单位 / 结果体系只作用于长度换算，其它换算页仍用各自默认值
+	function applyPrefs(force: boolean) {
+		const key = prefsKeyOf(prefs)
+		const changed = force || key != appliedPrefsKey
+		appliedPrefsKey = key
+		samplesVisible.value = prefs.showSamples
+		if (!changed) {
+			return
+		}
+		const usePrefs = catalog.id == PREF_CATALOG_ID
+		let unit = catalog.defaultUnit()
+		if (usePrefs) {
+			const picked = catalog.unitById(prefs.unitId)
+			if (picked != null) {
+				unit = picked
+			}
+		}
+		fromId = unit.id
+		let tabSystem = unit.system
+		if (usePrefs && hasSystem(prefs.tabSystemId)) {
+			tabSystem = prefs.tabSystemId
+		}
+		tabIndex.value = systemIndexOf(tabSystem)
+	}
+
+	// 参照物按所属体系上色：公制蓝 / 英制橙 / 市制绿
+	function chipColor(index: number): string {
+		const systemId = index < sampleSystems.value.length ? sampleSystems.value[index] : ''
+		if (systemId == 'imperial') {
+			return '#C2410C'
+		}
+		if (systemId == 'chinese') {
+			return '#1F9D55'
+		}
+		return '#0B63CE'
+	}
+
+	function chipStyle(index: number): string {
+		const systemId = index < sampleSystems.value.length ? sampleSystems.value[index] : ''
+		if (systemId == 'imperial') {
+			return 'background-color:#FFF1E6;border-color:#FFD9BC'
+		}
+		if (systemId == 'chinese') {
+			return 'background-color:#E9F7EF;border-color:#C8E9D5'
+		}
+		return 'background-color:#EAF2FF;border-color:#CFE0FF'
 	}
 
 	// 读输入框数值，空值或非法值返回 null
@@ -207,16 +279,19 @@
 		systemTexts.value = texts
 		catalogName.value = catalog.name
 		baseName.value = catalog.baseName
-		tabIndex.value = systemIndexOf(catalog.defaultUnit().system)
+		applyPrefs(true)
 		const labels: string[] = []
+		const systems: string[] = []
 		for (let i = 0; i < catalog.samples.length; i++) {
 			const sample: MeasureSample = catalog.samples[i]
 			const unit = catalog.unitOfSample(sample)
 			if (unit != null) {
-				labels.push(sample.label + ' ' + trimNumber(sample.value) + ' ' + unit.symbol)
+				labels.push(sample.label)
+				systems.push(unit.system)
 			}
 		}
 		sampleLabels.value = labels
+		sampleSystems.value = systems
 		samplesExpanded.value = true
 		refreshUnits()
 		rebuildRows()
@@ -315,6 +390,18 @@
 		applyCatalog(options['id'] ?? '', true)
 	})
 
+	// 从设置页回来时重新读偏好：改了就按新默认值重置体系 / 单位 / 结果体系
+	onShow(() => {
+		prefs = loadPrefs()
+		if (prefsKeyOf(prefs) != appliedPrefsKey) {
+			applyPrefs(false)
+			refreshUnits()
+			rebuildRows()
+		} else {
+			samplesVisible.value = prefs.showSamples
+		}
+	})
+
 	applyCatalog('', false)
 </script>
 
@@ -400,6 +487,24 @@
 		font-size: 28rpx;
 		color: #888888;
 		margin-left: 16rpx;
+	}
+
+	/* 体系 + 单位同一行：体系固定宽度，单位占剩余 */
+	.pick-group {
+		flex: 1;
+		flex-direction: row;
+		align-items: center;
+	}
+
+	.pick-item {
+		flex: 1;
+	}
+
+	.pick-item-system {
+		flex-grow: 0;
+		flex-shrink: 0;
+		width: 176rpx;
+		margin-right: 12rpx;
 	}
 
 	.pick-box {
