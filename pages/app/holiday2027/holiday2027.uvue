@@ -2,6 +2,28 @@
 	<view class="page-shell">
 		<scroll-view class="page">
 			<view class="container">
+				<!-- 节日详情：放在月历上方 -->
+				<view class="card info-card" v-if="hasPlan">
+					<view class="card-head">
+						<text class="card-title">{{ planName }}</text>
+						<view class="days-box">
+							<text class="days-text">共 {{ planDays }} 天</text>
+						</view>
+					</view>
+					<view class="info-row">
+						<text class="info-label">放假时间</text>
+						<text class="info-value">{{ planRange }}</text>
+					</view>
+					<view class="info-row">
+						<text class="info-label">调休上班</text>
+						<text class="info-value">{{ planWork }}</text>
+					</view>
+					<text v-if="noteText != ''" class="note-text">{{ noteText }}</text>
+				</view>
+				<view class="card info-card" v-else>
+					<text class="empty-text">{{ emptyText }}</text>
+					<text v-if="noteText != ''" class="note-text">{{ noteText }}</text>
+				</view>
 				<view class="main-row">
 					<!-- 月历：绿色 = 放假，红色 = 调休上班 -->
 					<view class="card calendar-card">
@@ -60,28 +82,6 @@
 							<text class="tab-text" :style="isActive(plan) ? 'color:#FFFFFF' : 'color:#555555'">{{ plan.name }}</text>
 						</view>
 					</view>
-				</view>
-
-				<view class="card" v-if="hasPlan">
-					<view class="card-head">
-						<text class="card-title">{{ planName }}</text>
-						<view class="days-box">
-							<text class="days-text">共 {{ planDays }} 天</text>
-						</view>
-					</view>
-					<view class="info-row">
-						<text class="info-label">放假时间</text>
-						<text class="info-value">{{ planRange }}</text>
-					</view>
-					<view class="info-row">
-						<text class="info-label">调休上班</text>
-						<text class="info-value">{{ planWork }}</text>
-					</view>
-					<text v-if="noteText != ''" class="note-text">{{ noteText }}</text>
-				</view>
-				<view class="card" v-else>
-					<text class="empty-text">{{ emptyText }}</text>
-					<text v-if="noteText != ''" class="note-text">{{ noteText }}</text>
 				</view>
 
 				<text class="source">※ {{ holidaySource }}</text>
@@ -225,6 +225,11 @@
 		background-color: #FFFFFF;
 		border-radius: 16rpx;
 		padding: 24rpx;
+	}
+
+	/* 上方的节日详情卡与月历之间的间距 */
+	.info-card {
+		margin-bottom: 24rpx;
 	}
 
 	.calendar-card {
