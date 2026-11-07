@@ -8,9 +8,9 @@
 						<text class="field-label">性别</text>
 						<view class="segments">
 							<view class="segment" v-for="(gender, index) in genderLabels" :key="gender"
-								@click="selectGender(index)">
+								:style="genderStyle(index)" @click="selectGender(index)">
 								<text class="segment-text"
-									:style="index == genderIndex ? 'color:#FFFFFF' : 'color:#666666'">{{ gender }}</text>
+									:style="index == genderIndex ? 'color:#007AFF' : 'color:#666666'">{{ gender }}</text>
 							</view>
 						</view>
 					</view>
@@ -85,9 +85,10 @@
 	let genderIndex = ref(0)
 	let activityLabels = ref<string[]>([])
 	let activityIndex = ref(1)
-	let ageInput = ref('')
-	let heightInput = ref('')
-	let weightInput = ref('')
+	// 默认填一组常见数值，打开即可看到结果
+	let ageInput = ref('30')
+	let heightInput = ref('175')
+	let weightInput = ref('70')
 	let hasResult = ref(false)
 	let bmrText = ref('')
 	let tdeeText = ref('')
@@ -175,6 +176,14 @@
 			})
 		}
 		tdeeRows.value = rows
+	}
+
+	// 选中的性别只加蓝色边框 + 浅蓝底，文字改用主题蓝（不再白字看不见）
+	function genderStyle(index: number): string {
+		if (index == genderIndex.value) {
+			return 'border-color:#007AFF;background-color:#EAF2FF'
+		}
+		return 'border-color:transparent;background-color:#F7F8FA'
 	}
 
 	function selectGender(index: number) {
@@ -272,6 +281,10 @@
 		background-color: #F7F8FA;
 		border-radius: 12rpx;
 		margin-right: 16rpx;
+		/* 选中态只换边框颜色，这里先占位避免尺寸跳动 */
+		border-width: 2rpx;
+		border-style: solid;
+		border-color: transparent;
 	}
 
 	.segment-text {
