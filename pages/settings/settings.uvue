@@ -27,14 +27,23 @@
 				<text class="field-tip">打开“BMI 计算”时会自动使用这里选择的默认单位</text>
 			</view>
 
-			<!-- 长度换算默认值 -->
+			<!-- 单位换算默认值：每种换算类型单独保存 -->
 			<view class="card">
-				<text class="card-title">长度换算</text>
+				<text class="card-title">单位换算</text>
 				<view class="field-row">
-					<text class="field-label">显示常见长度</text>
+					<text class="field-label">显示常见参照物</text>
 					<switch :checked="showSamples" color="#007AFF" @change="onShowSamplesChange" />
 				</view>
 				<view class="field-row">
+					<text class="field-label">换算类型</text>
+					<picker mode="selector" :range="catalogNames" :value="catalogIndex" @change="onCatalogChange">
+						<view class="picker-box">
+							<text class="picker-text">{{ catalogNames[catalogIndex] }}</text>
+							<text class="picker-arrow">▾</text>
+						</view>
+					</picker>
+				</view>
+				<view class="field-row" v-if="splitsBySystem">
 					<text class="field-label">默认展示体系</text>
 					<picker mode="selector" :range="systemTexts" :value="systemIndex" @change="onSystemChange">
 						<view class="picker-box">
@@ -52,7 +61,7 @@
 						</view>
 					</picker>
 				</view>
-				<view class="field-row">
+				<view class="field-row" v-if="splitsBySystem">
 					<text class="field-label">默认换算结果体系</text>
 					<picker mode="selector" :range="systemTexts" :value="tabSystemIndex" @change="onTabSystemChange">
 						<view class="picker-box">
@@ -61,7 +70,7 @@
 						</view>
 					</picker>
 				</view>
-				<text class="field-tip">打开“长度换算”时按这里的体系与单位初始化结果列表；“显示常见长度”关闭后不再显示常见参照物卡片（其它换算页同样生效）</text>
+				<text class="field-tip">每种换算类型（长度 / 面积 / 容量 / 重量 / 温度 / 热量 / 压力 / 速度）单独保存默认体系与单位，打开对应页面时按其初始化；“显示常见参照物”关闭后所有换算页都不再显示常见参照物卡片</text>
 			</view>
 		</view>
 	</scroll-view>
@@ -81,9 +90,9 @@
 		setDefaultLengthUnit,
 		setDefaultWeightUnit
 	} from '../app/bmi/lib.uts'
-	import { MeasureUnit, systemLabelOf } from '../app/convert/catalog.uts'
-	import { lengthCatalog } from '../app/convert/catalogs.uts'
-	import { ConvertPrefs, loadPrefs, savePrefs } from '../app/convert/prefs.uts'
+	import { MeasureCatalog, MeasureUnit, systemLabelOf } from '../app/convert/catalog.uts'
+	import { CONVERT_CATALOGS } from '../app/convert/catalogs.uts'
+	import { CatalogPrefEntry, ConvertPrefs, findEntry, loadPrefs, putEntry, savePrefs } from '../app/convert/prefs.uts'
 
 	let weightUnitIndex = ref(unitValueIndex(weightUnitValues, getDefaultWeightUnit()))
 	let lengthUnitIndex = ref(unitValueIndex(lengthUnitValues, getDefaultLengthUnit()))
@@ -100,12 +109,17 @@
 		setDefaultLengthUnit(lengthUnitValues[index])
 	}
 
-	// ---- 长度换算：显示常见长度 / 默认体系 / 默认单位 / 默认结果体系 ----
+	// ---- 单位换算：显示常见参照物 + 每种类型的默认体系 / 单位 / 结果体系 ----
 
 	let prefs: ConvertPrefs = loadPrefs()
 
 	let showSamples = ref(prefs.showSamples)
-	// 体系名（公制 / 英制 / 市制），用于「默认展示体系」与「默认换算结果体系」两个选择器
+	// 换算类型（长度 / 面积 / …）
+	let catalogNames = ref<string[]>([])
+	let catalogIndex = ref(0)
+	// 该类型是否按体系分组（温度、热量、压力不分）
+	let splitsBySystem = ref(false)
+	// 体系名（公制 / 英制 / 市制），两个体系选择器共用
 	let systemTexts = ref<string[]>([])
 	let systemIndex = ref(0)
 	let unitTexts = ref<string[]>([])
@@ -113,18 +127,42 @@
 	let unitIndex = ref(0)
 	let tabSystemIndex = ref(0)
 
-	function systemIndexOf(systemId: string): number {
-		for (let i = 0; i < lengthCatalog.systems.length; i++) {
-			if (lengthCatalog.systems[i] == systemId) {
+	function currentCatalog(): MeasureCatalog {
+		return CONVERT_CATALOGS[catalogIndex.value]
+	}
+
+	function systemIndexOf(catalog: MeasureCatalog, systemId: string): number {
+		for (let i = 0; i < catalog.systems.length; i++) {
+			if (catalog.systems[i] == systemId) {
 				return i
 			}
 		}
 		return 0
 	}
 
+	// 当前换算类型的设置；还没有记录时按该类型自己的默认单位建一条
+	function currentEntry(): CatalogPrefEntry {
+		const catalog = currentCatalog()
+		const found = findEntry(prefs, catalog.id)
+		if (found != null) {
+			return found
+		}
+		const unit = catalog.defaultUnit()
+		const entry: CatalogPrefEntry = {
+			catalogId: catalog.id,
+			systemId: unit.system,
+			unitId: unit.id,
+			tabSystemId: unit.system
+		}
+		putEntry(prefs, entry)
+		return entry
+	}
+
 	// 按当前体系重建单位选项；preserveUnitId 为 false 时选第一个
 	function refreshUnitOptions(preserveUnitId: boolean) {
-		const list: MeasureUnit[] = lengthCatalog.unitsOf(lengthCatalog.systems[systemIndex.value])
+		const catalog = currentCatalog()
+		const entry = currentEntry()
+		const list: MeasureUnit[] = catalog.unitsOf(catalog.systems[systemIndex.value])
 		const texts: string[] = []
 		const ids: string[] = []
 		let index = 0
@@ -132,7 +170,7 @@
 			const unit = list[i]
 			texts.push(unit.label + '（' + unit.symbol + '）')
 			ids.push(unit.id)
-			if (preserveUnitId && unit.id == prefs.unitId) {
+			if (preserveUnitId && unit.id == entry.unitId) {
 				index = i
 			}
 		}
@@ -140,20 +178,33 @@
 		unitIds.value = ids
 		unitIndex.value = index
 		if (index < ids.length) {
-			prefs.unitId = ids[index]
+			entry.unitId = ids[index]
 		}
 	}
 
-	function initConvertPrefs() {
+	// 切换换算类型或重新进入时刷新全部选项
+	function refreshAll() {
+		const catalog = currentCatalog()
+		splitsBySystem.value = catalog.splitsBySystem()
 		const texts: string[] = []
-		for (let i = 0; i < lengthCatalog.systems.length; i++) {
-			texts.push(systemLabelOf(lengthCatalog.systems[i]))
+		for (let i = 0; i < catalog.systems.length; i++) {
+			texts.push(systemLabelOf(catalog.systems[i]))
 		}
 		systemTexts.value = texts
-		systemIndex.value = systemIndexOf(prefs.systemId)
-		showSamples.value = prefs.showSamples
+		const entry = currentEntry()
+		systemIndex.value = systemIndexOf(catalog, entry.systemId)
+		tabSystemIndex.value = systemIndexOf(catalog, entry.tabSystemId)
 		refreshUnitOptions(true)
-		tabSystemIndex.value = systemIndexOf(prefs.tabSystemId)
+	}
+
+	function initConvertPrefs() {
+		const names: string[] = []
+		for (let i = 0; i < CONVERT_CATALOGS.length; i++) {
+			names.push(CONVERT_CATALOGS[i].name + '换算')
+		}
+		catalogNames.value = names
+		showSamples.value = prefs.showSamples
+		refreshAll()
 	}
 
 	const onShowSamplesChange = (event: UniSwitchChangeEvent) => {
@@ -162,10 +213,21 @@
 		savePrefs(prefs)
 	}
 
+	const onCatalogChange = (event: UniPickerChangeEvent) => {
+		const index = event.detail.value as number
+		if (index < 0 || index >= CONVERT_CATALOGS.length) {
+			return
+		}
+		catalogIndex.value = index
+		refreshAll()
+		savePrefs(prefs)
+	}
+
 	// 改体系时单位重置为该体系第一个
 	const onSystemChange = (event: UniPickerChangeEvent) => {
 		systemIndex.value = event.detail.value as number
-		prefs.systemId = lengthCatalog.systems[systemIndex.value]
+		const entry = currentEntry()
+		entry.systemId = currentCatalog().systems[systemIndex.value]
 		refreshUnitOptions(false)
 		savePrefs(prefs)
 	}
@@ -174,14 +236,14 @@
 		const index = event.detail.value as number
 		unitIndex.value = index
 		if (index < unitIds.value.length) {
-			prefs.unitId = unitIds.value[index]
+			currentEntry().unitId = unitIds.value[index]
 		}
 		savePrefs(prefs)
 	}
 
 	const onTabSystemChange = (event: UniPickerChangeEvent) => {
 		tabSystemIndex.value = event.detail.value as number
-		prefs.tabSystemId = lengthCatalog.systems[tabSystemIndex.value]
+		currentEntry().tabSystemId = currentCatalog().systems[tabSystemIndex.value]
 		savePrefs(prefs)
 	}
 
@@ -255,5 +317,6 @@
 		margin-top: 16rpx;
 		font-size: 24rpx;
 		color: #999999;
+		line-height: 36rpx;
 	}
 </style>

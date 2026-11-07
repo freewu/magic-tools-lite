@@ -278,10 +278,10 @@ export const lengthCatalog: MeasureCatalog = new MeasureCatalog({
 		new MeasureSample({ label: '地球直径', value: 12756, unitId: 'km' }),
 		new MeasureSample({ label: '地月距离', value: 384400, unitId: 'km' }),
 		new MeasureSample({ label: '日地距离', value: 149600000, unitId: 'km' }),
-		new MeasureSample({ label: '1 光年', value: 9460730472580.8, unitId: 'km' }),
-		new MeasureSample({ label: '1 英里', value: 1, unitId: 'mile' }),
-		new MeasureSample({ label: '1 海里', value: 1, unitId: 'nmile' }),
-		new MeasureSample({ label: '1 里', value: 1, unitId: 'li' }),
+		new MeasureSample({ label: '一光年', value: 9460730472580.8, unitId: 'km' }),
+		new MeasureSample({ label: '一英里', value: 1, unitId: 'mile' }),
+		new MeasureSample({ label: '一海里', value: 1, unitId: 'nmile' }),
+		new MeasureSample({ label: '一里', value: 1, unitId: 'li' }),
 	]
 })
 
@@ -487,12 +487,12 @@ export const areaCatalog: MeasureCatalog = new MeasureCatalog({
 	],
 	samples: [
 		new MeasureSample({ label: 'A4 纸', value: 0.06237, unitId: 'sqm' }),
-		new MeasureSample({ label: '1 平方英尺', value: 1, unitId: 'sqft' }),
+		new MeasureSample({ label: '一平方英尺', value: 1, unitId: 'sqft' }),
 		new MeasureSample({ label: '篮球场', value: 420, unitId: 'sqm' }),
-		new MeasureSample({ label: '1 亩', value: 1, unitId: 'mu' }),
+		new MeasureSample({ label: '一亩', value: 1, unitId: 'mu' }),
 		new MeasureSample({ label: '足球场', value: 7140, unitId: 'sqm' }),
-		new MeasureSample({ label: '1 公顷', value: 1, unitId: 'ha' }),
-		new MeasureSample({ label: '1 英亩', value: 1, unitId: 'acre' }),
+		new MeasureSample({ label: '一公顷', value: 1, unitId: 'ha' }),
+		new MeasureSample({ label: '一英亩', value: 1, unitId: 'acre' }),
 		new MeasureSample({ label: '故宫', value: 720000, unitId: 'sqm' }),
 		new MeasureSample({ label: '天安门广场', value: 440000, unitId: 'sqm' }),
 		new MeasureSample({ label: '中国国土', value: 9600000, unitId: 'sqkm' }),
@@ -685,12 +685,12 @@ export const volumeCatalog: MeasureCatalog = new MeasureCatalog({
 		new MeasureSample({ label: '一杯水', value: 250, unitId: 'ml' }),
 		new MeasureSample({ label: '一听可乐', value: 330, unitId: 'ml' }),
 		new MeasureSample({ label: '一瓶矿泉水', value: 550, unitId: 'ml' }),
-		new MeasureSample({ label: '1 升水', value: 1, unitId: 'l' }),
+		new MeasureSample({ label: '一升水', value: 1, unitId: 'l' }),
 		new MeasureSample({ label: '一桶食用油', value: 5, unitId: 'l' }),
 		new MeasureSample({ label: '饮水机水桶', value: 18.9, unitId: 'l' }),
 		new MeasureSample({ label: '汽车油箱', value: 50, unitId: 'l' }),
-		new MeasureSample({ label: '1 加仑', value: 1, unitId: 'gal' }),
-		new MeasureSample({ label: '1 斗', value: 1, unitId: 'dou' }),
+		new MeasureSample({ label: '一加仑', value: 1, unitId: 'gal' }),
+		new MeasureSample({ label: '一斗', value: 1, unitId: 'dou' }),
 		new MeasureSample({ label: '标准泳池', value: 2500000, unitId: 'l' }),
 	]
 })
@@ -882,22 +882,22 @@ export const weightCatalog: MeasureCatalog = new MeasureCatalog({
 		new MeasureSample({ label: '一瓶矿泉水', value: 550, unitId: 'g' }),
 		new MeasureSample({ label: '一个成年人', value: 65, unitId: 'kg' }),
 		new MeasureSample({ label: '一袋大米', value: 10, unitId: 'kg' }),
-		new MeasureSample({ label: '1 斤', value: 1, unitId: 'jin' }),
-		new MeasureSample({ label: '1 磅', value: 1, unitId: 'lb' }),
+		new MeasureSample({ label: '一斤', value: 1, unitId: 'jin' }),
+		new MeasureSample({ label: '一磅', value: 1, unitId: 'lb' }),
 		new MeasureSample({ label: '一头大象', value: 5000, unitId: 'kg' }),
 		new MeasureSample({ label: '一辆小汽车', value: 1.5, unitId: 't' }),
 		new MeasureSample({ label: '一头蓝鲸', value: 150, unitId: 't' }),
 	]
 })
 
-// 温度换算：以摄氏度为基准，共 4 个单位、12 个参照物
+// 温度换算：以摄氏度为基准，共 4 个单位、12 个参照物，按公制 / 英制分组
 export const temperatureCatalog: MeasureCatalog = new MeasureCatalog({
 	id: 'temperature',
 	name: '温度',
 	baseName: '摄氏度',
 	defaultUnitId: 'c',
 	systems: ['metric', 'imperial'],
-	groupedBySystem: false,
+	groupedBySystem: true,
 	units: [
 		new MeasureUnit({
 			id: 'c',
@@ -951,19 +951,19 @@ export const temperatureCatalog: MeasureCatalog = new MeasureCatalog({
 		new MeasureSample({ label: '烤箱烘焙', value: 180, unitId: 'c' }),
 		new MeasureSample({ label: '铁的熔点', value: 1538, unitId: 'c' }),
 		new MeasureSample({ label: '太阳表面', value: 5500, unitId: 'c' }),
-		new MeasureSample({ label: '1 华氏冰点', value: 32, unitId: 'f' }),
-		new MeasureSample({ label: '100 °F', value: 100, unitId: 'f' }),
+		new MeasureSample({ label: '华氏冰点', value: 32, unitId: 'f' }),
+		new MeasureSample({ label: '华氏沸点', value: 100, unitId: 'f' }),
 	]
 })
 
-// 热量换算：以焦耳为基准，共 8 个单位、8 个参照物
+// 热量换算：以焦耳为基准，共 9 个单位（含英制 BTU）、9 个参照物，按公制 / 英制分组
 export const energyCatalog: MeasureCatalog = new MeasureCatalog({
 	id: 'energy',
 	name: '热量',
 	baseName: '焦耳',
 	defaultUnitId: 'wh',
-	systems: ['metric'],
-	groupedBySystem: false,
+	systems: ['metric', 'imperial'],
+	groupedBySystem: true,
 	units: [
 		new MeasureUnit({
 			id: 'milliwh',
@@ -1045,27 +1045,38 @@ export const energyCatalog: MeasureCatalog = new MeasureCatalog({
 			offset: 0,
 			note: '1 千卡 = 1000 卡 = 4184 焦耳，就是食品标签上的「大卡」'
 		}),
+		new MeasureUnit({
+			id: 'btu',
+			label: '英热单位',
+			symbol: 'BTU',
+			system: 'imperial',
+			numerator: 105505585262,
+			denominator: 100000000,
+			offset: 0,
+			note: '1 BTU ≈ 1055.06 焦耳，英美空调与燃气表常用的热量单位'
+		}),
 	],
 	samples: [
 		new MeasureSample({ label: '一节 5 号电池', value: 10, unitId: 'kj' }),
 		new MeasureSample({ label: '手机电池', value: 15, unitId: 'wh' }),
-		new MeasureSample({ label: '1 度电', value: 1, unitId: 'kwh' }),
-		new MeasureSample({ label: '1 克糖', value: 4, unitId: 'kcal' }),
+		new MeasureSample({ label: '一度电', value: 1, unitId: 'kwh' }),
+		new MeasureSample({ label: '一克糖', value: 4, unitId: 'kcal' }),
 		new MeasureSample({ label: '一根香蕉', value: 89, unitId: 'kcal' }),
 		new MeasureSample({ label: '一杯牛奶', value: 155, unitId: 'kcal' }),
 		new MeasureSample({ label: '一碗米饭', value: 232, unitId: 'kcal' }),
 		new MeasureSample({ label: '跑 1 公里', value: 60, unitId: 'kcal' }),
+		new MeasureSample({ label: '美式空调制冷量', value: 12000, unitId: 'btu' }),
 	]
 })
 
-// 压力换算：以帕斯卡为基准，共 7 个单位、8 个参照物
+// 压力换算：以帕斯卡为基准，共 7 个单位、8 个参照物，按公制 / 英制分组
 export const pressureCatalog: MeasureCatalog = new MeasureCatalog({
 	id: 'pressure',
 	name: '压力',
 	baseName: '帕斯卡',
 	defaultUnitId: 'pa',
-	systems: ['metric'],
-	groupedBySystem: false,
+	systems: ['metric', 'imperial'],
+	groupedBySystem: true,
 	units: [
 		new MeasureUnit({
 			id: 'pa',
@@ -1131,7 +1142,7 @@ export const pressureCatalog: MeasureCatalog = new MeasureCatalog({
 			id: 'psi',
 			label: '磅力/平方英寸',
 			symbol: 'psi',
-			system: 'metric',
+			system: 'imperial',
 			numerator: 44482216152605,
 			denominator: 6451600000,
 			offset: 0,
@@ -1281,8 +1292,8 @@ export const speedCatalog: MeasureCatalog = new MeasureCatalog({
 		new MeasureSample({ label: '步枪子弹', value: 900, unitId: 'ms' }),
 		new MeasureSample({ label: '第一宇宙速度', value: 7.9, unitId: 'kms' }),
 		new MeasureSample({ label: '光速', value: 299792.458, unitId: 'kms' }),
-		new MeasureSample({ label: '1 英里/小时', value: 1, unitId: 'mph' }),
-		new MeasureSample({ label: '1 节', value: 1, unitId: 'kn' }),
+		new MeasureSample({ label: '一英里每小时', value: 1, unitId: 'mph' }),
+		new MeasureSample({ label: '一节船速', value: 1, unitId: 'kn' }),
 	]
 })
 
