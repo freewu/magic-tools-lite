@@ -1,63 +1,317 @@
-// 渐进式延迟法定退休年龄测算（2025-01-01 起，参照人社部口径）
-// 身份分组：0 = 男职工（原 60 岁，每 4 个月延迟 1 个月，最长 +3 年）
-//           1 = 女职工·原 55（每 4 个月延迟 1 个月，最长 +3 年）
-//           2 = 女职工·原 50（每 2 个月延迟 1 个月，最长 +5 年）
+// 退休年龄测算，纯逻辑（不依赖界面）。
+//
+// 口径：《全国人民代表大会常务委员会关于实施渐进式延迟法定退休年龄的决定》
+// （2024-09-13 通过，2025-01-01 施行）：
+// * 男职工 60 岁 → 63 岁，每 4 个月出生推迟 1 个月；
+// * 原 55 岁女职工 → 58 岁，每 4 个月出生推迟 1 个月；
+// * 原 50 岁女职工 → 55 岁，每 2 个月出生推迟 1 个月；
+// * 最低缴费年限 2030 年起每年提高 6 个月，2039 年及以后为 20 年；
+// * 可自愿弹性提前（不低于原法定退休年龄）或协商延迟，前后各不超过 3 年。
 
-export type RetirementResult = {
-	originalAge: number
-	delayMonths: number
-	newAgeText: string
-	retireYear: number
-	retireMonth: number
-	minYearsText: string
+// 出生年份的可输入范围
+export const RETIREMENT_MIN_YEAR = 1940
+export const RETIREMENT_MAX_YEAR = 2035
+// 弹性提前 / 延迟各不超过 3 年
+export const FLEX_LIMIT_MONTHS = 36
+// 最低缴费年限：2029 年前 15 年，2030 年起每年提高 6 个月，封顶 20 年
+export const CONTRIBUTION_BASE_YEARS = 15
+export const CONTRIBUTION_MAX_YEARS = 20
+export const CONTRIBUTION_STEP_FROM_YEAR = 2030
+export const CONTRIBUTION_STEP_YEARS = 0.5
+
+// 参保人所属类别，决定原法定退休年龄与延迟节奏
+export class RetirementGroup {
+	// 存储用标识
+	code: string = ''
+	// 界面名称
+	label: string = ''
+	// 改革前的法定退休年龄（岁）
+	baseAge: number = 60
+	// 改革完成后的法定退休年龄（岁）
+	targetAge: number = 63
+	// 每多少个月出生，延迟 1 个月
+	stepMonths: number = 4
+
+	constructor(code: string, label: string, baseAge: number, targetAge: number, stepMonths: number) {
+		this.code = code
+		this.label = label
+		this.baseAge = baseAge
+		this.targetAge = targetAge
+		this.stepMonths = stepMonths
+	}
+
+	// 改革 2025 年 1 月开始，该类别人从「2025 − 原年龄」那一年 1 月出生起受影响
+	firstAffectedYear(): number {
+		return 2025 - this.baseAge
+	}
+
+	// 延迟上限（月）
+	maxDelayMonths(): number {
+		return (this.targetAge - this.baseAge) * 12
+	}
 }
 
-export const GROUP_NAMES: string[] = ['男职工（原 60 岁）', '女职工（原 55 岁）', '女职工（原 50 岁）']
+export const RETIREMENT_GROUPS: RetirementGroup[] = [
+	new RetirementGroup('male', '男职工', 60, 63, 4),
+	new RetirementGroup('female55', '女职工（管理技术）', 55, 58, 4),
+	new RetirementGroup('female50', '女职工（工人）', 50, 55, 2)
+]
 
-export function calcRetirement(birthYear: number, birthMonth: number, group: number): RetirementResult {
-	const origList: number[] = [60, 55, 50]
-	const stepList: number[] = [4, 4, 2]
-	const maxList: number[] = [36, 36, 60]
-	const orig = origList[group]
-	const step = stepList[group]
-	const maxDelay = maxList[group]
-
-	// 原法定退休月份（自“年0月”计的月份序号，1 月为 (year*12+0)）
-	const r0 = (birthYear + orig) * 12 + (birthMonth - 1)
-	const delta = r0 - 2025 * 12
-	let delay = 0
-	if (delta >= 0) {
-		delay = Math.floor(delta / step) + 1
-		if (delay > maxDelay) {
-			delay = maxDelay
+// 按标识找类别下标，找不到返回 0（男职工）
+export function retirementGroupIndexOf(code: string): number {
+	for (let i = 0; i < RETIREMENT_GROUPS.length; i++) {
+		if (RETIREMENT_GROUPS[i].code == code) {
+			return i
 		}
 	}
+	return 0
+}
 
-	const rNew = r0 + delay
-	const retireYear = Math.floor(rNew / 12)
-	const retireMonth = (rNew % 12) + 1
+// 年月
+export type YearMonth = {
+	year: number
+	month: number
+}
 
-	// 新法定退休年龄表述
-	const totalMonths = orig * 12 + delay
-	const ageY = Math.floor(totalMonths / 12)
-	const ageM = totalMonths % 12
-	let newAgeText = ageM == 0 ? ageY + ' 周岁' : ageY + ' 周岁 ' + ageM + ' 个月'
+// 年月加月份，返回新的年月
+export function addMonths(year: number, month: number, months: number): YearMonth {
+	const total = year * 12 + (month - 1) + months
+	const newYear = Math.floor(total / 12)
+	return { year: newYear, month: total - newYear * 12 + 1 }
+}
 
-	// 最低缴费年限：2030 年起由 15 年逐步提高至 20 年（每年 +0.5 年）
-	let minYearsText = '15 年'
-	if (retireYear >= 2040) {
-		minYearsText = '20 年'
-	} else if (retireYear >= 2030) {
-		const v = 15 + (retireYear - 2029) * 0.5
-		minYearsText = v + ' 年'
+// 从「年月」到「年月」相差多少个月
+export function monthsBetween(fromYear: number, fromMonth: number, toYear: number, toMonth: number): number {
+	return (toYear - fromYear) * 12 + (toMonth - fromMonth)
+}
+
+// 测算结果
+export class RetirementResult {
+	group: RetirementGroup
+	birthYear: number = 0
+	birthMonth: number = 0
+	// 相比原法定退休年龄延迟的月数，0 表示不受影响
+	delayMonths: number = 0
+	// 弹性提前后最早的退休年龄（月数）
+	earliestMonths: number = 0
+	// 弹性延迟后最晚的退休年龄（月数）
+	latestMonths: number = 0
+
+	constructor(group: RetirementGroup, birthYear: number, birthMonth: number, delayMonths: number,
+		earliestMonths: number, latestMonths: number) {
+		this.group = group
+		this.birthYear = birthYear
+		this.birthMonth = birthMonth
+		this.delayMonths = delayMonths
+		this.earliestMonths = earliestMonths
+		this.latestMonths = latestMonths
 	}
 
-	return {
-		originalAge: orig,
-		delayMonths: delay,
-		newAgeText: newAgeText,
-		retireYear: retireYear,
-		retireMonth: retireMonth,
-		minYearsText: minYearsText
+	// 改革后的法定退休年龄（月数）= 原年龄 + 延迟月数
+	legalAgeMonths(): number {
+		return this.group.baseAge * 12 + this.delayMonths
 	}
+
+	// 法定退休年龄的整岁部分
+	legalAgeYears(): number {
+		return Math.floor(this.legalAgeMonths() / 12)
+	}
+
+	// 法定退休年龄不满一年的月份部分
+	legalAgeExtraMonths(): number {
+		return this.legalAgeMonths() % 12
+	}
+
+	// 法定退休年月
+	retireYearMonth(): YearMonth {
+		return addMonths(this.birthYear, this.birthMonth, this.legalAgeMonths())
+	}
+
+	// 弹性提前后最早的退休年月
+	earliestYearMonth(): YearMonth {
+		return addMonths(this.birthYear, this.birthMonth, this.earliestMonths)
+	}
+
+	// 弹性延迟后最晚的退休年月
+	latestYearMonth(): YearMonth {
+		return addMonths(this.birthYear, this.birthMonth, this.latestMonths)
+	}
+
+	// 法定退休当年对应的最低缴费年限（年）
+	minimumContributionYears(): number {
+		return minimumContributionYearsAt(this.retireYearMonth().year)
+	}
+
+	// 是否已延迟到改革目标年龄
+	isCapped(): boolean {
+		return this.delayMonths >= this.group.maxDelayMonths()
+	}
+}
+
+// 按类别与出生年月测算法定退休年龄；出生早于受影响区间时延迟 0 个月
+export function calculateRetirement(birthYear: number, birthMonth: number,
+	group: RetirementGroup): RetirementResult {
+	const monthsSince = (birthYear - group.firstAffectedYear()) * 12 + (birthMonth - 1)
+	let delayMonths = 0
+	if (monthsSince >= 0) {
+		delayMonths = Math.floor(monthsSince / group.stepMonths) + 1
+		if (delayMonths > group.maxDelayMonths()) {
+			delayMonths = group.maxDelayMonths()
+		}
+	}
+	// 弹性提前不超过 3 年，且不得低于原法定退休年龄；延迟同样不超过 3 年
+	const baseMonths = group.baseAge * 12
+	let earliest = baseMonths + delayMonths - FLEX_LIMIT_MONTHS
+	if (earliest < baseMonths) {
+		earliest = baseMonths
+	}
+	return new RetirementResult(group, birthYear, birthMonth, delayMonths, earliest,
+		baseMonths + delayMonths + FLEX_LIMIT_MONTHS)
+}
+
+// 从「现在」到法定退休还差多少个月；已到或过了退休年月时为 0
+export function monthsUntilRetirement(result: RetirementResult, nowYear: number, nowMonth: number): number {
+	const target = result.retireYearMonth()
+	const diff = monthsBetween(nowYear, nowMonth, target.year, target.month)
+	return diff < 0 ? 0 : diff
+}
+
+// 某年退休对应的最低缴费年限（年）
+export function minimumContributionYearsAt(year: number): number {
+	if (year < CONTRIBUTION_STEP_FROM_YEAR) {
+		return CONTRIBUTION_BASE_YEARS
+	}
+	const years = CONTRIBUTION_BASE_YEARS + (year - CONTRIBUTION_STEP_FROM_YEAR + 1) * CONTRIBUTION_STEP_YEARS
+	return years > CONTRIBUTION_MAX_YEARS ? CONTRIBUTION_MAX_YEARS : years
+}
+
+// 「63 岁」/「60 岁 6 个月」
+export function ageText(months: number): string {
+	const years = Math.floor(months / 12)
+	const rest = months % 12
+	if (rest == 0) {
+		return years.toString() + ' 岁'
+	}
+	return years.toString() + ' 岁 ' + rest.toString() + ' 个月'
+}
+
+// 「24 年 3 个月」/「8 年」/「5 个月」
+export function spanText(months: number): string {
+	const years = Math.floor(months / 12)
+	const rest = months % 12
+	if (years == 0) {
+		return rest.toString() + ' 个月'
+	}
+	if (rest == 0) {
+		return years.toString() + ' 年'
+	}
+	return years.toString() + ' 年 ' + rest.toString() + ' 个月'
+}
+
+// 「2048 年 6 月」
+export function yearMonthText(year: number, month: number): string {
+	return year.toString() + ' 年 ' + month.toString() + ' 月'
+}
+
+// 「20 年」/「17.5 年」
+export function yearsValueText(years: number): string {
+	const rounded = Math.round(years * 10) / 10
+	if (rounded == Math.round(rounded)) {
+		return Math.round(rounded).toString() + ' 年'
+	}
+	return rounded.toString() + ' 年'
+}
+
+// 结果卡里的说明：「原法定退休年龄 60 岁，延迟 36 个月，已到 63 岁的改革目标；…」
+export function summaryText(result: RetirementResult): string {
+	const base = result.group.baseAge.toString()
+	if (result.delayMonths == 0) {
+		return '原法定退休年龄 ' + base + ' 岁，不受延迟退休影响。'
+	}
+	let capped = ''
+	if (result.isCapped()) {
+		capped = '，已到 ' + result.group.targetAge.toString() + ' 岁的改革目标'
+	}
+	return '原法定退休年龄 ' + base + ' 岁，延迟 ' + result.delayMonths.toString() + ' 个月' + capped +
+		'；可在法定退休年龄前后各 3 年内弹性选择。'
+}
+
+// 「2045 年 6 月 · 60 岁」
+export function flexValueText(year: number, month: number, ageMonths: number): string {
+	return yearMonthText(year, month) + ' · ' + ageText(ageMonths)
+}
+
+// 上次选的出生年月与人员类别
+const RETIREMENT_DRAFT_KEY = 'retirement-draft'
+
+export type RetirementDraft = {
+	birthYearText: string
+	birthMonth: number
+	groupCode: string
+}
+
+// 默认：1985 年 6 月、男职工
+export function defaultRetirementDraft(): RetirementDraft {
+	return { birthYearText: '1985', birthMonth: 6, groupCode: 'male' }
+}
+
+// 读取上次选择；字段缺失或越界时按默认值补
+export function loadRetirementDraft(): RetirementDraft {
+	const draft = defaultRetirementDraft()
+	const raw = uni.getStorageSync(RETIREMENT_DRAFT_KEY)
+	if (raw == null) {
+		return draft
+	}
+	const text = raw as string
+	if (text == '') {
+		return draft
+	}
+	const parts = text.split('|')
+	if (parts.length >= 3) {
+		const year = parseInt(parts[0])
+		const month = parseInt(parts[1])
+		draft.groupCode = parts[2]
+		if (year >= RETIREMENT_MIN_YEAR && year <= RETIREMENT_MAX_YEAR) {
+			draft.birthYearText = year.toString()
+		}
+		if (month >= 1 && month <= 12) {
+			draft.birthMonth = month
+		}
+	}
+	return draft
+}
+
+export function saveRetirementDraft(draft: RetirementDraft) {
+	uni.setStorageSync(RETIREMENT_DRAFT_KEY,
+		draft.birthYearText + '|' + draft.birthMonth.toString() + '|' + draft.groupCode)
+}
+
+// 结果卡里的四行（法定退休年龄 / 最低缴费年限 / 弹性提前 / 弹性延迟）
+export type RetirementInfoRow = {
+	label: string
+	value: string
+}
+
+export function buildInfoRows(result: RetirementResult): RetirementInfoRow[] {
+	const retire = result.retireYearMonth()
+	const earliest = result.earliestYearMonth()
+	const latest = result.latestYearMonth()
+	return [
+		{
+			label: '法定退休年龄',
+			value: ageText(result.legalAgeMonths())
+		},
+		{
+			label: '最低缴费年限',
+			value: yearsValueText(result.minimumContributionYears()) + '（' + retire.year.toString() + ' 年退休）'
+		},
+		{
+			label: '弹性提前最早',
+			value: flexValueText(earliest.year, earliest.month, result.earliestMonths)
+		},
+		{
+			label: '弹性延迟最晚',
+			value: flexValueText(latest.year, latest.month, result.latestMonths)
+		}
+	]
 }

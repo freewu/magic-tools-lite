@@ -2,58 +2,62 @@
 	<view class="page-shell">
 		<scroll-view class="page">
 			<view class="container">
+				<!-- 参保人 -->
 				<view class="card">
-					<text class="card-title">出生信息</text>
+					<view class="card-head">
+						<text class="card-title">参保人</text>
+						<text class="head-action" @click="onReset">重置</text>
+					</view>
+
 					<view class="field-row">
 						<text class="field-label">出生年份</text>
-						<input class="input-box" type="number" maxlength="4" placeholder="如 1975"
-							:value="yearInput" @input="onYearInput" />
+						<input class="input-box" type="number" maxlength="4" placeholder="1985"
+							:value="yearText" @input="onYearInput" />
+						<text class="unit-text" style="color:#8A94A6">年</text>
 					</view>
-					<view class="field-row">
-						<text class="field-label">出生月份</text>
-						<picker :range="monthNames" :value="monthIndex" @change="onMonthChange">
-							<view class="pick-box">
-								<text class="pick-text">{{ monthNames[monthIndex] }}</text>
-								<text class="pick-arrow">▾</text>
-							</view>
-						</picker>
+
+					<text class="sub-label">出生月份</text>
+					<view class="month-wrap">
+						<view class="month-chip" v-for="m in MONTHS" :key="m"
+							:style="m == birthMonth ? 'background-color:#EAF2FF;border-color:#007AFF' : 'background-color:#F7F8FA;border-color:#E5E5E5'"
+							@click="onMonthPick(m)">
+							<text class="month-text"
+								:style="m == birthMonth ? 'color:#007AFF' : 'color:#666666'">{{ m }} 月</text>
+						</view>
 					</view>
-					<view class="field-row">
-						<text class="field-label">人员身份</text>
-						<picker :range="GROUP_NAMES" :value="groupIndex" @change="onGroupChange">
-							<view class="pick-box">
-								<text class="pick-text">{{ GROUP_NAMES[groupIndex] }}</text>
-								<text class="pick-arrow">▾</text>
-							</view>
-						</picker>
+
+					<text class="sub-label">人员类别</text>
+					<view class="group-item" v-for="(group, gi) in groups" :key="gi"
+						:style="gi == groupIndex ? 'background-color:#EAF2FF;border-color:#007AFF' : 'background-color:#F7F8FA;border-color:#E5E5E5'"
+						@click="onGroupPick(gi)">
+						<text class="group-text"
+							:style="gi == groupIndex ? 'color:#007AFF' : 'color:#333333'">{{ group.label }} · 原 {{ group.baseAge }} 岁</text>
+						<text class="group-sub">每 {{ group.stepMonths }} 个月出生延迟 1 个月 → {{ group.targetAge }} 岁</text>
 					</view>
 				</view>
 
-				<view class="card" v-if="visible">
-					<text class="card-title">测算结果</text>
-					<view class="metric-row">
-						<text class="metric-label">原法定退休年龄</text>
-						<text class="metric-value">{{ originalText }}</text>
+				<!-- 结果 -->
+				<view class="card" v-if="hasResult">
+					<text class="result-label">法定退休时间</text>
+					<text class="result-value">{{ retireText }}</text>
+					<text class="countdown-text">{{ countdownText }}</text>
+					<text class="result-summary">{{ summaryLine }}</text>
+
+					<view class="info-row" v-for="(row, ri) in infoRows" :key="ri">
+						<text class="info-label">{{ row.label }}</text>
+						<text class="info-value">{{ row.value }}</text>
 					</view>
-					<view class="metric-row">
-						<text class="metric-label">延迟月数</text>
-						<text class="metric-value">{{ delayText }}</text>
-					</view>
-					<view class="metric-row">
-						<text class="metric-label">新法定退休年龄</text>
-						<text class="metric-value accent">{{ ageText }}</text>
-					</view>
-					<view class="metric-row">
-						<text class="metric-label">法定退休时间</text>
-						<text class="metric-value">{{ retireText }}</text>
-					</view>
-					<view class="metric-row">
-						<text class="metric-label">最低缴费年限</text>
-						<text class="metric-value">{{ minYears }}</text>
+				</view>
+				<view class="card" v-else>
+					<view class="empty-box">
+						<text class="empty-icon" style="color:#C9CFD8">📅</text>
+						<text class="empty-text">填入 1940~2035 之间的出生年份后自动测算</text>
 					</view>
 				</view>
 
-				<text class="tip-text page-tip">按《实施渐进式延迟法定退休年龄的决定》测算：2025 年 1 月起男职工原 60 岁每 4 个月延迟 1 个月至 63；女 55 岁档同规则至 58；女 50 岁档每 2 个月延迟 1 个月至 55。灵活就业、特殊工种及提前退休另有规定，结果仅供参考。</text>
+				<view class="card">
+					<text class="note-text">口径：《全国人民代表大会常务委员会关于实施渐进式延迟法定退休年龄的决定》，2025 年 1 月 1 日起施行。男职工 60 → 63 岁、原 55 岁女职工 55 → 58 岁（每 4 个月出生延迟 1 个月），原 50 岁女职工 50 → 55 岁（每 2 个月出生延迟 1 个月）；最低缴费年限自 2030 年起每年提高 6 个月，2039 年及以后为 20 年。可自愿提前（不低于原法定退休年龄）或协商延迟，前后各不超过 3 年。不含特殊工种提前退休、病退与军龄折算。</text>
+				</view>
 			</view>
 		</scroll-view>
 		<AppMenu />
@@ -62,53 +66,104 @@
 
 <script setup>
 	import AppMenu from '../../../components/app-menu.uvue'
-	import { calcRetirement, GROUP_NAMES } from './lib.uts'
+	import { RETIREMENT_GROUPS, RETIREMENT_MAX_YEAR, RETIREMENT_MIN_YEAR, RetirementDraft, RetirementGroup,
+		RetirementInfoRow, RetirementResult, buildInfoRows, calculateRetirement, defaultRetirementDraft,
+		loadRetirementDraft, monthsUntilRetirement, retirementGroupIndexOf, saveRetirementDraft, spanText,
+		summaryText, yearMonthText } from './lib.uts'
 
-	const monthNames: string[] = ['1 月', '2 月', '3 月', '4 月', '5 月', '6 月', '7 月', '8 月', '9 月', '10 月', '11 月', '12 月']
+	const MONTHS: number[] = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+	const groups: RetirementGroup[] = RETIREMENT_GROUPS
 
-	let yearInput = ref('')
-	let monthIndex = ref(0)
+	let yearText = ref('')
+	let birthMonth = ref(6)
 	let groupIndex = ref(0)
-	let visible = ref(false)
-	let originalText = ref('')
-	let delayText = ref('')
-	let ageText = ref('')
+
+	let hasResult = ref(false)
 	let retireText = ref('')
-	let minYears = ref('')
+	let countdownText = ref('')
+	let summaryLine = ref('')
+	let infoRows = ref<RetirementInfoRow[]>([])
+
+	function currentGroup(): RetirementGroup {
+		return RETIREMENT_GROUPS[groupIndex.value]
+	}
+
+	function currentDraft(): RetirementDraft {
+		return {
+			birthYearText: yearText.value,
+			birthMonth: birthMonth.value,
+			groupCode: currentGroup().code
+		}
+	}
+
+	// 出生年份：只保留最多 4 位数字
+	function sanitizeYear(raw: string): string {
+		let out = ''
+		for (let i = 0; i < raw.length && out.length < 4; i++) {
+			const c = raw.substring(i, i + 1)
+			if (c >= '0' && c <= '9') {
+				out += c
+			}
+		}
+		return out
+	}
+
+	// 把月数写成「还需奋斗 21 年 10 个月」
+	function updateCountdown(result: RetirementResult) {
+		const now = new Date()
+		const months = monthsUntilRetirement(result, now.getFullYear(), now.getMonth() + 1)
+		countdownText.value = months == 0 ? '已达到法定退休年龄' : '还需奋斗 ' + spanText(months)
+	}
 
 	function recalc() {
-		if (yearInput.value.length < 4) {
-			visible.value = false
+		const year = parseInt(yearText.value)
+		if (isNaN(year) || year < RETIREMENT_MIN_YEAR || year > RETIREMENT_MAX_YEAR) {
+			hasResult.value = false
+			infoRows.value = []
 			return
 		}
-		const y = parseInt(yearInput.value)
-		if (!isFinite(y) || y < 1940 || y > 2010) {
-			visible.value = false
-			return
-		}
-		const r = calcRetirement(y, monthIndex.value + 1, groupIndex.value)
-		visible.value = true
-		originalText.value = r.originalAge + ' 岁'
-		delayText.value = r.delayMonths + ' 个月'
-		ageText.value = r.newAgeText
-		retireText.value = r.retireYear + ' 年 ' + r.retireMonth + ' 月'
-		minYears.value = r.minYearsText
+		const result = calculateRetirement(year, birthMonth.value, currentGroup())
+		const retire = result.retireYearMonth()
+		hasResult.value = true
+		retireText.value = yearMonthText(retire.year, retire.month)
+		updateCountdown(result)
+		summaryLine.value = summaryText(result)
+		infoRows.value = buildInfoRows(result)
 	}
 
-	const onYearInput = (event: UniInputEvent) => {
-		yearInput.value = (event.detail.value as string)
+	function onYearInput(event: UniInputEvent) {
+		yearText.value = sanitizeYear((event.detail.value as string))
+		saveRetirementDraft(currentDraft())
 		recalc()
 	}
 
-	const onMonthChange = (event: UniPickerChangeEvent) => {
-		monthIndex.value = event.detail.value as number
+	function onMonthPick(month: number) {
+		birthMonth.value = month
+		saveRetirementDraft(currentDraft())
 		recalc()
 	}
 
-	const onGroupChange = (event: UniPickerChangeEvent) => {
-		groupIndex.value = event.detail.value as number
+	function onGroupPick(index: number) {
+		groupIndex.value = index
+		saveRetirementDraft(currentDraft())
 		recalc()
 	}
+
+	function onReset() {
+		const draft = defaultRetirementDraft()
+		yearText.value = draft.birthYearText
+		birthMonth.value = draft.birthMonth
+		groupIndex.value = retirementGroupIndexOf(draft.groupCode)
+		saveRetirementDraft(currentDraft())
+		recalc()
+	}
+
+	// 恢复上次选择
+	const draft = loadRetirementDraft()
+	yearText.value = draft.birthYearText
+	birthMonth.value = draft.birthMonth
+	groupIndex.value = retirementGroupIndexOf(draft.groupCode)
+	recalc()
 </script>
 
 <style>
@@ -128,87 +183,163 @@
 		margin-bottom: 24rpx;
 	}
 
+	.card-head {
+		flex-direction: row;
+		align-items: center;
+		justify-content: space-between;
+	}
+
 	.card-title {
 		font-size: 30rpx;
 		font-weight: bold;
-		color: #333333;
+		color: #1F2933;
+	}
+
+	.head-action {
+		font-size: 24rpx;
+		color: #007AFF;
 	}
 
 	.field-row {
 		flex-direction: row;
 		align-items: center;
-		margin-top: 16rpx;
+		margin-top: 20rpx;
 	}
 
 	.field-label {
-		width: 170rpx;
+		width: 160rpx;
 		font-size: 28rpx;
-		color: #333333;
+		color: #1F2933;
 	}
 
 	.input-box {
 		flex: 1;
-		height: 80rpx;
-		font-size: 32rpx;
-		color: #333333;
+		height: 76rpx;
+		font-size: 30rpx;
+		color: #1F2933;
 	}
 
-	.pick-box {
-		align-self: flex-start;
+	.unit-text {
+		width: 60rpx;
+		text-align: right;
+		font-size: 24rpx;
+	}
+
+	.sub-label {
+		margin-top: 22rpx;
+		font-size: 24rpx;
+		color: #8A94A6;
+	}
+
+	.month-wrap {
+		flex-direction: row;
+		flex-wrap: wrap;
+		justify-content: space-between;
+		margin-top: 10rpx;
+	}
+
+	.month-chip {
+		width: 156rpx;
 		height: 60rpx;
-		padding-left: 24rpx;
-		padding-right: 16rpx;
+		border-radius: 10rpx;
 		border-width: 1rpx;
 		border-style: solid;
-		border-color: #E5E5E5;
-		border-radius: 10rpx;
-		background-color: #F5F6F7;
-		flex-direction: row;
 		align-items: center;
+		justify-content: center;
+		margin-top: 10rpx;
 	}
 
-	.pick-text {
-		font-size: 28rpx;
-		color: #333333;
-	}
-
-	.pick-arrow {
-		margin-left: 12rpx;
+	.month-text {
 		font-size: 24rpx;
-		color: #909399;
 	}
 
-	.metric-row {
+	.group-item {
+		border-radius: 12rpx;
+		border-width: 1rpx;
+		border-style: solid;
+		padding: 16rpx;
+		margin-top: 10rpx;
+	}
+
+	.group-text {
+		font-size: 26rpx;
+		font-weight: bold;
+	}
+
+	.group-sub {
+		margin-top: 6rpx;
+		font-size: 22rpx;
+		color: #8A94A6;
+	}
+
+	.result-label {
+		font-size: 24rpx;
+		color: #8A94A6;
+	}
+
+	.result-value {
+		margin-top: 6rpx;
+		font-size: 56rpx;
+		font-weight: bold;
+		color: #007AFF;
+	}
+
+	.countdown-text {
+		margin-top: 8rpx;
+		font-size: 28rpx;
+		font-weight: bold;
+		color: #007AFF;
+	}
+
+	.result-summary {
+		margin-top: 8rpx;
+		font-size: 22rpx;
+		color: #8A94A6;
+		line-height: 34rpx;
+	}
+
+	.info-row {
 		flex-direction: row;
 		align-items: center;
 		justify-content: space-between;
-		margin-top: 16rpx;
+		padding-top: 16rpx;
+		padding-bottom: 16rpx;
+		border-bottom-width: 1rpx;
+		border-bottom-style: solid;
+		border-bottom-color: #F0F2F5;
 	}
 
-	.metric-label {
-		font-size: 28rpx;
-		color: #666666;
-	}
-
-	.metric-value {
-		font-size: 28rpx;
-		color: #333333;
-	}
-
-	.accent {
-		color: #007AFF;
-		font-weight: bold;
-		font-size: 34rpx;
-	}
-
-	.tip-text {
+	.info-label {
 		font-size: 24rpx;
-		color: #999999;
-		line-height: 36rpx;
+		color: #8A94A6;
 	}
 
-	.page-tip {
-		padding-left: 8rpx;
-		padding-right: 8rpx;
+	.info-value {
+		font-size: 26rpx;
+		font-weight: bold;
+		color: #1F2933;
+	}
+
+	.empty-box {
+		align-items: center;
+		padding-top: 30rpx;
+		padding-bottom: 30rpx;
+	}
+
+	.empty-icon {
+		font-size: 56rpx;
+	}
+
+	.empty-text {
+		margin-top: 14rpx;
+		font-size: 24rpx;
+		color: #8A94A6;
+		text-align: center;
+	}
+
+	.note-text {
+		font-size: 22rpx;
+		color: #999999;
+		line-height: 34rpx;
 	}
 </style>
