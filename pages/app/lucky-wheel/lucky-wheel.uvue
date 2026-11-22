@@ -2,38 +2,98 @@
 	<view class="wheel-shell">
 		<scroll-view class="page">
 			<view class="container">
-				<!-- 抽奖：转盘 -->
-				<view class="card wheel-card" :style="tabIndex == 0 ? '' : 'display:none'">
-					<!-- 转盘用 canvas 画填满的扇区；转动时整个 canvas 一起旋转（不重绘） -->
-					<!-- canvas 一旦挂载就不再销毁（重建后 createCanvasContextAsync 会拿不到上下文），
-					     所以页签与空状态都用 display:none 切换 -->
-					<view class="wheel-stage" :style="prizes.length >= 2 ? '' : 'display:none'">
-						<canvas id="lucky-wheel-canvas" class="wheel-canvas" :style="wheelStyle" />
-						<view class="wheel-hub" hover-class="wheel-hub-hover" @click="onSpin">
-							<text class="wheel-hub-text">{{ spinning ? '转动中' : '开始' }}</text>
+				<!-- 抽奖：转盘 + 中奖记录 -->
+				<view :style="tabIndex == 0 ? '' : 'display:none'">
+					<view class="card wheel-card">
+						<!-- 转盘用 canvas 画填满的扇区；转动时整个 canvas 一起旋转（不重绘） -->
+						<!-- canvas 一旦挂载就不再销毁（重建后 createCanvasContextAsync 会拿不到上下文），
+						     所以页签与空状态都用 display:none 切换 -->
+						<view class="wheel-stage" :style="prizes.length >= 2 ? '' : 'display:none'">
+							<canvas id="lucky-wheel-canvas" class="wheel-canvas" :style="wheelStyle" />
+							<view class="wheel-hub" hover-class="wheel-hub-hover" @click="onSpin">
+								<text class="wheel-hub-text">{{ spinning ? '转动中' : '开始' }}</text>
+							</view>
+							<text class="wheel-pointer" :style="'color:' + borderColor">▼</text>
 						</view>
-						<text class="wheel-pointer" :style="'color:' + borderColor">▼</text>
+						<view class="wheel-empty" v-if="prizes.length < 2">
+							<text class="empty-title">还没有奖项</text>
+							<text class="empty-text">先去右侧「设置」里添加奖项，至少 2 项才能抽奖</text>
+							<view class="btn" hover-class="btn-hover" @click="switchTab(1)">
+								<text class="btn-text">去设置</text>
+							</view>
+						</view>
+						<text class="result-title" v-if="resultText != ''">{{ resultText }}</text>
+						<text class="result-sub" v-else>{{ wheelHint }}</text>
 					</view>
-					<view class="wheel-empty" v-if="prizes.length < 2">
-						<text class="empty-title">还没有奖项</text>
-						<text class="empty-text">先去右侧「设置」里填写奖项，至少 2 项才能抽奖</text>
-						<view class="btn" hover-class="btn-hover" @click="switchTab(1)">
-							<text class="btn-text">去设置</text>
+
+					<view class="card">
+						<view class="card-head">
+							<text class="card-title">中奖记录</text>
+							<text class="card-count">最近 {{ records.length }} 条</text>
+						</view>
+						<view class="record-row" v-for="(item, index) in records" :key="index">
+							<text class="record-name">{{ item.name }}</text>
+							<text class="record-time">{{ timeText(item.time) }}</text>
+						</view>
+						<text class="hint-text" v-if="records.length == 0">还没有中奖记录，点「开始」转一把</text>
+						<view class="chips" v-if="records.length > 0">
+							<view class="chip" hover-class="chip-hover" @click="onClearRecords">
+								<text class="chip-text">清空记录</text>
+							</view>
 						</view>
 					</view>
-					<text class="result-title" v-if="resultText != ''">{{ resultText }}</text>
-					<text class="result-sub" v-else>{{ wheelHint }}</text>
 				</view>
 
-				<!-- 设置：奖项编辑 -->
+				<!-- 设置：奖池 / 外观与体验 -->
 				<view :style="tabIndex == 0 ? 'display:none' : ''">
 					<view class="card">
 						<view class="card-head">
-							<text class="card-title">奖项设置</text>
-							<text class="card-count">共 {{ prizes.length }} 项</text>
+							<text class="card-title">奖池</text>
+							<text class="card-count">共 {{ prizes.length }} / {{ maxPrizes }} 项</text>
 						</view>
-						<textarea class="input-area" auto-height="false" maxlength="300" placeholder="每行一项，也可用顿号 / 逗号分隔（至少 2 项）"
-							:value="prizesInput" @input="onPrizesInput" />
+
+						<view class="prize-item" v-for="(prize, index) in prizes" :key="index">
+							<view :class="index == cursor ? 'prize-row prize-row-active' : 'prize-row'">
+								<!-- 色点：点一下展开该行的配色板 -->
+								<view class="prize-color" :style="'background-color:' + fillColor(prize, index)"
+									@click="toggleColorPanel(index)" />
+								<text class="prize-name">{{ prize.name }}</text>
+								<view class="stepper">
+									<view class="step-btn" hover-class="step-btn-hover" @click="changeWeight(index, -1)">
+										<text class="step-btn-text">−</text>
+									</view>
+									<text class="step-value">{{ prize.weight }}</text>
+									<view class="step-btn" hover-class="step-btn-hover" @click="changeWeight(index, 1)">
+										<text class="step-btn-text">+</text>
+									</view>
+								</view>
+								<text class="prize-percent">{{ percentAt(index) }}</text>
+								<view class="del-btn" hover-class="del-btn-hover" @click="onRemovePrize(index)">
+									<text class="del-btn-text">×</text>
+								</view>
+							</view>
+							<view class="color-panel" v-if="colorIndex == index">
+								<view v-for="color in sectorPresets" :key="color" class="swatch"
+									:class="prize.color == color ? 'swatch swatch-active' : 'swatch'"
+									:style="'background-color:' + color" @click="onPickPrizeColor(index, color)" />
+								<view class="swatch swatch-empty"
+									:class="prize.color == '' ? 'swatch swatch-empty swatch-active' : 'swatch swatch-empty'"
+									@click="onPickPrizeColor(index, '')">
+									<text class="swatch-empty-text">默认</text>
+								</view>
+							</view>
+						</view>
+						<text class="hint-text" v-if="prizes.length == 0">还没有奖项，先在下面添加，至少 2 项</text>
+
+						<!-- 添加奖项 -->
+						<view class="add-row">
+							<input class="add-input" :key="nameInputKey" :value="newPrizeName" maxlength="20"
+								confirm-type="done" placeholder="输入奖项名，如「100 积分」" placeholder-class="add-placeholder"
+								@input="onNameInput" @confirm="onAddPrize" />
+							<view class="add-btn" hover-class="add-btn-hover" @click="onAddPrize">
+								<text class="add-btn-text">添加</text>
+							</view>
+						</view>
 						<view class="chips">
 							<view class="chip" hover-class="chip-hover" @click="fillSample">
 								<text class="chip-text">填入示例</text>
@@ -42,24 +102,32 @@
 								<text class="chip-text">清空</text>
 							</view>
 						</view>
+						<text class="tip-text">权重 1~99，越大中奖概率越高（右侧是实时概率）；点左侧色点可改扇区颜色。</text>
+					</view>
+
+					<view class="card">
+						<view class="card-head">
+							<text class="card-title">外观与体验</text>
+						</view>
 						<view class="setting-row">
 							<text class="setting-label">边框颜色</text>
 							<view class="swatches">
-								<view class="swatch" v-for="(color, index) in borderPresets" :key="color"
+								<view class="swatch" v-for="color in borderPresets" :key="color"
 									:class="color == borderColor ? 'swatch swatch-active' : 'swatch'"
 									:style="'background-color:' + color" @click="setBorderColor(color)" />
 							</view>
 						</view>
-						<view class="prize-list">
-							<view class="prize-row" v-for="(prize, index) in prizes" :key="index"
-								:class="index == cursor ? 'prize-row prize-row-active' : 'prize-row'">
-								<text class="prize-name">{{ prize }}</text>
-								<text class="prize-idx">{{ index + 1 }}</text>
-							</view>
-							<text class="hint-text" v-if="prizes.length == 0">还没有奖项，先在上面的输入框里填写</text>
+						<view class="setting-row">
+							<text class="setting-label">转动音效</text>
+							<switch class="setting-switch" :checked="soundOn" color="#007AFF" @change="onSoundChange" />
 						</view>
-						<text class="tip-text">奖项与边框颜色会自动保存在本机，下次打开仍在；至少 2 项才能抽奖。</text>
+						<view class="setting-row">
+							<text class="setting-label">中奖震动</text>
+							<switch class="setting-switch" :checked="vibrateOn" color="#007AFF" @change="onVibrateChange" />
+						</view>
+						<text class="tip-text">奖项、颜色与开关都会自动保存在本机，下次打开仍在。</text>
 					</view>
+
 					<view class="card">
 						<view class="btn" hover-class="btn-hover" @click="switchTab(0)">
 							<text class="btn-text">保存并去抽奖</text>
@@ -89,48 +157,79 @@
 <script setup>
 	import AppMenu from '../../../components/app-menu.uvue'
 	import {
+		addRecord,
+		appendPrize,
 		BORDER_PRESETS,
+		bumpWeight,
+		clearRecords,
+		formatRecordTime,
 		indexAtPointer,
-		joinPrizes,
+
 		labelFontSize,
 		loadBorderColor,
+		loadFlag,
 		loadPrizes,
+		loadRecords,
+		MAX_PRIZES,
 		parsePrizes,
-		pickPrize,
+		percentOf,
+		pickPrizeIndex,
+		Prize,
+		prizeFillColor,
+		removePrizeAt,
+		samplePrizes,
 		saveBorderColor,
+		saveFlag,
 		savePrizes,
+		saveRecords,
 		sectorAngle,
 		sectorCenter,
-		sectorColor,
+		SECTOR_PRESETS,
+		setPrizeColor,
+		SOUND_KEY,
 		targetAngle,
 		TEXT_COLOR,
 		textMaxWidth,
 		textRadius,
+		VIBRATE_KEY,
 		WHEEL_R,
 		WHEEL_RIM
 	} from './lib.uts'
+	import { playTick, playWin, prepareAudio, releaseAudio, vibrate } from './audio.uts'
 
-	// 「填入示例」用的奖项；parsePrizes 会去重，所以这里不重复
-	const SAMPLE_PRIZES: string[] = ['谢谢参与', '再来一次', '50 积分', '100 积分', '蓝牙耳机', '10 积分', '神秘大奖', '优惠券']
 	// 边框可选颜色（默认红色在 lib.uts 的 BORDER_DEFAULT）
 	const borderPresets: string[] = BORDER_PRESETS
+	// 奖项可选扇区颜色（空串＝按顺序自动取色）
+	const sectorPresets: string[] = SECTOR_PRESETS
+	const maxPrizes: number = MAX_PRIZES
 	const CANVAS_ID = 'lucky-wheel-canvas'
 
 	// 页签：0 抽奖 / 1 设置
 	let tabIndex = ref(0)
-	// 设置页输入框的原始文本（每行一项）
-	let prizesInput = ref('')
-	// 参与抽奖的奖项（已解析去重）
-	let prizes = ref<string[]>([])
+	// 奖池（已解析：名称 + 权重 + 颜色）
+	let prizes = ref<Prize[]>([])
 	// 边框颜色（默认红色，保存在本机）
 	let borderColor = ref(loadBorderColor())
 	// 指针当前指向的扇区（转动中实时变化，停止后即中奖项）
 	let cursor = ref(-1)
 	let spinning = ref(false)
 	let resultText = ref('')
-	let wheelHint = ref('填写奖项后开始抽奖')
+	let wheelHint = ref('添加奖项后开始抽奖')
 	// 转盘整体旋转角度（顺时针累加），作用在 canvas 这个 view 上
 	let wheelStyle = ref('transform:rotate(0deg)')
+
+	// 中奖记录（最近在前）
+	let records = ref(loadRecords())
+	// 音效 / 震动开关
+	let soundOn = ref(loadFlag(SOUND_KEY))
+	let vibrateOn = ref(loadFlag(VIBRATE_KEY))
+
+	// 新增奖项的输入框
+	let newPrizeName = ref('')
+	// 输入框的 key：添加成功后自增，把输入框重建为空（uni-app x 里 :value 回填不一定刷新）
+	let nameInputKey = ref(0)
+	// 展开配色板的奖项下标（-1 表示都收起）
+	let colorIndex = ref(-1)
 
 	// canvas 上下文。canvas 常驻（页签只切 display），上下文只取一次
 	let canvasCtx: CanvasRenderingContext2D | null = null
@@ -140,7 +239,23 @@
 	let angle: number = 0
 	let spinTimer: number = 0
 	const SPIN_TICK_MS = 40
-	const SPIN_DURATION_MS = 3200
+	const SPIN_DURATION_MS = 3600
+
+	// ------------------------------------------------------------ 模板里用到的包装（保持模板简单）
+
+	function fillColor(prize: Prize, index: number): string {
+		return prizeFillColor(prize, index, prizes.value.length)
+	}
+
+	function percentAt(index: number): string {
+		return percentOf(prizes.value, index)
+	}
+
+	function timeText(ms: number): string {
+		return formatRecordTime(ms)
+	}
+
+	// ------------------------------------------------------------ 绘制
 
 	// 把整张转盘画到 canvas 上：扇区填满颜色 + 边框色描边 + 外圈圆环 + 沿半径的文字
 	function drawWheel() {
@@ -185,7 +300,7 @@
 			ctx.moveTo(r, r)
 			ctx.arc(r, r, r, start, end, false)
 			ctx.closePath()
-			ctx.fillStyle = sectorColor(i, count)
+			ctx.fillStyle = fillColor(prizes.value[i], i)
 			ctx.fill()
 			ctx.stroke()
 		}
@@ -208,7 +323,7 @@
 			ctx.save()
 			ctx.translate(r, r)
 			ctx.rotate((sectorCenter(i, count) - 90) * Math.PI / 180)
-			ctx.fillText(prizes.value[i], mid, 0, maxWidth)
+			ctx.fillText(prizes.value[i].name, mid, 0, maxWidth)
 			ctx.restore()
 		}
 	}
@@ -268,9 +383,74 @@
 		if (cursor.value >= prizes.value.length) {
 			cursor.value = prizes.value.length - 1
 		}
-		wheelHint.value = prizes.value.length >= 2 ? '点中间的「开始」，转盘就会转起来' : '填写奖项后开始抽奖'
+		wheelHint.value = prizes.value.length >= 2 ? '点中间的「开始」，转盘就会转起来' : '添加奖项后开始抽奖'
 		drawWheel()
 	}
+
+	// ------------------------------------------------------------ 奖池编辑
+
+	// 奖项变化后统一走这里：保存 + 重画
+	function commitPrizes(next: Prize[]) {
+		prizes.value = next
+		savePrizes(next)
+		if (colorIndex.value >= next.length) {
+			colorIndex.value = -1
+		}
+		refreshWheel()
+	}
+
+	function onNameInput(event: UniInputEvent) {
+		newPrizeName.value = (event.detail.value as string)
+	}
+
+	function onAddPrize() {
+		const name = newPrizeName.value.trim()
+		if (name == '') {
+			uni.showToast({ title: '先输入奖项名', icon: 'none' })
+			return
+		}
+		const next = appendPrize(prizes.value, name)
+		if (next.length == prizes.value.length) {
+			uni.showToast({
+				title: prizes.value.length >= MAX_PRIZES ? '最多 ' + MAX_PRIZES + ' 项' : '已经有这个奖项了',
+				icon: 'none'
+			})
+			return
+		}
+		commitPrizes(next)
+		newPrizeName.value = ''
+		nameInputKey.value = nameInputKey.value + 1
+	}
+
+	function onRemovePrize(index: number) {
+		commitPrizes(removePrizeAt(prizes.value, index))
+	}
+
+	// 权重 ±1
+	function changeWeight(index: number, delta: number) {
+		commitPrizes(bumpWeight(prizes.value, index, delta))
+	}
+
+	function toggleColorPanel(index: number) {
+		colorIndex.value = colorIndex.value == index ? -1 : index
+	}
+
+	function onPickPrizeColor(index: number, color: string) {
+		commitPrizes(setPrizeColor(prizes.value, index, color))
+	}
+
+	function fillSample() {
+		commitPrizes(samplePrizes())
+	}
+
+	function clearPrizes() {
+		stopSpin()
+		cursor.value = -1
+		resultText.value = ''
+		commitPrizes([] as Prize[])
+	}
+
+	// ------------------------------------------------------------ 外观 / 开关
 
 	function setBorderColor(color: string) {
 		if (borderColor.value == color) {
@@ -280,6 +460,25 @@
 		saveBorderColor(color)
 		drawWheel()
 	}
+
+	function onSoundChange(event: UniSwitchChangeEvent) {
+		soundOn.value = event.detail.value
+		saveFlag(SOUND_KEY, soundOn.value)
+		// 打开时播一声，顺带确认音频可用
+		if (soundOn.value) {
+			playTick(true)
+		}
+	}
+
+	function onVibrateChange(event: UniSwitchChangeEvent) {
+		vibrateOn.value = event.detail.value
+		saveFlag(VIBRATE_KEY, vibrateOn.value)
+		if (vibrateOn.value) {
+			vibrate(true)
+		}
+	}
+
+	// ------------------------------------------------------------ 抽奖
 
 	function setAngle(deg: number) {
 		angle = deg
@@ -294,34 +493,6 @@
 		spinning.value = false
 	}
 
-	// 解析输入框并同步转盘；persist 为 true 时同时写入本地存储
-	function applyDraft(persist: boolean) {
-		const parsed = parsePrizes(prizesInput.value)
-		prizes.value = parsed
-		if (persist) {
-			savePrizes(parsed)
-		}
-		refreshWheel()
-	}
-
-	const onPrizesInput = (event: UniInputEvent) => {
-		prizesInput.value = (event.detail.value as string)
-		applyDraft(true)
-	}
-
-	function fillSample() {
-		prizesInput.value = joinPrizes(SAMPLE_PRIZES)
-		applyDraft(true)
-	}
-
-	function clearPrizes() {
-		stopSpin()
-		prizesInput.value = ''
-		cursor.value = -1
-		resultText.value = ''
-		applyDraft(true)
-	}
-
 	function switchTab(index: number) {
 		if (tabIndex.value == index) {
 			return
@@ -330,7 +501,13 @@
 		if (index == 0) {
 			// canvas 一直挂着，切回来只需确保已绘制（隐藏期间改过奖项也能刷新）
 			initCanvas()
+		} else {
+			colorIndex.value = -1
 		}
+	}
+
+	function onClearRecords() {
+		records.value = clearRecords()
 	}
 
 	function onSpin() {
@@ -339,19 +516,18 @@
 		}
 		const count = prizes.value.length
 		if (count < 2) {
-			uni.showToast({
-				title: '至少填写 2 个奖项',
-				icon: 'none'
-			})
+			uni.showToast({ title: '至少添加 2 个奖项', icon: 'none' })
 			return
 		}
 		stopSpin()
 		spinning.value = true
 		resultText.value = ''
-		const target = pickPrize(count)
+		// 按权重抽：权重越大越容易中
+		const target = pickPrizeIndex(prizes.value)
 		const from = angle
 		const end = targetAngle(from, target, count, count > 8 ? 5 : 4)
 		const started = Date.now()
+		let tickCursor = indexAtPointer(count, from)
 		spinTimer = setInterval(() => {
 			let t = (Date.now() - started) / SPIN_DURATION_MS
 			if (t > 1) {
@@ -360,7 +536,14 @@
 			// 先快后慢：末段速度接近 0，停下来时正好压在指针下
 			const eased = 1 - (1 - t) * (1 - t) * (1 - t)
 			setAngle(from + (end - from) * eased)
-			cursor.value = indexAtPointer(count, angle)
+			// 指针换了扇区就「哒」一声，转速慢下来时声音也跟着稀
+			const live = prizes.value.length
+			const now = indexAtPointer(live, angle)
+			cursor.value = now
+			if (now != tickCursor) {
+				tickCursor = now
+				playTick(soundOn.value)
+			}
 			if (t >= 1) {
 				clearInterval(spinTimer)
 				spinTimer = 0
@@ -368,9 +551,14 @@
 				setAngle(end % 360)
 				spinning.value = false
 				// 转动过程中奖项可能被改过，中奖项还在才算有效
-				if (target < prizes.value.length) {
+				if (target >= 0 && target < prizes.value.length) {
+					const won = prizes.value[target].name
 					cursor.value = target
-					resultText.value = '🎉 ' + prizes.value[target]
+					resultText.value = '🎉 ' + won
+					records.value = addRecord(records.value, won)
+					saveRecords(records.value)
+					playWin(soundOn.value)
+					vibrate(vibrateOn.value)
 				}
 			}
 		}, SPIN_TICK_MS)
@@ -378,13 +566,14 @@
 
 	// 初始化：有奖项就留在「抽奖」，没有则默认进「设置」
 	const saved = loadPrizes()
-	prizesInput.value = joinPrizes(saved)
-	applyDraft(false)
+	prizes.value = saved
+	refreshWheel()
 	cursor.value = -1
 	tabIndex.value = saved.length >= 2 ? 0 : 1
 
 	onReady(() => {
 		initCanvas()
+		prepareAudio()
 	})
 
 	onUnload(() => {
@@ -394,6 +583,7 @@
 			ctxRetryTimer = 0
 		}
 		canvasCtx = null
+		releaseAudio()
 	})
 </script>
 
@@ -527,19 +717,175 @@
 		text-align: center;
 	}
 
-	/* ---------------------------------------------------------------- 设置 */
+	/* ---------------------------------------------------------------- 中奖记录 */
 
-	.input-area {
-		height: 200rpx;
+	.record-row {
+		flex-direction: row;
+		align-items: center;
+		justify-content: space-between;
+		padding-top: 14rpx;
+		padding-bottom: 14rpx;
+		border-bottom-width: 1rpx;
+		border-bottom-style: solid;
+		border-bottom-color: #F0F2F5;
+	}
+
+	.record-name {
+		flex: 1;
+		font-size: 28rpx;
+		color: #333333;
+	}
+
+	.record-time {
+		font-size: 24rpx;
+		color: #999999;
+	}
+
+	/* ---------------------------------------------------------------- 奖池编辑 */
+
+	.prize-item {
+		margin-top: 8rpx;
+	}
+
+	.prize-row {
+		flex-direction: row;
+		align-items: center;
+		padding-top: 8rpx;
+		padding-bottom: 8rpx;
+		padding-left: 12rpx;
+		padding-right: 8rpx;
+		border-radius: 10rpx;
+	}
+
+	.prize-row-active {
+		background-color: #E8F3FF;
+	}
+
+	/* 扇区颜色圆点（点击展开配色板） */
+	.prize-color {
+		width: 36rpx;
+		height: 36rpx;
+		border-radius: 18rpx;
+		border-width: 2rpx;
+		border-style: solid;
+		border-color: #E3E6EB;
+		box-sizing: border-box;
+	}
+
+	.prize-name {
+		flex: 1;
+		margin-left: 16rpx;
+		margin-right: 12rpx;
+		font-size: 28rpx;
+		color: #333333;
+	}
+
+	/* 权重加减 */
+	.stepper {
+		flex-direction: row;
+		align-items: center;
+	}
+
+	.step-btn {
+		width: 48rpx;
+		height: 48rpx;
+		border-radius: 24rpx;
+		background-color: #F2F5FA;
+		align-items: center;
+		justify-content: center;
+	}
+
+	.step-btn-hover {
+		background-color: #E6ECF6;
+	}
+
+	.step-btn-text {
+		font-size: 30rpx;
+		line-height: 34rpx;
+		color: #4A5568;
+	}
+
+	.step-value {
+		width: 56rpx;
+		text-align: center;
+		font-size: 26rpx;
+		color: #333333;
+	}
+
+	.prize-percent {
+		width: 90rpx;
+		text-align: right;
+		font-size: 24rpx;
+		color: #999999;
+	}
+
+	.del-btn {
+		width: 48rpx;
+		height: 48rpx;
+		margin-left: 8rpx;
+		border-radius: 24rpx;
+		align-items: center;
+		justify-content: center;
+	}
+
+	.del-btn-hover {
+		background-color: #FDECEC;
+	}
+
+	.del-btn-text {
+		font-size: 32rpx;
+		line-height: 36rpx;
+		color: #E54D42;
+	}
+
+	/* 展开的配色板 */
+	.color-panel {
+		flex-direction: row;
+		align-items: center;
+		flex-wrap: wrap;
+		padding-left: 12rpx;
+		padding-bottom: 8rpx;
+	}
+
+	/* 添加奖项 */
+	.add-row {
+		flex-direction: row;
+		align-items: center;
 		margin-top: 16rpx;
+	}
+
+	.add-input {
+		flex: 1;
+		height: 80rpx;
 		background-color: #F5F6F7;
 		border-radius: 10rpx;
-		padding: 16rpx;
+		padding-left: 16rpx;
+		padding-right: 16rpx;
 		font-size: 26rpx;
-		line-height: 38rpx;
 		color: #333333;
-		width: 100%;
-		box-sizing: border-box;
+	}
+
+	.add-placeholder {
+		color: #B0B6BE;
+	}
+
+	.add-btn {
+		width: 132rpx;
+		height: 80rpx;
+		margin-left: 16rpx;
+		border-radius: 10rpx;
+		background-color: #007AFF;
+		align-items: center;
+		justify-content: center;
+	}
+
+	.add-btn-hover {
+		background-color: #0062CC;
+	}
+
+	.add-btn-text {
+		font-size: 28rpx;
+		color: #FFFFFF;
 	}
 
 	.chips {
@@ -566,7 +912,7 @@
 		color: #4A5568;
 	}
 
-	/* 边框颜色选择 */
+	/* 外观与体验 */
 	.setting-row {
 		flex-direction: row;
 		align-items: center;
@@ -577,6 +923,10 @@
 	.setting-label {
 		font-size: 26rpx;
 		color: #333333;
+	}
+
+	.setting-switch {
+		transform: scale(0.85);
 	}
 
 	.swatches {
@@ -600,33 +950,16 @@
 		border-color: #1F2933;
 	}
 
-	.prize-list {
-		margin-top: 16rpx;
-	}
-
-	.prize-row {
-		flex-direction: row;
+	/* 「默认」配色块 */
+	.swatch-empty {
+		background-color: #FFFFFF;
+		border-color: #E3E6EB;
 		align-items: center;
-		justify-content: space-between;
-		padding-top: 10rpx;
-		padding-bottom: 10rpx;
-		padding-left: 16rpx;
-		padding-right: 16rpx;
-		border-radius: 10rpx;
-		margin-top: 8rpx;
+		justify-content: center;
 	}
 
-	.prize-row-active {
-		background-color: #E8F3FF;
-	}
-
-	.prize-name {
-		font-size: 28rpx;
-		color: #333333;
-	}
-
-	.prize-idx {
-		font-size: 24rpx;
+	.swatch-empty-text {
+		font-size: 18rpx;
 		color: #999999;
 	}
 

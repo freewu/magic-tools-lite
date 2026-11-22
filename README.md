@@ -22,7 +22,7 @@
 - 历史朝代（年份查询 + 朝代年表）
 - 退休年龄（渐进式延迟法定退休年龄测算）
 - 退休金计算（基础养老金 + 个人账户养老金估算）
-- 抽奖转盘（自定义奖项随机抽取）
+- 抽奖转盘（自定义奖项：权重概率 / 单项配色 / 边框色，音效与震动可关，中奖记录本地保存）
 - 血型遗传（ABO 遗传概率估算）
 - 车牌城市（省份简称 + 字母查归属地）
 - 身份证号码解析（18 位校验位 / 出生 / 性别）
@@ -59,7 +59,7 @@
 │       ├── dynasties         # 历史朝代（lib.uts / data.uts）
 │       ├── retirement-age    # 退休年龄（lib.uts）
 │       ├── pension           # 退休金计算（lib.uts）
-│       ├── lucky-wheel       # 抽奖转盘（lib.uts）
+│       ├── lucky-wheel       # 抽奖转盘（lib.uts 奖项·权重·记录·转盘几何 / audio.uts 音效与震动）
 │       ├── blood-type        # 血型遗传（lib.uts）
 │       ├── plate-city        # 车牌城市（lib.uts / data.uts）
 │       ├── id-card           # 身份证号码解析（lib.uts）
@@ -69,8 +69,8 @@
 │       └── qrcode            # 二维码生成（lib.uts：字节模式编码 / Reed-Solomon / 掩码优化）
 ├── common              # 公共模块（format.uts：数字 / 金额格式化）
 ├── components          # 公共组件（app-menu.uvue：工具页底部菜单，复制 tabBar 四项）
-├── scripts            # justfile 配套脚本（路径转换 to-posix / to-win / 图标生成 gen-pin-icons.py / HBuilderX 定位与就绪 / 安装 apk·ipa / 项目自检）
-└── static             # 图片资源（tabBar 图标 8 张 + 置顶图钉 2 张，后者由 gen-pin-icons.py 生成）
+├── scripts            # justfile 配套脚本（路径转换 to-posix / to-win / 图标生成 gen-pin-icons.py / 转盘音效生成 gen-wheel-audio.py / HBuilderX 定位与就绪 / 安装 apk·ipa / 项目自检）
+└── static             # 图片与音频资源（tabBar 图标 8 张 + 置顶图钉 2 张 + audio/tick.wav·win.wav，后两者分别由 gen-pin-icons.py / gen-wheel-audio.py 生成）
 ```
 
 ## 快速开始（just）

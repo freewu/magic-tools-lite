@@ -1,0 +1,103 @@
+// 转盘音效：转动 tick 与中奖提示音
+//
+// 音频文件由 scripts/gen-wheel-audio.py 生成（wav，各平台都能直接播）。
+// 播放失败（平台不支持 / 文件缺失 / 静音模式）一律静默忽略，不影响抽奖流程。
+
+const TICK_SRC = '/static/audio/tick.wav'
+const WIN_SRC = '/static/audio/win.wav'
+
+let tickAudio: InnerAudioContext | null = null
+let winAudio: InnerAudioContext | null = null
+// 只用一次初始化（页面销毁时统一释放）
+let audioReady = false
+
+function createPlayer(src: string, volume: number): InnerAudioContext | null {
+	try {
+		const player = uni.createInnerAudioContext()
+		player.src = src
+		player.volume = volume
+		return player
+	} catch (e) {
+		return null
+	}
+}
+
+// 首次进入抽奖页时调用：转盘较长，提前把播放器建好，转起来才不卡
+export function prepareAudio() {
+	if (audioReady) {
+		return
+	}
+	audioReady = true
+	tickAudio = createPlayer(TICK_SRC, 0.6)
+	winAudio = createPlayer(WIN_SRC, 1.0)
+}
+
+// 扇区切换的「哒」：短音频繁触发，先停再播，避免堆积
+export function playTick(enabled: boolean) {
+	if (!enabled) {
+		return
+	}
+	const player = tickAudio
+	if (player == null) {
+		return
+	}
+	try {
+		player.stop()
+		player.play()
+	} catch (e) {
+		// 忽略
+	}
+}
+
+export function playWin(enabled: boolean) {
+	if (!enabled) {
+		return
+	}
+	const player = winAudio
+	if (player == null) {
+		return
+	}
+	try {
+		player.stop()
+		player.play()
+	} catch (e) {
+		// 忽略
+	}
+}
+
+// 页面销毁时释放播放器
+export function releaseAudio() {
+	const tick = tickAudio
+	if (tick != null) {
+		try {
+			tick.stop()
+			tick.destroy()
+		} catch (e) {
+			// 忽略
+		}
+	}
+	const win = winAudio
+	if (win != null) {
+		try {
+			win.stop()
+			win.destroy()
+		} catch (e) {
+			// 忽略
+		}
+	}
+	tickAudio = null
+	winAudio = null
+	audioReady = false
+}
+
+// 短震动：中奖时用，开关打开才执行
+export function vibrate(enabled: boolean) {
+	if (!enabled) {
+		return
+	}
+	try {
+		uni.vibrateShort({ type: 'medium' })
+	} catch (e) {
+		// 平台不支持就忽略
+	}
+}
