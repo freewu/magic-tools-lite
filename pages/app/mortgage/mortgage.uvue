@@ -4,59 +4,159 @@
 			<view class="container">
 				<!-- 输入区 -->
 				<view class="card">
-					<text class="card-title">贷款信息</text>
+					<view class="card-head">
+						<text class="card-title">贷款信息</text>
+						<text class="head-action" @click="onReset">重置</text>
+					</view>
 
 					<view class="field-row">
 						<text class="field-label">贷款金额</text>
-						<input class="input-box" type="digit" maxlength="9" placeholder="请输入贷款金额"
-							:value="amountInput" @input="onAmountInput" />
-						<picker mode="selector" :range="unitTexts" :value="unitIndex" @change="onUnitChange">
+						<input class="input-box" type="digit" maxlength="12" placeholder="100" :value="amountText"
+							@input="onAmountInput" />
+						<picker mode="selector" :range="amountUnitLabels" :value="amountUnit" @change="onAmountUnitChange">
 							<view class="pick-box">
-								<text class="pick-text">{{ unitTexts[unitIndex] }}</text>
+								<text class="pick-text">{{ amountUnitLabels[amountUnit] }}</text>
 								<text class="pick-arrow">▾</text>
 							</view>
 						</picker>
 					</view>
+
 					<view class="field-row">
 						<text class="field-label">年利率</text>
-						<input class="input-box" type="digit" maxlength="6" placeholder="如 3.85（%）"
-							:value="rateInput" @input="onRateInput" />
+						<input class="input-box" type="digit" maxlength="6" placeholder="4.9" :value="rateText"
+							@input="onRateInput" />
+						<view class="suffix-box">
+							<text class="suffix-text">%</text>
+						</view>
 					</view>
+
 					<view class="field-row">
 						<text class="field-label">贷款期限</text>
-						<input class="input-box" type="number" maxlength="2" placeholder="请输入年数，如 30"
-							:value="yearsInput" @input="onYearsInput" />
-					</view>
-					<view class="field-row">
-						<text class="field-label">还款方式</text>
-						<picker mode="selector" :range="planTexts" :value="planIndex" @change="onPlanChange">
+						<input class="input-box" type="number" maxlength="4" placeholder="30" :value="termText"
+							@input="onTermInput" />
+						<picker mode="selector" :range="termUnitLabels" :value="termUnit" @change="onTermUnitChange">
 							<view class="pick-box">
-								<text class="pick-text">{{ planTexts[planIndex] }}</text>
+								<text class="pick-text">{{ termUnitLabels[termUnit] }}</text>
 								<text class="pick-arrow">▾</text>
 							</view>
 						</picker>
 					</view>
-					<text class="tip-text">贷款期限支持 1-30 年（整数）；利率按商业贷款年利率填写。</text>
+
+					<text class="field-caption">还款方式</text>
+					<view class="chip-row">
+						<view class="chip" v-for="(label, index) in methodLabels" :key="index" hover-class="chip-hover"
+							:style="index == method ? 'background-color:#EAF2FF;border-color:#007AFF' : 'background-color:#F7F8FA;border-color:#E5E5E5'"
+							@click="onPickMethod(index)">
+							<text class="chip-text"
+								:style="index == method ? 'color:#007AFF' : 'color:#666666'">{{ label }}</text>
+						</view>
+					</view>
+					<text class="tip-text">{{ inputTip }}</text>
 				</view>
 
-				<!-- 结果区 -->
-				<view class="card" v-if="resultVisible">
-					<text class="card-title">{{ resultTitle }}</text>
+				<!-- 结果摘要 -->
+				<view class="card" v-if="hasResult">
+					<text class="result-label">{{ paymentLabel }}</text>
+					<text class="result-value">¥{{ paymentText }}</text>
+					<text class="result-summary">{{ summaryText }}</text>
 
-					<view class="metric-row">
-						<text class="metric-label">月供</text>
-						<text class="metric-value metric-accent">{{ metricTexts[0] }}</text>
+					<!-- 三条金额条：长度按金额占「总还款」的比例缩放，本金 / 利息 / 总额一眼比出差距 -->
+					<view class="bar-block">
+						<view class="bar-head">
+							<text class="bar-label">贷款总额</text>
+							<text class="bar-value">{{ loanTotalText }}</text>
+						</view>
+						<view class="bar-track">
+							<view class="bar-fill" :style="'width:' + principalPercent + '%;background-color:#007AFF'"></view>
+						</view>
 					</view>
-					<view class="metric-row">
-						<text class="metric-label">支付总利息</text>
-						<text class="metric-value">{{ metricTexts[1] }}</text>
+					<view class="bar-block">
+						<view class="bar-head">
+							<text class="bar-label">总利息</text>
+							<text class="bar-value">{{ interestTotalText }}</text>
+						</view>
+						<view class="bar-track">
+							<view class="bar-fill" :style="'width:' + interestPercent + '%;background-color:#F5A623'"></view>
+						</view>
 					</view>
-					<view class="metric-row">
-						<text class="metric-label">还款总额</text>
-						<text class="metric-value">{{ metricTexts[2] }}</text>
+					<view class="bar-block">
+						<view class="bar-head">
+							<text class="bar-label">总还款</text>
+							<text class="bar-value bar-value-strong">{{ repayTotalText }}</text>
+						</view>
+						<view class="bar-track bar-track-split">
+							<view class="bar-seg" :style="'width:' + principalPercent + '%;background-color:#007AFF'"></view>
+							<view class="bar-seg" :style="'width:' + interestPercent + '%;background-color:#F5A623'"></view>
+						</view>
+					</view>
+					<view class="share-row">
+						<text class="share-text share-principal">本金 {{ principalPercent }}%</text>
+						<text class="share-text share-interest">利息 {{ interestPercent }}%</text>
+					</view>
+				</view>
+
+				<!-- 空结果提示 -->
+				<view class="card" v-else>
+					<view class="empty">
+						<text class="empty-icon" style="color:#C9CFD8">🏠</text>
+						<text class="empty-text">填写金额、利率与期限后自动计算</text>
+					</view>
+				</view>
+
+				<!-- 还款明细 -->
+				<view class="card" v-if="hasResult">
+					<view class="card-head">
+						<text class="card-title">还款明细</text>
+						<view class="chip-row chip-row-head">
+							<view class="chip chip-sm" hover-class="chip-hover"
+								:style="!byYear ? 'background-color:#EAF2FF;border-color:#007AFF' : 'background-color:#F7F8FA;border-color:#E5E5E5'"
+								@click="onPickGroup(false)">
+								<text class="chip-text chip-text-sm"
+									:style="!byYear ? 'color:#007AFF' : 'color:#666666'">按月</text>
+							</view>
+							<view class="chip chip-sm" hover-class="chip-hover"
+								:style="byYear ? 'background-color:#EAF2FF;border-color:#007AFF' : 'background-color:#F7F8FA;border-color:#E5E5E5'"
+								@click="onPickGroup(true)">
+								<text class="chip-text chip-text-sm"
+									:style="byYear ? 'color:#007AFF' : 'color:#666666'">按年</text>
+							</view>
+						</view>
 					</view>
 
-					<text class="tip-text">{{ tipText }}</text>
+					<view class="period-col-row">
+						<text class="period-col">期数</text>
+						<text class="period-col">{{ byYear ? '当年还款' : '本期还款' }}</text>
+					</view>
+
+					<view class="period-row" v-for="(row, index) in rows" :key="index">
+						<view class="period-top">
+							<text class="period-title">{{ row.title }}</text>
+							<text class="period-payment">{{ row.paymentText }}</text>
+						</view>
+						<!-- 条长按当期还款额缩放：等额本金逐期变短，拼出倒梯形 -->
+						<view class="period-track-wrap">
+							<view class="period-track" :style="'width:' + row.barWidth + '%'">
+								<view class="period-seg"
+									:style="'width:' + row.principalPercent + '%;background-color:#007AFF'"></view>
+								<view class="period-seg"
+									:style="'width:' + row.interestPercent + '%;background-color:#F5A623'"></view>
+							</view>
+						</view>
+						<view class="period-bottom">
+							<text class="period-principal">{{ row.principalText }}</text>
+							<text class="period-interest">{{ row.interestText }}</text>
+						</view>
+					</view>
+
+					<view class="more-btn" v-if="showMoreVisible" hover-class="more-btn-hover" @click="onShowMore">
+						<text class="more-text">{{ moreText }}</text>
+					</view>
+					<view class="more-btn" v-else-if="collapseVisible" hover-class="more-btn-hover" @click="onShowLess">
+						<text class="more-text">收起，只看前 12 {{ rowUnit }}</text>
+					</view>
+
+					<text class="tip-text" v-if="!isFixed">条长按当期还款额缩放：首期 100%，末期 60%；蓝色是本金、橙色是利息。</text>
+					<text class="tip-text" v-else>蓝色是本金、橙色是利息；等额本息每期还款额相同，所以条长等长。</text>
 				</view>
 			</view>
 		</scroll-view>
@@ -66,32 +166,77 @@
 
 <script setup>
 	import AppMenu from '../../../components/app-menu.uvue'
-	import { calcMortgageEI, calcMortgageEP } from './lib.uts'
+	import {
+		LOAN_AMOUNT_FACTORS,
+		LOAN_AMOUNT_LABELS,
+		LOAN_METHODS,
+		LOAN_TERM_UNITS,
+		LoanResult,
+		LoanRow,
+		buildLoanRows,
+		calculateLoan,
+		defaultLoanDraft,
+		fromMonths,
+		loadLoanDraft,
+		loanRowCount,
+		loanSummaryText,
+		saveLoanDraft,
+		toMonths
+	} from './lib.uts'
+	import { formatMoney, trimNumber } from '../../../common/format.uts'
 
-	const unitTexts: string[] = ['万元', '元']
-	const planTexts: string[] = ['等额本息', '等额本金']
-	const unitFactors: number[] = [10000, 1]
+	// 明细每展开一次追加多少行
+	const ROW_STEP = 24
+	// 默认只看前多少行（360 期一次铺开会很卡，先看首年再看全部）
+	const ROW_INITIAL = 12
 
-	let amountInput = ref('')
-	let rateInput = ref('')
-	let yearsInput = ref('')
-	let unitIndex = ref(0)
-	let planIndex = ref(0)
+	const amountUnitLabels: string[] = LOAN_AMOUNT_LABELS
+	const termUnitLabels: string[] = []
+	const methodLabels: string[] = []
+	for (let i = 0; i < LOAN_TERM_UNITS.length; i++) {
+		termUnitLabels.push(LOAN_TERM_UNITS[i].label)
+	}
+	for (let i = 0; i < LOAN_METHODS.length; i++) {
+		methodLabels.push(LOAN_METHODS[i].label)
+	}
 
-	let resultVisible = ref(false)
-	let resultTitle = ref('')
-	let metricTexts = ref<string[]>(['', '', ''])
-	let tipText = ref('')
+	// 当前有效结果（不放进响应式状态，界面用格式化文案展示）
+	let current: LoanResult | null = null
+
+	let amountText = ref('100')
+	let rateText = ref('4.9')
+	let termText = ref('30')
+	let amountUnit = ref(0)
+	let termUnit = ref(0)
+	let method = ref(0)
+	let inputTip = ref('')
+
+	let hasResult = ref(false)
+	let paymentLabel = ref('每月还款')
+	let paymentText = ref('')
+	let summaryText = ref('')
+	let loanTotalText = ref('')
+	let interestTotalText = ref('')
+	let repayTotalText = ref('')
+	let principalPercent = ref(0)
+	let interestPercent = ref(0)
+	let isFixed = ref(true)
+
+	let rows = ref<LoanRow[]>([])
+	let rowTotal = ref(0)
+	let rowLimit = ref(ROW_INITIAL)
+	let byYear = ref(false)
+	let rowUnit = ref('期')
+	let moreText = ref('')
+	let showMoreVisible = ref(false)
+	let collapseVisible = ref(false)
 
 	function toNum(raw: string): number {
 		if (raw == '') {
 			return 0
 		}
-		const n = parseFloat(raw)
-		if (isNaN(n)) {
-			return 0
-		}
-		return n
+		const value = parseFloat(raw)
+		return isNaN(value) ? 0 : value
 	}
 
 	// 仅保留数字与一个小数点（不允许以小数点开头）
@@ -122,82 +267,178 @@
 		return out
 	}
 
-	function fmtMoney(v: number): string {
-		const neg = v < 0
-		let x = Math.abs(v)
-		const r = Math.round(x * 100) / 100
-		const intv = Math.floor(r)
-		const dec = Math.round((r - intv) * 100)
-		let s = '' + intv
-		let out = ''
-		let cnt = 0
-		for (let i = s.length - 1; i >= 0; i--) {
-			out = s.substring(i, i + 1) + out
-			cnt++
-			if (cnt % 3 == 0 && i > 0) {
-				out = ',' + out
-			}
+	function round1(value: number): number {
+		return Math.round(value * 10) / 10
+	}
+
+	// 记住这次的输入（金额单位 / 期限单位 / 还款方式一起存）
+	function persist() {
+		saveLoanDraft({
+			amountText: amountText.value,
+			rateText: rateText.value,
+			termText: termText.value,
+			amountUnit: amountUnit.value,
+			termUnit: termUnit.value,
+			method: method.value
+		})
+	}
+
+	function updateTip() {
+		const methodTip = method.value == 0
+			? '等额本息：每期还款额固定，前期利息多、本金少。'
+			: '等额本金：每期本金固定，还款额逐月递减，总利息更少。'
+		inputTip.value = methodTip + '金额可切万元 / 元，期限可切年 / 月，最多 100 年（1200 期）。'
+	}
+
+	// 明细行：只铺前 rowLimit 行（0 表示全部），并更新「展开更多」文案
+	function refreshRows() {
+		rowUnit.value = byYear.value ? '年' : '期'
+		if (current == null) {
+			rows.value = []
+			rowTotal.value = 0
+			showMoreVisible.value = false
+			collapseVisible.value = false
+			return
 		}
-		const d = dec < 10 ? '0' + dec : '' + dec
-		return (neg ? '-' : '') + out + '.' + d
+		const result = current as LoanResult
+		rowTotal.value = loanRowCount(result, byYear.value)
+		rows.value = buildLoanRows(result, byYear.value, rowLimit.value)
+		const remain = rowTotal.value - rows.value.length
+		showMoreVisible.value = remain > 0
+		collapseVisible.value = rowLimit.value > 0 && rowLimit.value > ROW_INITIAL
+		moreText.value = '展开更多（还有 ' + remain.toString() + ' ' + rowUnit.value + '）'
 	}
 
 	function recalc() {
-		resultVisible.value = false
-		const principal = toNum(amountInput.value) * unitFactors[unitIndex.value]
-		const annualRate = toNum(rateInput.value)
-		const years = Math.round(toNum(yearsInput.value))
-		if (!(principal > 0) || !(annualRate > 0) || !(years >= 1 && years <= 30)) {
+		const amount = toNum(amountText.value) * LOAN_AMOUNT_FACTORS[amountUnit.value]
+		const months = toMonths(toNum(termText.value), termUnit.value)
+		const ratePct = toNum(rateText.value)
+		const result = calculateLoan(amount, ratePct, months, LOAN_METHODS[method.value].code)
+		current = result
+		updateTip()
+		if (result == null) {
+			hasResult.value = false
+			refreshRows()
 			return
 		}
-		if (planIndex.value == 0) {
-			const r = calcMortgageEI(principal, annualRate, years)
-			resultTitle.value = '计算结果（等额本息）'
-			tipText.value = '月供按“等额本息”测算，四舍五入到分；实际放款以银行还款计划为准。'
-			metricTexts.value = [
-				fmtMoney(r[0]) + ' 元',
-				fmtMoney(r[2]) + ' 元',
-				fmtMoney(r[1]) + ' 元'
-			]
-		} else {
-			const r = calcMortgageEP(principal, annualRate, years)
-			const months = years * 12
-			resultTitle.value = '计算结果（等额本金）'
-			tipText.value = '首月月供 ' + fmtMoney(r[0]) + ' 元，之后每月递减 ' + fmtMoney(r[1]) + ' 元，共 ' + months + ' 期；实际以银行还款计划为准。'
-			metricTexts.value = [
-				'首月 ' + fmtMoney(r[0]) + ' 元',
-				fmtMoney(r[3]) + ' 元',
-				fmtMoney(r[2]) + ' 元'
-			]
+		const fixed = result.isFixed()
+		isFixed.value = fixed
+		paymentLabel.value = fixed ? '每月还款' : '首月还款'
+		paymentText.value = formatMoney(result.firstPayment(), 2)
+		summaryText.value = loanSummaryText(result)
+		loanTotalText.value = '¥' + formatMoney(result.amount, 0)
+		interestTotalText.value = '¥' + formatMoney(result.totalInterest(), 0)
+		repayTotalText.value = '¥' + formatMoney(result.totalPayment(), 0)
+		principalPercent.value = round1(result.principalRatio() * 100)
+		interestPercent.value = round1(result.interestRatio() * 100)
+		hasResult.value = true
+		refreshRows()
+	}
+
+	// 金额 / 利率 / 期限一变就重算，并把当前输入记下来
+	function onAmountInput(event: UniInputEvent) {
+		amountText.value = sanitizeDecimal((event.detail.value as string))
+		persist()
+		recalc()
+	}
+
+	function onRateInput(event: UniInputEvent) {
+		rateText.value = sanitizeDecimal((event.detail.value as string))
+		persist()
+		recalc()
+	}
+
+	function onTermInput(event: UniInputEvent) {
+		termText.value = sanitizeInt((event.detail.value as string))
+		persist()
+		recalc()
+	}
+
+	// 切金额单位时换算数额（100 万元 ⇄ 1,000,000 元），算出来的钱不变
+	function onAmountUnitChange(event: UniPickerChangeEvent) {
+		const next = event.detail.value as number
+		if (next == amountUnit.value) {
+			return
 		}
-		resultVisible.value = true
-	}
-
-	const onAmountInput = (event: UniInputEvent) => {
-		amountInput.value = sanitizeDecimal((event.detail.value as string))
+		const value = toNum(amountText.value)
+		if (value > 0) {
+			const money = value * LOAN_AMOUNT_FACTORS[amountUnit.value]
+			amountText.value = trimNumber(Math.round(money / LOAN_AMOUNT_FACTORS[next] * 100) / 100)
+		}
+		amountUnit.value = next
+		persist()
 		recalc()
 	}
 
-	const onRateInput = (event: UniInputEvent) => {
-		rateInput.value = sanitizeDecimal((event.detail.value as string))
+	// 切期限单位时换算（30 年 ⇄ 360 月），避免「30 年」直接变成「30 月」
+	function onTermUnitChange(event: UniPickerChangeEvent) {
+		const next = event.detail.value as number
+		if (next == termUnit.value) {
+			return
+		}
+		const months = toMonths(toNum(termText.value), termUnit.value)
+		if (months > 0) {
+			termText.value = trimNumber(fromMonths(months, next))
+		}
+		termUnit.value = next
+		persist()
 		recalc()
 	}
 
-	const onYearsInput = (event: UniInputEvent) => {
-		yearsInput.value = sanitizeInt((event.detail.value as string))
+	function onPickMethod(index: number) {
+		if (index == method.value) {
+			return
+		}
+		method.value = index
+		persist()
 		recalc()
 	}
 
-	const onUnitChange = (event: UniPickerChangeEvent) => {
-		unitIndex.value = event.detail.value as number
+	// 按月 / 按年切换：行数变了，回到只铺首屏
+	function onPickGroup(groupByYear: boolean) {
+		if (groupByYear == byYear.value) {
+			return
+		}
+		byYear.value = groupByYear
+		rowLimit.value = ROW_INITIAL
+		refreshRows()
+	}
+
+	function onShowMore() {
+		const next = rowLimit.value + ROW_STEP
+		rowLimit.value = next >= rowTotal.value ? 0 : next
+		refreshRows()
+	}
+
+	function onShowLess() {
+		rowLimit.value = ROW_INITIAL
+		refreshRows()
+	}
+
+	// 重置回默认值（100 万元 / 4.9% / 30 年 / 等额本息）
+	function onReset() {
+		const draft = defaultLoanDraft()
+		amountText.value = draft.amountText
+		rateText.value = draft.rateText
+		termText.value = draft.termText
+		amountUnit.value = draft.amountUnit
+		termUnit.value = draft.termUnit
+		method.value = draft.method
+		rowLimit.value = ROW_INITIAL
+		byYear.value = false
+		persist()
 		recalc()
 	}
 
-	const onPlanChange = (event: UniPickerChangeEvent) => {
-		planIndex.value = event.detail.value as number
-		recalc()
-	}
-
+	// 恢复上次输入并算出结果
+	const draft = loadLoanDraft()
+	amountText.value = draft.amountText
+	rateText.value = draft.rateText
+	termText.value = draft.termText
+	amountUnit.value = draft.amountUnit
+	termUnit.value = draft.termUnit
+	method.value = draft.method
+	recalc()
 </script>
 
 <style>
@@ -217,11 +458,24 @@
 		margin-bottom: 24rpx;
 	}
 
+	.card-head {
+		flex-direction: row;
+		align-items: center;
+		justify-content: space-between;
+	}
+
 	.card-title {
 		font-size: 30rpx;
 		font-weight: bold;
 		color: #333333;
 	}
+
+	.head-action {
+		font-size: 26rpx;
+		color: #007AFF;
+	}
+
+	/* ---------------------------------------------------------------- 输入区 */
 
 	.field-row {
 		flex-direction: row;
@@ -244,8 +498,8 @@
 
 	.pick-box {
 		height: 60rpx;
-		padding-left: 24rpx;
-		padding-right: 16rpx;
+		padding-left: 20rpx;
+		padding-right: 14rpx;
 		border-width: 1rpx;
 		border-style: solid;
 		border-color: #E5E5E5;
@@ -256,37 +510,78 @@
 	}
 
 	.pick-text {
-		font-size: 28rpx;
+		font-size: 26rpx;
 		color: #333333;
 	}
 
 	.pick-arrow {
-		margin-left: 12rpx;
-		font-size: 24rpx;
+		margin-left: 8rpx;
+		font-size: 22rpx;
 		color: #909399;
 	}
 
-	.metric-row {
-		flex-direction: row;
+	.suffix-box {
+		width: 64rpx;
+		height: 60rpx;
 		align-items: center;
-		justify-content: space-between;
-		margin-top: 20rpx;
+		justify-content: center;
 	}
 
-	.metric-label {
+	.suffix-text {
 		font-size: 28rpx;
 		color: #666666;
 	}
 
-	.metric-value {
-		font-size: 28rpx;
+	.field-caption {
+		margin-top: 22rpx;
+		font-size: 26rpx;
 		color: #333333;
 	}
 
-	.metric-accent {
-		font-size: 36rpx;
-		font-weight: bold;
-		color: #FA5151;
+	.chip-row {
+		flex-direction: row;
+		align-items: center;
+		margin-top: 12rpx;
+	}
+
+	.chip {
+		padding-left: 24rpx;
+		padding-right: 24rpx;
+		padding-top: 10rpx;
+		padding-bottom: 10rpx;
+		margin-right: 12rpx;
+		border-width: 1rpx;
+		border-style: solid;
+		border-color: #E5E5E5;
+		border-radius: 24rpx;
+		background-color: #F7F8FA;
+	}
+
+	.chip-row-head {
+		flex-direction: row;
+		align-items: center;
+		margin-top: 0;
+	}
+
+	.chip-sm {
+		padding-left: 18rpx;
+		padding-right: 18rpx;
+		padding-top: 6rpx;
+		padding-bottom: 6rpx;
+		margin-right: 8rpx;
+		border-radius: 20rpx;
+	}
+
+	.chip-hover {
+		opacity: 0.8;
+	}
+
+	.chip-text {
+		font-size: 26rpx;
+	}
+
+	.chip-text-sm {
+		font-size: 22rpx;
 	}
 
 	.tip-text {
@@ -294,5 +589,197 @@
 		font-size: 24rpx;
 		color: #999999;
 		line-height: 36rpx;
+	}
+
+	/* ---------------------------------------------------------------- 结果摘要 */
+
+	.result-label {
+		font-size: 24rpx;
+		color: #8A94A6;
+	}
+
+	.result-value {
+		margin-top: 6rpx;
+		font-size: 58rpx;
+		font-weight: bold;
+		line-height: 70rpx;
+		color: #1F2933;
+	}
+
+	.result-summary {
+		margin-top: 6rpx;
+		font-size: 24rpx;
+		color: #8A94A6;
+	}
+
+	.bar-block {
+		margin-top: 24rpx;
+	}
+
+	.bar-head {
+		flex-direction: row;
+		align-items: center;
+		justify-content: space-between;
+	}
+
+	.bar-label {
+		font-size: 24rpx;
+		color: #666666;
+	}
+
+	.bar-value {
+		font-size: 24rpx;
+		color: #333333;
+	}
+
+	.bar-value-strong {
+		font-weight: bold;
+		color: #1F2933;
+	}
+
+	.bar-track {
+		margin-top: 8rpx;
+		height: 18rpx;
+		border-radius: 9rpx;
+		background-color: #F0F2F5;
+		overflow: hidden;
+	}
+
+	.bar-track-split {
+		flex-direction: row;
+	}
+
+	.bar-fill {
+		height: 18rpx;
+		border-radius: 9rpx;
+	}
+
+	.bar-seg {
+		height: 18rpx;
+	}
+
+	.share-row {
+		flex-direction: row;
+		align-items: center;
+		justify-content: space-between;
+		margin-top: 12rpx;
+	}
+
+	.share-text {
+		font-size: 22rpx;
+	}
+
+	.share-principal {
+		color: #007AFF;
+	}
+
+	.share-interest {
+		color: #D98B00;
+	}
+
+	/* ---------------------------------------------------------------- 空结果 */
+
+	.empty {
+		padding-top: 40rpx;
+		padding-bottom: 40rpx;
+		align-items: center;
+	}
+
+	.empty-icon {
+		font-size: 56rpx;
+	}
+
+	.empty-text {
+		margin-top: 16rpx;
+		font-size: 26rpx;
+		color: #999999;
+	}
+
+	/* ---------------------------------------------------------------- 还款明细 */
+
+	.period-col-row {
+		flex-direction: row;
+		align-items: center;
+		justify-content: space-between;
+		margin-top: 20rpx;
+	}
+
+	.period-col {
+		font-size: 22rpx;
+		color: #8A94A6;
+	}
+
+	.period-row {
+		margin-top: 20rpx;
+	}
+
+	.period-top {
+		flex-direction: row;
+		align-items: center;
+		justify-content: space-between;
+	}
+
+	.period-title {
+		font-size: 24rpx;
+		font-weight: bold;
+		color: #666666;
+	}
+
+	.period-payment {
+		font-size: 26rpx;
+		font-weight: bold;
+		color: #1F2933;
+	}
+
+	.period-track-wrap {
+		flex-direction: row;
+		margin-top: 8rpx;
+	}
+
+	.period-track {
+		height: 16rpx;
+		flex-direction: row;
+		border-radius: 8rpx;
+		background-color: #F0F2F5;
+		overflow: hidden;
+	}
+
+	.period-seg {
+		height: 16rpx;
+	}
+
+	.period-bottom {
+		flex-direction: row;
+		align-items: center;
+		justify-content: space-between;
+		margin-top: 6rpx;
+	}
+
+	.period-principal {
+		font-size: 22rpx;
+		color: #007AFF;
+	}
+
+	.period-interest {
+		font-size: 22rpx;
+		color: #D98B00;
+	}
+
+	.more-btn {
+		margin-top: 24rpx;
+		height: 72rpx;
+		border-radius: 36rpx;
+		background-color: #F2F5FA;
+		align-items: center;
+		justify-content: center;
+	}
+
+	.more-btn-hover {
+		background-color: #E6ECF6;
+	}
+
+	.more-text {
+		font-size: 24rpx;
+		color: #4A5568;
 	}
 </style>

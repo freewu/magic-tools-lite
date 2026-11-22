@@ -1,28 +1,437 @@
-// 房贷计算逻辑（等额本息 / 等额本金，按月还款）
-// 输入利率为年利率(%)，月利率 = 年利率 / 12 / 100
+// 房贷计算：等额本息 / 等额本金的逐期拆分（本金 + 利息）、年度汇总与展示行。
+//
+// 年利率按百分比传入（4.9 表示 4.9%），月利率 = 年利率 / 100 / 12。
+// 逐期拆分保留完整精度，只在展示时四舍五入，保证「本金 + 利息 = 还款额」不跳分。
 
-// 等额本息：返回 [月供, 还款总额, 支付总利息]
-// 月供 = P × i × (1+i)^n / ((1+i)^n - 1)，四舍五入到分后按整月累计总额
-export function calcMortgageEI(principal: number, annualRatePct: number, years: number): number[] {
-	const n = Math.round(years * 12)
-	const i = annualRatePct / 100 / 12
-	const p = Math.pow(1 + i, n)
-	let monthly = principal * i * p / (p - 1)
-	monthly = Math.round(monthly * 100) / 100
-	const total = monthly * n
-	const interest = total - principal
-	return [monthly, total, interest]
+import { formatMoney } from '../../../common/format.uts'
+
+// 一年 12 期
+export const LOAN_PERIODS_PER_YEAR = 12
+// 期限上限（月）：100 年足够覆盖所有真实贷款
+export const MAX_LOAN_MONTHS = 1200
+// 年利率上限（%）
+export const MAX_LOAN_RATE_PCT = 100
+
+// 还款方式
+export class LoanMethod {
+	// 存储用标识，如 equalInstallment
+	code: string = ''
+	// 界面名称，如 等额本息
+	label: string = ''
+
+	constructor(code: string, label: string) {
+		this.code = code
+		this.label = label
+	}
 }
 
-// 等额本金：返回 [首月月供, 每月递减, 还款总额, 支付总利息]
-// 每月还本固定 = P/n；第 k 月利息递减；总利息 = (n+1) × P × i / 2
-export function calcMortgageEP(principal: number, annualRatePct: number, years: number): number[] {
-	const n = Math.round(years * 12)
-	const i = annualRatePct / 100 / 12
-	const monthPrincipal = principal / n
-	const firstMonth = monthPrincipal + principal * i
-	const decrement = monthPrincipal * i
-	const interest = (n + 1) * principal * i / 2
-	const total = principal + interest
-	return [firstMonth, decrement, total, interest]
+export const LOAN_METHODS: LoanMethod[] = [
+	new LoanMethod('equalInstallment', '等额本息'),
+	new LoanMethod('equalPrincipal', '等额本金')
+]
+
+// 期限的输入单位：年 → 12 期，月 → 1 期
+export class LoanTermUnit {
+	code: string = ''
+	label: string = ''
+	monthsPerUnit: number = 1
+
+	constructor(code: string, label: string, monthsPerUnit: number) {
+		this.code = code
+		this.label = label
+		this.monthsPerUnit = monthsPerUnit
+	}
+}
+
+export const LOAN_TERM_UNITS: LoanTermUnit[] = [
+	new LoanTermUnit('year', '年', LOAN_PERIODS_PER_YEAR),
+	new LoanTermUnit('month', '月', 1)
+]
+
+// 金额单位：万元 / 元
+export const LOAN_AMOUNT_LABELS: string[] = ['万元', '元']
+export const LOAN_AMOUNT_FACTORS: number[] = [10000, 1]
+
+// 还款方式下标（找不到时回落到等额本息）
+export function loanMethodIndex(code: string): number {
+	for (let i = 0; i < LOAN_METHODS.length; i++) {
+		if (LOAN_METHODS[i].code == code) {
+			return i
+		}
+	}
+	return 0
+}
+
+// 期限单位下标（找不到时回落到年）
+export function termUnitIndex(code: string): number {
+	for (let i = 0; i < LOAN_TERM_UNITS.length; i++) {
+		if (LOAN_TERM_UNITS[i].code == code) {
+			return i
+		}
+	}
+	return 0
+}
+
+export function isEqualInstallment(code: string): boolean {
+	return code == 'equalInstallment'
+}
+
+// 期限数值 + 单位下标 → 月数（四舍五入）
+export function toMonths(value: number, unitIndex: number): number {
+	if (!isFinite(value) || value <= 0) {
+		return 0
+	}
+	const unit = LOAN_TERM_UNITS[unitIndex < 0 || unitIndex >= LOAN_TERM_UNITS.length ? 0 : unitIndex]
+	return Math.round(value * unit.monthsPerUnit)
+}
+
+// 月数 → 该单位下的数值（回填输入框用），如 360 月在「年」下是 30
+export function fromMonths(months: number, unitIndex: number): number {
+	const unit = LOAN_TERM_UNITS[unitIndex < 0 || unitIndex >= LOAN_TERM_UNITS.length ? 0 : unitIndex]
+	const value = months / unit.monthsPerUnit
+	return Math.round(value * 100) / 100
+}
+
+// 一期（一个月）的还款明细
+export class LoanPeriod {
+	// 第几期（按年汇总时是第几年），从 1 开始
+	index: number = 0
+	// 本期还款总额
+	payment: number = 0
+	// 本期偿还的本金
+	principal: number = 0
+	// 本期支付的利息
+	interest: number = 0
+	// 本期还完后的剩余本金
+	balance: number = 0
+
+	constructor(index: number, payment: number, principal: number, interest: number, balance: number) {
+		this.index = index
+		this.payment = payment
+		this.principal = principal
+		this.interest = interest
+		this.balance = balance
+	}
+
+	// 利息占本期还款的比例（0~1），用于双色条
+	interestRatio(): number {
+		return this.payment == 0 ? 0 : this.interest / this.payment
+	}
+
+	// 本金占本期还款的比例（0~1）
+	principalRatio(): number {
+		return 1 - this.interestRatio()
+	}
+}
+
+// 贷款计算结果
+export class LoanResult {
+	// 贷款总额（元）
+	amount: number = 0
+	// 年利率（%）
+	ratePct: number = 0
+	// 还款方式标识
+	methodCode: string = ''
+	// 逐月还款计划
+	periods: LoanPeriod[] = []
+
+	constructor(amount: number, ratePct: number, methodCode: string, periods: LoanPeriod[]) {
+		this.amount = amount
+		this.ratePct = ratePct
+		this.methodCode = methodCode
+		this.periods = periods
+	}
+
+	// 贷款月数
+	months(): number {
+		return this.periods.length
+	}
+
+	// 总还款额
+	totalPayment(): number {
+		let sum = 0
+		for (let i = 0; i < this.periods.length; i++) {
+			sum += this.periods[i].payment
+		}
+		return sum
+	}
+
+	// 总利息
+	totalInterest(): number {
+		let sum = 0
+		for (let i = 0; i < this.periods.length; i++) {
+			sum += this.periods[i].interest
+		}
+		return sum
+	}
+
+	// 首期还款额
+	firstPayment(): number {
+		return this.periods.length == 0 ? 0 : this.periods[0].payment
+	}
+
+	// 末期还款额
+	lastPayment(): number {
+		return this.periods.length == 0 ? 0 : this.periods[this.periods.length - 1].payment
+	}
+
+	// 等额本息每期固定，等额本金逐期递减
+	isFixed(): boolean {
+		return isEqualInstallment(this.methodCode)
+	}
+
+	// 利息占总还款的比例（0~1）
+	interestRatio(): number {
+		const total = this.totalPayment()
+		return total == 0 ? 0 : this.totalInterest() / total
+	}
+
+	// 本金占总还款的比例（0~1）
+	principalRatio(): number {
+		const total = this.totalPayment()
+		return total == 0 ? 0 : this.amount / total
+	}
+
+	// 按月汇总成「每年一行」，最后不足 12 期也算一行
+	yearly(): LoanPeriod[] {
+		const rows: LoanPeriod[] = []
+		let start = 0
+		while (start < this.periods.length) {
+			let end = start + LOAN_PERIODS_PER_YEAR
+			if (end > this.periods.length) {
+				end = this.periods.length
+			}
+			let payment = 0
+			let principal = 0
+			let interest = 0
+			for (let i = start; i < end; i++) {
+				payment += this.periods[i].payment
+				principal += this.periods[i].principal
+				interest += this.periods[i].interest
+			}
+			rows.push(new LoanPeriod(rows.length + 1, payment, principal, interest,
+				this.periods[end - 1].balance))
+			start = end
+		}
+		return rows
+	}
+}
+
+// 整数指数的快速幂（避免每月都调 Math.pow）
+function powInt(base: number, exponent: number): number {
+	let result = 1
+	let factor = base
+	let power = exponent
+	while (power > 0) {
+		if (power % 2 == 1) {
+			result = result * factor
+		}
+		factor = factor * factor
+		power = Math.floor(power / 2)
+	}
+	return result
+}
+
+// 等额本息每期还款额；月利率为 0 时退化为本金平均摊销
+export function equalInstallmentPayment(amount: number, monthlyRate: number, months: number): number {
+	if (months <= 0) {
+		return 0
+	}
+	if (monthlyRate == 0) {
+		return amount / months
+	}
+	const growth = powInt(1 + monthlyRate, months)
+	return amount * monthlyRate * growth / (growth - 1)
+}
+
+// 计算还款计划；参数非法返回 null
+export function calculateLoan(amount: number, ratePct: number, months: number, methodCode: string): LoanResult | null {
+	if (!isFinite(amount) || amount <= 0) {
+		return null
+	}
+	if (!isFinite(ratePct) || Math.abs(ratePct) > MAX_LOAN_RATE_PCT) {
+		return null
+	}
+	if (!isFinite(months) || months < 1 || months > MAX_LOAN_MONTHS) {
+		return null
+	}
+	const monthlyRate = ratePct / 100 / LOAN_PERIODS_PER_YEAR
+	const periods: LoanPeriod[] = []
+	let balance = amount
+	if (isEqualInstallment(methodCode)) {
+		const payment = equalInstallmentPayment(amount, monthlyRate, months)
+		for (let i = 1; i <= months; i++) {
+			const interest = balance * monthlyRate
+			// 最后一期把浮点误差抹平，保证本金正好还完
+			const principal = i == months ? balance : payment - interest
+			balance = balance - principal
+			periods.push(new LoanPeriod(i, principal + interest, principal, interest,
+				Math.abs(balance) < 1e-9 ? 0 : balance))
+		}
+	} else {
+		const step = amount / months
+		for (let i = 1; i <= months; i++) {
+			const interest = balance * monthlyRate
+			const principal = i == months ? balance : step
+			balance = balance - principal
+			periods.push(new LoanPeriod(i, principal + interest, principal, interest,
+				Math.abs(balance) < 1e-9 ? 0 : balance))
+		}
+	}
+	return new LoanResult(amount, ratePct, methodCode, periods)
+}
+
+// 还款明细里每条金额条的相对长度（0~1），用于把明细画成倒梯形。
+//
+// 规则：还款额最大的那一行（等额本金的首期）占满 100%，最小的一行（末期）
+// 为 floor（默认 60%），中间按还款额线性插值；还款额恒定时（等额本息）整列满长。
+export function scheduleBarRatios(rows: LoanPeriod[], floor: number = 0.6): number[] {
+	const out: number[] = []
+	if (rows.length == 0) {
+		return out
+	}
+	const safeFloor = floor < 0 ? 0 : (floor > 1 ? 1 : floor)
+	const first = rows[0].payment
+	const last = rows[rows.length - 1].payment
+	const span = first - last
+	// 等额本息每期相等，只有末期抹平浮点误差的几分钱差异；
+	// 相对差小于万分之一就当「没有落差」，整列满长
+	if (!isFinite(span) || Math.abs(span) <= Math.abs(first) * 1e-4) {
+		for (let i = 0; i < rows.length; i++) {
+			out.push(1)
+		}
+		return out
+	}
+	for (let i = 0; i < rows.length; i++) {
+		let ratio = safeFloor + (1 - safeFloor) * (rows[i].payment - last) / span
+		if (ratio < safeFloor) {
+			ratio = safeFloor
+		}
+		if (ratio > 1) {
+			ratio = 1
+		}
+		out.push(ratio)
+	}
+	return out
+}
+
+// 明细列表的一行（已格式化成文案，页面直接渲染）
+export type LoanRow = {
+	// 「第 1 期」/「第 1 年」
+	title: string
+	// 本期还款额，如 ¥5,307.27
+	paymentText: string
+	// 本金部分，如 ¥1,224
+	principalText: string
+	// 利息部分，如 ¥4,083
+	interestText: string
+	// 金额条占满宽的比例（0~100）
+	barWidth: number
+	// 条内本金段 / 利息段各占的比例（0~100）
+	principalPercent: number
+	interestPercent: number
+}
+
+function percent(value: number): number {
+	const out = value * 100
+	return Math.round(out * 10) / 10
+}
+
+// 明细行数（按月 = 期数，按年 = 年数）
+export function loanRowCount(result: LoanResult, byYear: boolean): number {
+	return byYear ? result.yearly().length : result.months()
+}
+
+// 生成明细行；limit <= 0 表示全部，否则只取前 limit 行
+export function buildLoanRows(result: LoanResult, byYear: boolean, limit: number): LoanRow[] {
+	const list = byYear ? result.yearly() : result.periods
+	const ratios = scheduleBarRatios(list)
+	const count = limit > 0 && limit < list.length ? limit : list.length
+	const rows: LoanRow[] = []
+	for (let i = 0; i < count; i++) {
+		const period = list[i]
+		rows.push({
+			title: '第 ' + period.index.toString() + (byYear ? ' 年' : ' 期'),
+			paymentText: '¥' + formatMoney(period.payment, 2),
+			principalText: '本金 ¥' + formatMoney(period.principal, 0),
+			interestText: '利息 ¥' + formatMoney(period.interest, 0),
+			barWidth: Math.round(ratios[i] * 1000) / 10,
+			principalPercent: percent(period.principalRatio()),
+			interestPercent: percent(period.interestRatio())
+		})
+	}
+	return rows
+}
+
+// 摘要副标题：等额本息「共 360 期 · 每期还款额固定」/ 等额本金「共 360 期 · 月供逐月递减 ¥13.61」
+export function loanSummaryText(result: LoanResult): string {
+	const method = LOAN_METHODS[loanMethodIndex(result.methodCode)].label
+	const months = result.months().toString() + ' 期'
+	if (result.isFixed()) {
+		return method + ' · 共 ' + months + ' · 每期还款额固定'
+	}
+	let decrease = 0
+	if (result.periods.length >= 2) {
+		decrease = result.periods[0].payment - result.periods[1].payment
+	}
+	return method + ' · 共 ' + months + ' · 月供逐月递减 ¥' + formatMoney(decrease, 2)
+}
+
+// 上次填的金额 / 利率 / 期限与选的金额单位、期限单位、还款方式
+const LOAN_DRAFT_KEY = 'mortgage-draft'
+
+export type LoanDraft = {
+	// 金额输入框原文（单位由 amountUnit 决定）
+	amountText: string
+	rateText: string
+	termText: string
+	// 金额单位下标（0 万元 / 1 元）
+	amountUnit: number
+	// 期限单位下标（0 年 / 1 月）
+	termUnit: number
+	// 还款方式下标（0 等额本息 / 1 等额本金）
+	method: number
+}
+
+// 默认值：100 万元、年利率 4.9%、30 年、等额本息
+export function defaultLoanDraft(): LoanDraft {
+	return {
+		amountText: '100',
+		rateText: '4.9',
+		termText: '30',
+		amountUnit: 0,
+		termUnit: 0,
+		method: 0
+	}
+}
+
+// 读取上次输入；缺字段或越界时按默认值补
+export function loadLoanDraft(): LoanDraft {
+	const draft = defaultLoanDraft()
+	const raw = uni.getStorageSync(LOAN_DRAFT_KEY)
+	if (raw == null) {
+		return draft
+	}
+	const text = raw as string
+	if (text == '') {
+		return draft
+	}
+	const parts = text.split('|')
+	if (parts.length >= 6) {
+		draft.amountText = parts[0]
+		draft.rateText = parts[1]
+		draft.termText = parts[2]
+		const amountUnit = parseInt(parts[3])
+		const termUnit = parseInt(parts[4])
+		const method = parseInt(parts[5])
+		draft.amountUnit = amountUnit >= 0 && amountUnit < LOAN_AMOUNT_FACTORS.length ? amountUnit : 0
+		draft.termUnit = termUnit >= 0 && termUnit < LOAN_TERM_UNITS.length ? termUnit : 0
+		draft.method = method >= 0 && method < LOAN_METHODS.length ? method : 0
+	}
+	return draft
+}
+
+export function saveLoanDraft(draft: LoanDraft) {
+	uni.setStorageSync(LOAN_DRAFT_KEY, draft.amountText + '|' + draft.rateText + '|' + draft.termText + '|' +
+		draft.amountUnit.toString() + '|' + draft.termUnit.toString() + '|' + draft.method.toString())
 }
