@@ -1,25 +1,312 @@
-// 复利计算逻辑
-// 支持定期追加投入（默认按“每期期末”投入，即普通年金）
-// 终值 = 本金×(1+i)^N + 追加×(((1+i)^N - 1)/i)
-// i 为每期利率 = 年利率 / 期数每年 / 100；N = 期数每年 × 年数
+// 复利计算，纯逻辑，不依赖界面。
+//
+// 到期本息 = 本金 ×(1+i)^n + 追加 ×((1+i)^n − 1)/ i
+// i = 年利率 / 100 / 每年计息次数（每期利率），n = 每年计息次数 × 年限（总期数）。
+// 追加按「每期期末」投入（普通年金），默认 0 即只算本金复利。
 
-// 返回数组：
-// [期数 N, 到期本息(终值), 累计投入, 总收益, 收益率(%)]
-export function calcCompound(principal: number, annualRatePct: number, years: number, periodsPerYear: number, contribution: number): number[] {
-	const n = Math.round(periodsPerYear * years)
-	const i = annualRatePct / 100 / periodsPerYear
-	let future = principal * Math.pow(1 + i, n)
-	let invested = principal + contribution * n
-	if (contribution > 0) {
-		let added = 0
-		if (i > 0) {
-			added = contribution * ((Math.pow(1 + i, n) - 1) / i)
-		} else {
-			added = contribution * n
-		}
-		future += added
+import { formatMoney, formatNumber } from '../../../common/format.uts'
+
+// 复利频率（每年计息次数）
+export class CompoundFrequency {
+	// 稳定标识，用于选择器与草稿
+	code: string = ''
+	label: string = ''
+	// 每年计息次数
+	periodsPerYear: number = 1
+
+	constructor(code: string, label: string, periodsPerYear: number) {
+		this.code = code
+		this.label = label
+		this.periodsPerYear = periodsPerYear
 	}
-	const gain = future - invested
-	const gainRate = invested > 0 ? gain / invested * 100 : 0
-	return [n, future, invested, gain, gainRate]
+}
+
+// 每年 / 每半年 / 每季度 / 每月 / 每日
+export const COMPOUND_FREQUENCIES: CompoundFrequency[] = [
+	new CompoundFrequency('yearly', '每年', 1),
+	new CompoundFrequency('semiannual', '每半年', 2),
+	new CompoundFrequency('quarterly', '每季度', 4),
+	new CompoundFrequency('monthly', '每月', 12),
+	new CompoundFrequency('daily', '每日', 365)
+]
+
+// 按标识查频率，找不到返回 null
+export function frequencyByCode(code: string): CompoundFrequency | null {
+	for (let i = 0; i < COMPOUND_FREQUENCIES.length; i++) {
+		if (COMPOUND_FREQUENCIES[i].code == code) {
+			return COMPOUND_FREQUENCIES[i]
+		}
+	}
+	return null
+}
+
+// 按标识查频率下标（chip 选中用），找不到返回 0
+export function frequencyIndexOf(code: string): number {
+	for (let i = 0; i < COMPOUND_FREQUENCIES.length; i++) {
+		if (COMPOUND_FREQUENCIES[i].code == code) {
+			return i
+		}
+	}
+	return 0
+}
+
+// 年限最多算到多少年（逐年表只列前 50 年，这里限制输入避免离谱的期数）
+export const MAX_COMPOUND_YEARS = 200
+// 逐年表最多列多少年
+export const MAX_YEARLY_POINTS = 50
+
+// 输入参数
+export class CompoundInput {
+	// 期初本金（元）
+	principal: number = 0
+	// 年利率（百分比，5 表示 5%）
+	annualRatePercent: number = 0
+	// 投资年限（可以是小数）
+	years: number = 0
+	// 复利频率标识
+	frequencyCode: string = 'yearly'
+	// 每个计息周期追加的金额（元）
+	contributionPerPeriod: number = 0
+
+	constructor(principal: number, annualRatePercent: number, years: number, frequencyCode: string,
+		contributionPerPeriod: number) {
+		this.principal = principal
+		this.annualRatePercent = annualRatePercent
+		this.years = years
+		this.frequencyCode = frequencyCode
+		this.contributionPerPeriod = contributionPerPeriod
+	}
+
+	// 计息频率，非法标识退化成「每年」
+	frequency(): CompoundFrequency {
+		const found = frequencyByCode(this.frequencyCode)
+		return found == null ? COMPOUND_FREQUENCIES[0] : found
+	}
+}
+
+// 某一年年末的账户情况
+export class CompoundYearPoint {
+	// 第几年
+	year: number = 0
+	// 年末余额
+	balance: number = 0
+	// 累计投入（本金 + 追加）
+	contributions: number = 0
+
+	constructor(year: number, balance: number, contributions: number) {
+		this.year = year
+		this.balance = balance
+		this.contributions = contributions
+	}
+
+	// 累计收益 = 余额 − 累计投入
+	gain(): number {
+		return this.balance - this.contributions
+	}
+}
+
+// 计算结果
+export class CompoundResult {
+	// 到期本息合计
+	futureValue: number = 0
+	// 期初本金
+	principal: number = 0
+	// 追加投入总额（不含本金）
+	contributions: number = 0
+	frequencyCode: string = 'yearly'
+	// 总计息周期数（可能带小数）
+	periods: number = 0
+	// 有效年利率（百分比）
+	effectiveAnnualRatePercent: number = 0
+	// 逐年数据（最多 MAX_YEARLY_POINTS 年）
+	yearly: CompoundYearPoint[] = []
+
+	constructor(futureValue: number, principal: number, contributions: number, frequencyCode: string,
+		periods: number, effectiveAnnualRatePercent: number, yearly: CompoundYearPoint[]) {
+		this.futureValue = futureValue
+		this.principal = principal
+		this.contributions = contributions
+		this.frequencyCode = frequencyCode
+		this.periods = periods
+		this.effectiveAnnualRatePercent = effectiveAnnualRatePercent
+		this.yearly = yearly
+	}
+
+	// 计息频率
+	frequency(): CompoundFrequency {
+		const found = frequencyByCode(this.frequencyCode)
+		return found == null ? COMPOUND_FREQUENCIES[0] : found
+	}
+
+	// 总投入 = 本金 + 追加
+	totalInvested(): number {
+		return this.principal + this.contributions
+	}
+
+	// 总收益
+	totalGain(): number {
+		return this.futureValue - this.totalInvested()
+	}
+
+	// 收益率（收益 / 总投入）；总投入为 0 时返回 0
+	gainRate(): number {
+		const invested = this.totalInvested()
+		if (invested == 0) {
+			return 0
+		}
+		return this.totalGain() / invested
+	}
+
+	// 「每年计息 10 期 · 有效年利率 5.00%」
+	periodsNote(): string {
+		return this.frequency().label + '计息 ' + formatNumber(this.periods, 6) + ' 期 · 有效年利率 ' +
+			this.effectiveAnnualRatePercent.toFixed(2) + '%'
+	}
+}
+
+// 按复利公式计算；参数不合法时返回 null。
+//
+// * 本金与追加金额不可为负，年限需大于 0 且不超过 MAX_COMPOUND_YEARS；
+// * 年利率须大于 -100%（-100% 会让本金当期归零，后续周期没有意义）。
+export function compoundInterest(input: CompoundInput): CompoundResult | null {
+	const ratePercent = input.annualRatePercent
+	if (!isFinite(input.principal) || input.principal < 0) {
+		return null
+	}
+	if (!isFinite(input.contributionPerPeriod) || input.contributionPerPeriod < 0) {
+		return null
+	}
+	if (!isFinite(input.years) || input.years <= 0 || input.years > MAX_COMPOUND_YEARS) {
+		return null
+	}
+	if (!isFinite(ratePercent) || ratePercent <= -100 || ratePercent > 100000) {
+		return null
+	}
+
+	const m = input.frequency().periodsPerYear
+	const periodRate = ratePercent / 100 / m
+	const periods = input.years * m
+
+	// 第 t 年年末的余额（t 可以是小数）
+	const balanceAt = (t: number): number => {
+		const n = t * m
+		if (periodRate == 0) {
+			return input.principal + input.contributionPerPeriod * n
+		}
+		const growth = Math.pow(1 + periodRate, n)
+		const annuity = (growth - 1) / periodRate
+		return input.principal * growth + input.contributionPerPeriod * annuity
+	}
+
+	const futureValue = balanceAt(input.years)
+	const contributions = input.contributionPerPeriod * periods
+	const effectiveAnnualRate = (Math.pow(1 + periodRate, m) - 1) * 100
+
+	const yearly: CompoundYearPoint[] = []
+	let wholeYears = Math.floor(input.years)
+	if (wholeYears > MAX_YEARLY_POINTS) {
+		wholeYears = MAX_YEARLY_POINTS
+	}
+	for (let year = 1; year <= wholeYears; year++) {
+		yearly.push(new CompoundYearPoint(year, balanceAt(year), input.principal +
+			input.contributionPerPeriod * (year * m)))
+	}
+
+	return new CompoundResult(futureValue, input.principal, contributions, input.frequency().code, periods,
+		effectiveAnnualRate, yearly)
+}
+
+// ---- 逐年增长表的一行（纯展示数据） ----
+
+export type CompoundYearRow = {
+	// 「第 3 年」
+	yearText: string
+	// 累计投入
+	investedText: string
+	// 期末余额
+	balanceText: string
+	// 累计收益
+	gainText: string
+	// 最后一行加粗高亮
+	highlight: boolean
+}
+
+export function buildYearRows(result: CompoundResult): CompoundYearRow[] {
+	const rows: CompoundYearRow[] = []
+	const total = result.yearly.length
+	for (let i = 0; i < total; i++) {
+		const point = result.yearly[i]
+		rows.push({
+			yearText: '第 ' + point.year.toString() + ' 年',
+			investedText: formatMoney(point.contributions, 0),
+			balanceText: formatMoney(point.balance, 0),
+			gainText: formatMoney(point.gain(), 0),
+			highlight: i == total - 1
+		})
+	}
+	return rows
+}
+
+// ---- 上次输入：本金 / 利率 / 年限 / 频率 / 每期追加 ----
+
+const COMPOUND_DRAFT_KEY = 'compound-draft'
+
+export type CompoundDraft = {
+	principalText: string
+	rateText: string
+	yearsText: string
+	frequencyCode: string
+	contributionText: string
+}
+
+// 默认：10 万元、年利率 5%、10 年、每年计息、不追加
+export function defaultCompoundDraft(): CompoundDraft {
+	return {
+		principalText: '100000',
+		rateText: '5',
+		yearsText: '10',
+		frequencyCode: 'yearly',
+		contributionText: '0'
+	}
+}
+
+// 读取上次输入；缺字段、越界的按默认值补
+export function loadCompoundDraft(): CompoundDraft {
+	const draft = defaultCompoundDraft()
+	const raw = uni.getStorageSync(COMPOUND_DRAFT_KEY)
+	if (raw == null) {
+		return draft
+	}
+	const text = raw as string
+	if (text == '') {
+		return draft
+	}
+	const parts = text.split('|')
+	if (parts.length >= 5) {
+		const principal = parseFloat(parts[0])
+		const rate = parseFloat(parts[1])
+		const years = parseFloat(parts[2])
+		const contribution = parseFloat(parts[4])
+		if (isFinite(principal) && principal >= 0) {
+			draft.principalText = parts[0]
+		}
+		if (isFinite(rate) && rate > -100 && rate <= 100000) {
+			draft.rateText = parts[1]
+		}
+		if (isFinite(years) && years > 0 && years <= MAX_COMPOUND_YEARS) {
+			draft.yearsText = parts[2]
+		}
+		if (frequencyByCode(parts[3]) != null) {
+			draft.frequencyCode = parts[3]
+		}
+		if (isFinite(contribution) && contribution >= 0) {
+			draft.contributionText = parts[4]
+		}
+	}
+	return draft
+}
+
+export function saveCompoundDraft(draft: CompoundDraft) {
+	uni.setStorageSync(COMPOUND_DRAFT_KEY, draft.principalText + '|' + draft.rateText + '|' + draft.yearsText +
+		'|' + draft.frequencyCode + '|' + draft.contributionText)
 }
