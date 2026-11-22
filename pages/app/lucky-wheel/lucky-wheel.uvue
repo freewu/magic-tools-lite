@@ -4,20 +4,13 @@
 			<view class="container">
 				<!-- 抽奖：转盘 -->
 				<view class="card wheel-card" v-if="tabIndex == 0">
+					<!-- 转盘用 canvas 画填满的扇区；转动时整个 canvas 一起旋转（不重绘） -->
 					<view class="wheel-stage" v-if="prizes.length >= 2">
-						<view class="wheel-ring" />
-						<view class="wheel" :style="wheelStyle">
-							<view class="spoke" v-for="(spokeStyle, index) in spokes" :key="'s' + index" :style="spokeStyle" />
-							<view class="label-chip" v-for="(label, index) in labels" :key="'l' + index"
-								:style="label.style + ';background-color:' + chipBg(index)">
-								<text class="label-text"
-									:style="'font-size:' + fontSize + 'rpx;line-height:' + lineHeight + 'rpx;color:' + chipText(index)">{{ label.text }}</text>
-							</view>
-						</view>
+						<canvas id="lucky-wheel-canvas" class="wheel-canvas" :style="wheelStyle" />
 						<view class="wheel-hub" hover-class="wheel-hub-hover" @click="onSpin">
 							<text class="wheel-hub-text">{{ spinning ? '转动中' : '开始' }}</text>
 						</view>
-						<text class="wheel-pointer">▼</text>
+						<text class="wheel-pointer" :style="'color:' + borderColor">▼</text>
 					</view>
 					<view class="wheel-empty" v-else>
 						<text class="empty-title">还没有奖项</text>
@@ -47,6 +40,14 @@
 								<text class="chip-text">清空</text>
 							</view>
 						</view>
+						<view class="setting-row">
+							<text class="setting-label">边框颜色</text>
+							<view class="swatches">
+								<view class="swatch" v-for="(color, index) in borderPresets" :key="color"
+									:class="color == borderColor ? 'swatch swatch-active' : 'swatch'"
+									:style="'background-color:' + color" @click="setBorderColor(color)" />
+							</view>
+						</view>
 						<view class="prize-list">
 							<view class="prize-row" v-for="(prize, index) in prizes" :key="index"
 								:class="index == cursor ? 'prize-row prize-row-active' : 'prize-row'">
@@ -55,7 +56,7 @@
 							</view>
 							<text class="hint-text" v-if="prizes.length == 0">还没有奖项，先在上面的输入框里填写</text>
 						</view>
-						<text class="tip-text">奖项会自动保存在本机，下次打开仍在；至少 2 项才能抽奖。</text>
+						<text class="tip-text">奖项与边框颜色会自动保存在本机，下次打开仍在；至少 2 项才能抽奖。</text>
 					</view>
 					<view class="card">
 						<view class="btn" hover-class="btn-hover" @click="switchTab(0)">
@@ -85,11 +86,33 @@
 
 <script setup>
 	import AppMenu from '../../../components/app-menu.uvue'
-	import { WheelLabel, indexAtPointer, joinPrizes, labelFontSize, labelLineHeight, labelThickness, loadPrizes,
-		parsePrizes, pickPrize, savePrizes, spokeStyles, targetAngle, wheelLabels } from './lib.uts'
+	import {
+		BORDER_PRESETS,
+		indexAtPointer,
+		joinPrizes,
+		labelFontSize,
+		loadBorderColor,
+		loadPrizes,
+		parsePrizes,
+		pickPrize,
+		saveBorderColor,
+		savePrizes,
+		sectorAngle,
+		sectorCenter,
+		sectorColor,
+		targetAngle,
+		TEXT_COLOR,
+		textMaxWidth,
+		textRadius,
+		WHEEL_R,
+		WHEEL_RIM
+	} from './lib.uts'
 
 	// 「填入示例」用的奖项；parsePrizes 会去重，所以这里不重复
 	const SAMPLE_PRIZES: string[] = ['谢谢参与', '再来一次', '50 积分', '100 积分', '蓝牙耳机', '10 积分', '神秘大奖', '优惠券']
+	// 边框可选颜色（默认红色在 lib.uts 的 BORDER_DEFAULT）
+	const borderPresets: string[] = BORDER_PRESETS
+	const CANVAS_ID = 'lucky-wheel-canvas'
 
 	// 页签：0 抽奖 / 1 设置
 	let tabIndex = ref(0)
@@ -97,45 +120,120 @@
 	let prizesInput = ref('')
 	// 参与抽奖的奖项（已解析去重）
 	let prizes = ref<string[]>([])
-	// 转盘上的标签与分隔线（奖项变化时重建）
-	let labels = ref<WheelLabel[]>([])
-	let spokes = ref<string[]>([])
-	let fontSize = ref(22)
-	let lineHeight = ref(26)
+	// 边框颜色（默认红色，保存在本机）
+	let borderColor = ref(loadBorderColor())
 	// 指针当前指向的扇区（转动中实时变化，停止后即中奖项）
 	let cursor = ref(-1)
 	let spinning = ref(false)
 	let resultText = ref('')
 	let wheelHint = ref('填写奖项后开始抽奖')
-	// 转盘整体旋转角度（顺时针累加）
+	// 转盘整体旋转角度（顺时针累加），作用在 canvas 这个 view 上
 	let wheelStyle = ref('transform:rotate(0deg)')
 
+	// canvas 上下文：页面在「设置」页签时 canvas 不存在，切回抽奖页要重新初始化
+	let canvasCtx: CanvasRenderingContext2D | null = null
 	let angle: number = 0
 	let spinTimer: number = 0
 	const SPIN_TICK_MS = 40
 	const SPIN_DURATION_MS = 3200
 
-	function chipBg(index: number): string {
-		if (index == cursor.value) {
-			return '#007AFF'
+	// 把整张转盘画到 canvas 上：扇区填满颜色 + 边框色描边 + 外圈圆环 + 沿半径的文字
+	function drawWheel() {
+		const ctx = canvasCtx
+		if (ctx == null) {
+			return
 		}
-		return index % 2 == 0 ? '#EDF3FF' : '#FFF3E2'
+		// rpx 设计稿尺寸 → 实际像素
+		const size = uni.rpx2px(WHEEL_R * 2)
+		const r = size / 2
+		const k = r / WHEEL_R
+		ctx.clearRect(0, 0, size, size)
+
+		const count = prizes.value.length
+		if (count < 2) {
+			return
+		}
+		const step = sectorAngle(count)
+		const border = borderColor.value
+
+		// 扇区：整块铺满颜色；描边带出扇区分割线（相邻扇区共用一条）
+		ctx.lineWidth = Math.max(1, 2 * k)
+		ctx.strokeStyle = border
+		for (let i = 0; i < count; i++) {
+			// canvas 的 0 度指向正右方、顺时针为正；转盘 0 度指向正上方，所以要减 90
+			const start = (i * step - 90) * Math.PI / 180
+			const end = ((i + 1) * step - 90) * Math.PI / 180
+			ctx.beginPath()
+			ctx.moveTo(r, r)
+			ctx.arc(r, r, r, start, end, false)
+			ctx.closePath()
+			ctx.fillStyle = sectorColor(i, count)
+			ctx.fill()
+			ctx.stroke()
+		}
+
+		// 外圈：边框色圆环，压在半径上（内侧不漏色）
+		ctx.beginPath()
+		ctx.arc(r, r, r - WHEEL_RIM * k / 2, 0, Math.PI * 2, false)
+		ctx.lineWidth = WHEEL_RIM * k
+		ctx.strokeStyle = border
+		ctx.stroke()
+
+		// 文字：沿半径方向排布，从圆心向外读
+		ctx.fillStyle = TEXT_COLOR
+		ctx.textAlign = 'center'
+		ctx.textBaseline = 'middle'
+		ctx.font = Math.round(labelFontSize(prizes.value, count) * k) + 'px sans-serif'
+		const mid = textRadius() * k
+		const maxWidth = textMaxWidth() * k
+		for (let i = 0; i < count; i++) {
+			ctx.save()
+			ctx.translate(r, r)
+			ctx.rotate((sectorCenter(i, count) - 90) * Math.PI / 180)
+			ctx.fillText(prizes.value[i], mid, 0, maxWidth)
+			ctx.restore()
+		}
 	}
 
-	function chipText(index: number): string {
-		return index == cursor.value ? '#FFFFFF' : '#3A4A63'
+	function initCanvas() {
+		canvasCtx = null
+		uni.createCanvasContextAsync({
+			id: CANVAS_ID,
+			component: getCurrentInstance()!.proxy,
+			success: (context: CanvasContext) => {
+				const ctx = context.getContext('2d')
+				if (ctx == null) {
+					return
+				}
+				// 高清屏：按 dpr 放大画布，绘制坐标仍用 CSS 像素
+				const size = uni.rpx2px(WHEEL_R * 2)
+				const dpr = uni.getDeviceInfo().devicePixelRatio ?? 1
+				const canvas = ctx.canvas
+				canvas.width = Math.round(size * dpr)
+				canvas.height = Math.round(size * dpr)
+				ctx.scale(dpr, dpr)
+				canvasCtx = ctx
+				drawWheel()
+			}
+		})
 	}
 
-	// 奖项变化后重建转盘几何
+	// 奖项或边框颜色变化后重画（canvas 不在时什么都不做，切到抽奖页会重新初始化）
 	function refreshWheel() {
-		labels.value = wheelLabels(prizes.value)
-		spokes.value = spokeStyles(prizes.value.length)
-		fontSize.value = labelFontSize(prizes.value, labelThickness(prizes.value.length))
-		lineHeight.value = labelLineHeight(fontSize.value)
 		if (cursor.value >= prizes.value.length) {
 			cursor.value = prizes.value.length - 1
 		}
 		wheelHint.value = prizes.value.length >= 2 ? '点中间的「开始」，转盘就会转起来' : '填写奖项后开始抽奖'
+		drawWheel()
+	}
+
+	function setBorderColor(color: string) {
+		if (borderColor.value == color) {
+			return
+		}
+		borderColor.value = color
+		saveBorderColor(color)
+		drawWheel()
 	}
 
 	function setAngle(deg: number) {
@@ -184,6 +282,15 @@
 			return
 		}
 		tabIndex.value = index
+		if (index == 0) {
+			// canvas 随页签重新挂载，等挂载完成后再初始化并绘制
+			setTimeout(() => {
+				initCanvas()
+			}, 50)
+		} else {
+			// 离开抽奖页时 canvas 已卸载，丢掉旧上下文，避免往已销毁的画布上画
+			canvasCtx = null
+		}
 	}
 
 	function onSpin() {
@@ -236,8 +343,16 @@
 	cursor.value = -1
 	tabIndex.value = saved.length >= 2 ? 0 : 1
 
+	// canvas 只在「抽奖」页签挂载，就绪后再画
+	onReady(() => {
+		if (tabIndex.value == 0) {
+			initCanvas()
+		}
+	})
+
 	onUnload(() => {
 		stopSpin()
+		canvasCtx = null
 	})
 </script>
 
@@ -287,60 +402,27 @@
 		align-items: center;
 	}
 
-	/* 舞台比转盘大 10rpx，留出装饰圆环 */
+	/* 舞台与画布同尺寸（540rpx），中心按钮与指针浮在上面 */
 	.wheel-stage {
 		position: relative;
-		width: 560rpx;
-		height: 560rpx;
+		width: 540rpx;
+		height: 540rpx;
 	}
 
-	.wheel-ring {
+	/* 转动的是这一层：canvas 画好的整张转盘 */
+	.wheel-canvas {
 		position: absolute;
 		left: 0;
 		top: 0;
-		width: 560rpx;
-		height: 560rpx;
-		border-radius: 280rpx;
-		background-color: #007AFF;
-	}
-
-	/* 转动的是这一层（标签 + 分隔线都跟着转） */
-	.wheel {
-		position: absolute;
-		left: 10rpx;
-		top: 10rpx;
 		width: 540rpx;
 		height: 540rpx;
-		border-radius: 270rpx;
-		background-color: #FFFFFF;
-	}
-
-	.spoke {
-		position: absolute;
-	}
-
-	.label-chip {
-		position: absolute;
-		align-items: center;
-		justify-content: center;
-		border-radius: 24rpx;
-		padding-left: 8rpx;
-		padding-right: 8rpx;
-		box-sizing: border-box;
-		overflow: hidden;
-	}
-
-	.label-text {
-		/* 宽度需与 lib.uts 的 LABEL_TEXT_WIDTH 一致（决定字号与折行） */
-		width: 112rpx;
-		text-align: center;
 	}
 
 	/* 中心按钮（不随转盘转动） */
 	.wheel-hub {
 		position: absolute;
-		left: 210rpx;
-		top: 210rpx;
+		left: 200rpx;
+		top: 200rpx;
 		width: 140rpx;
 		height: 140rpx;
 		border-radius: 70rpx;
@@ -362,13 +444,12 @@
 	/* 正上方的指针：固定不动，指针下面是哪个扇区就是哪个奖 */
 	.wheel-pointer {
 		position: absolute;
-		left: 250rpx;
+		left: 240rpx;
 		top: 0;
 		width: 60rpx;
 		text-align: center;
 		font-size: 36rpx;
 		line-height: 40rpx;
-		color: #FF3B30;
 	}
 
 	.result-title {
@@ -442,6 +523,40 @@
 	.chip-text {
 		font-size: 24rpx;
 		color: #4A5568;
+	}
+
+	/* 边框颜色选择 */
+	.setting-row {
+		flex-direction: row;
+		align-items: center;
+		justify-content: space-between;
+		margin-top: 20rpx;
+	}
+
+	.setting-label {
+		font-size: 26rpx;
+		color: #333333;
+	}
+
+	.swatches {
+		flex-direction: row;
+		align-items: center;
+	}
+
+	.swatch {
+		width: 52rpx;
+		height: 52rpx;
+		border-radius: 26rpx;
+		margin-left: 16rpx;
+		box-sizing: border-box;
+		border-width: 4rpx;
+		border-style: solid;
+		border-color: #FFFFFF;
+	}
+
+	/* 选中的色块：加深色外圈 */
+	.swatch-active {
+		border-color: #1F2933;
 	}
 
 	.prize-list {

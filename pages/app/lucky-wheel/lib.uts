@@ -1,34 +1,29 @@
-// 抽奖转盘逻辑：奖项解析、本地保存、转盘几何（标签 / 分隔线）与随机抽取
+// 抽奖转盘逻辑：奖项解析、本地保存、转盘几何（扇区 / 边框 / 文字）与随机抽取
 //
-// 转盘不用 canvas：奖项标签是绝对定位 + 旋转的圆角块，沿半径方向排布，
-// 文字从圆心向外读；转盘整体 rotate 就是「转动」，指针固定在正上方。
+// 转盘用 canvas 画「填满的扇区」：颜色铺满整个扇区，扇区边界与外圈用同一个边框色（默认红）。
+// 转动时不重绘，直接对 canvas 这个 view 做 transform:rotate，指针固定在正上方。
 
 // 奖项保存在本地：每行一项（与输入框格式一致，便于原样回填）
 const PRIZES_KEY = 'lucky-wheel-prizes'
+const BORDER_KEY = 'lucky-wheel-border'
 
-// 以下几何常数与页面 lucky-wheel.uvue 的 CSS 一一对应（直径 540rpx + 外圈 10rpx），改动需同步
-const WHEEL_HALF = 270
-// 标签内端让开中心按钮，外端留出圆环；标签沿半径方向摆放
-const LABEL_INNER = 124
-const LABEL_MID = 188
-const LABEL_LENGTH = 128
-const LABEL_LENGTH_HALF = 64
-// 标签厚度（切向）：按内端的弦长取 8 成，保证相邻标签不重叠，再限制上下限
-const LABEL_THICK_MAX = 120
-const LABEL_THICK_MIN = 20
-// 文字区宽度 = 标签宽度 - 左右内边距（与页面 .label-text 的 width 一致）
-const LABEL_TEXT_WIDTH = 112
-// 分隔线：从圆心指向边缘
-const SPOKE_LENGTH = 270
-const SPOKE_HALF = 135
+// 边框默认红色；可选色板（设置页展示）
+export const BORDER_DEFAULT = '#E54D42'
+export const BORDER_PRESETS: string[] = ['#E54D42', '#007AFF', '#F5A623', '#2C3E50']
+
+// 以下几何常数是「540rpx 设计稿」上的尺寸，绘制时按实际画布大小等比缩放
+export const WHEEL_R = 270
+// 外圈边框宽度（居中压在半径上）
+export const WHEEL_RIM = 10
+// 奖项文字：沿半径方向从内到外排布，两端各留出中心按钮与外圈
+export const TEXT_INNER = 100
+export const TEXT_OUTER = 250
+// 扇区填充色：浅色底 + 深色字，相邻扇区不同色
+const SECTOR_COLORS: string[] = ['#FFE9E9', '#E8F1FF', '#FFF6E0', '#E6F7EE', '#F1EAFF', '#E6F7FA']
+// 文字颜色（浅底上可读）
+export const TEXT_COLOR = '#3A4A63'
 
 const DEG = Math.PI / 180
-
-// 一个奖项标签：文字 + 几何样式（颜色由页面按选中态叠加）
-export type WheelLabel = {
-	text: string
-	style: string
-}
 
 // 奖品解析：支持换行 / 顿号 / 逗号分隔，去空去重
 export function parsePrizes(raw: string): string[] {
@@ -69,6 +64,20 @@ export function savePrizes(list: string[]) {
 	uni.setStorageSync(PRIZES_KEY, joinPrizes(list))
 }
 
+// 边框色：没保存过或存了空值就用默认红色
+export function loadBorderColor(): string {
+	const raw = uni.getStorageSync(BORDER_KEY)
+	if (raw == null) {
+		return BORDER_DEFAULT
+	}
+	const text = raw as string
+	return text == '' ? BORDER_DEFAULT : text
+}
+
+export function saveBorderColor(color: string) {
+	uni.setStorageSync(BORDER_KEY, color)
+}
+
 export function pickPrize(count: number): number {
 	return Math.floor(Math.random() * count)
 }
@@ -78,22 +87,33 @@ export function sectorAngle(count: number): number {
 	return count > 0 ? 360 / count : 360
 }
 
-// 标签厚度：内端半径越小可用弦长越短，必须按内端算，否则相邻标签在靠圆心的一段会重叠
-// 不设「最小厚度」，奖项很多时宁可窄一点，也不让相邻标签压在一起
-export function labelThickness(count: number): number {
-	const chord = 2 * LABEL_INNER * Math.sin(sectorAngle(count) / 2 * DEG) * 0.82
-	if (chord > LABEL_THICK_MAX) {
-		return LABEL_THICK_MAX
+// 扇区填充色：按序号取色，首尾相邻时错开一位，避免最后一个和第一个同色
+export function sectorColor(index: number, count: number): string {
+	const len = SECTOR_COLORS.length
+	let i = index % len
+	if (count > 2 && index == count - 1 && i == 0) {
+		i = 1
 	}
-	if (chord < LABEL_THICK_MIN) {
-		return LABEL_THICK_MIN
-	}
-	return chord
+	return SECTOR_COLORS[i]
 }
 
-// 标签字号：从大往小找第一个能放下的字号
-// （最长的奖项按可用宽度折行，折行后的总高度不得超过标签厚度）
-export function labelFontSize(prizes: string[], thickness: number): number {
+// 扇区中心角度（度）：0 度指向正上方，顺时针
+export function sectorCenter(index: number, count: number): number {
+	return (index + 0.5) * sectorAngle(count)
+}
+
+// 文字中心所在半径（rpx）
+export function textRadius(): number {
+	return (TEXT_INNER + TEXT_OUTER) / 2
+}
+
+// 文字可用的径向长度（rpx）
+export function textMaxWidth(): number {
+	return TEXT_OUTER - TEXT_INNER
+}
+
+// 字号：文字越长字号越小；同时受扇区在内侧的弦长限制，避免压到相邻扇区的边框
+export function labelFontSize(prizes: string[], count: number): number {
 	let longest = 0
 	for (let i = 0; i < prizes.length; i++) {
 		if (prizes[i].length > longest) {
@@ -103,65 +123,19 @@ export function labelFontSize(prizes: string[], thickness: number): number {
 	if (longest < 1) {
 		return 20
 	}
-	let font = 24
-	while (font > 12) {
-		const perLine = Math.floor(LABEL_TEXT_WIDTH / font)
-		const lines = perLine < 1 ? 1 : Math.ceil(longest / perLine)
-		if (lines * labelLineHeight(font) <= thickness) {
-			return font
-		}
-		font--
+	let font = Math.floor(textMaxWidth() / longest)
+	const chord = 2 * TEXT_INNER * Math.sin(sectorAngle(count) / 2 * DEG) * 0.8
+	const byChord = Math.floor(chord * 0.8)
+	if (font > byChord) {
+		font = byChord
+	}
+	if (font > 26) {
+		font = 26
+	}
+	if (font < 11) {
+		font = 11
 	}
 	return font
-}
-
-// 行高随字号变化，两行也不会超出标签高度
-export function labelLineHeight(fontSize: number): number {
-	return Math.round(fontSize * 1.2)
-}
-
-// 标签几何：绕圆心转到所在扇区中央，长边沿半径（文字从内向外读）
-export function wheelLabels(prizes: string[]): WheelLabel[] {
-	const labels: WheelLabel[] = []
-	const count = prizes.length
-	if (count < 1) {
-		return labels
-	}
-	const angle = sectorAngle(count)
-	const thick = Math.round(labelThickness(count))
-	const thickHalf = Math.round(thick / 2)
-	for (let i = 0; i < count; i++) {
-		// 0 度指向正上方，顺时针；标签取扇区中央
-		const a = (i + 0.5) * angle
-		const cx = WHEEL_HALF + Math.round(LABEL_MID * Math.sin(a * DEG))
-		const cy = WHEEL_HALF - Math.round(LABEL_MID * Math.cos(a * DEG))
-		const item: WheelLabel = {
-			text: prizes[i],
-			style: 'position:absolute;left:' + (cx - LABEL_LENGTH_HALF) + 'rpx;top:' + (cy - thickHalf) +
-				'rpx;width:' + LABEL_LENGTH + 'rpx;height:' + thick + 'rpx;transform:rotate(' +
-				Math.round(a - 90) + 'deg)'
-		}
-		labels.push(item)
-	}
-	return labels
-}
-
-// 扇区分隔线：从圆心指向边缘的细线，随转盘一起转动
-export function spokeStyles(count: number): string[] {
-	const styles: string[] = []
-	if (count < 2) {
-		return styles
-	}
-	const angle = sectorAngle(count)
-	for (let i = 0; i < count; i++) {
-		const a = i * angle
-		const cx = WHEEL_HALF + Math.round(SPOKE_HALF * Math.sin(a * DEG))
-		const cy = WHEEL_HALF - Math.round(SPOKE_HALF * Math.cos(a * DEG))
-		styles.push('position:absolute;left:' + (cx - SPOKE_HALF) + 'rpx;top:' + (cy - 1) + 'rpx;width:' +
-			SPOKE_LENGTH + 'rpx;height:2rpx;background-color:#D7E3F7;transform:rotate(' +
-			Math.round(a - 90) + 'deg)')
-	}
-	return styles
 }
 
 // 指针（正上方）指向的扇区：转盘顺时针转 angle 度后，指针看到的是 360-angle
