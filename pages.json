@@ -161,6 +161,12 @@
 			"style": {
 				"navigationBarTitleText": "时薪计算"
 			}
+		},
+		{
+			"path": "pages/app/timer/timer",
+			"style": {
+				"navigationBarTitleText": "计时器"
+			}
 		}
 	],
 	"globalStyle": {

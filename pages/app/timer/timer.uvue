@@ -1,0 +1,568 @@
+<template>
+	<view class="timer-shell">
+		<scroll-view class="page">
+			<view class="container">
+				<!-- 计时区 -->
+				<view class="card timer-card">
+					<view class="timer-status-row">
+						<view class="status-pill" :style="'background-color:' + statusBg">
+							<text class="status-text" :style="'color:' + statusColor">{{ statusText }}</text>
+						</view>
+						<text class="copy-text" @click="copyElapsed">复制</text>
+					</view>
+
+					<!-- 按段渲染：每段固定宽度，毫秒跳动时整行不会左右晃 -->
+					<view class="clock-row">
+						<text class="clock-seg" :style="clockStyle">{{ parts.hours }}</text>
+						<text class="clock-sep" :style="clockStyle">:</text>
+						<text class="clock-seg" :style="clockStyle">{{ parts.minutes }}</text>
+						<text class="clock-sep" :style="clockStyle">:</text>
+						<text class="clock-seg" :style="clockStyle">{{ parts.seconds }}</text>
+						<text class="clock-sep" :style="clockStyle">.</text>
+						<text class="clock-ms" :style="clockStyle">{{ parts.millis }}</text>
+					</view>
+					<text class="duration-text">{{ parts.duration }}</text>
+
+					<!-- 主操作：开始 / 暂停 / 继续 / 结束 -->
+					<view class="btn-row">
+						<view class="btn btn-primary" hover-class="btn-primary-hover" @click="onPrimary">
+							<text class="btn-text">{{ primaryLabel }}</text>
+						</view>
+						<view class="btn btn-danger" v-if="state == 'running' || state == 'paused'" hover-class="btn-danger-hover"
+							@click="onFinish">
+							<text class="btn-text">结束</text>
+						</view>
+						<view class="btn btn-ghost" v-if="state == 'stopped'" hover-class="btn-ghost-hover" @click="onReset">
+							<text class="btn-ghost-text">清空</text>
+						</view>
+					</view>
+
+					<!-- 不停表记一笔：连续按下多次就是多次耗时 -->
+					<view class="lap-btn" v-if="state == 'running' || state == 'paused'" hover-class="lap-btn-hover"
+						@click="onLap">
+						<text class="lap-btn-text">记一笔（不停止计时）</text>
+					</view>
+
+					<text class="tip-text">点「开始」计时，点「结束」停止并把耗时存进历史；暂停后可以继续。计时按本机系统时间计算，切后台回来也不会变慢。</text>
+				</view>
+
+				<!-- 历史记录 -->
+				<view class="card">
+					<view class="card-head">
+						<text class="card-title">历史记录</text>
+						<text class="head-action" v-if="records.length > 0" @click="onClearHistory">清空</text>
+						<text class="card-count" v-else>0 条</text>
+					</view>
+					<text class="summary-text" v-if="records.length > 0">{{ summary }}</text>
+					<view class="record-row" v-for="(row, index) in rows" :key="index">
+						<view class="record-main" hover-class="record-main-hover" @click="copyRow(index)">
+							<text class="record-elapsed">{{ row.elapsedText }}</text>
+							<text class="record-meta">{{ row.durationText }} · {{ row.endedText }}</text>
+						</view>
+						<view class="record-del" hover-class="record-del-hover" @click="onRemoveRecord(index)">
+							<text class="record-del-text">×</text>
+						</view>
+					</view>
+					<text class="hint-text" v-if="records.length == 0">还没有记录：结束一次计时后会自动出现在这里</text>
+				</view>
+			</view>
+		</scroll-view>
+		<AppMenu />
+	</view>
+</template>
+
+<script setup>
+	import AppMenu from '../../../components/app-menu.uvue'
+	import {
+		TimerParts,
+		TimerRecord,
+		TimerRow,
+		addTimerRecord,
+		clearTimerHistory,
+		loadTimerHistory,
+		removeTimerRecordAt,
+		saveTimerHistory,
+		splitElapsed,
+		summarize,
+		toRows
+	} from './lib.uts'
+
+	// idle 未开始 / running 计时中 / paused 已暂停 / stopped 已结束（显示最终耗时）
+	let state = ref('idle')
+	// 当前展示的计时拆分（每 33ms 整体替换一次）
+	let parts = ref<TimerParts>(splitElapsed(0))
+	// 历史记录（新的在前）与展示行
+	let records = ref<TimerRecord[]>([])
+	let rows = ref<TimerRow[]>([])
+	let summary = ref('')
+
+	// 累计毫秒（已暂停/结束的段）与本段起点
+	let accumulated: number = 0
+	let segmentStart: number = 0
+	let tickTimer: number = 0
+	// 约 30fps：毫秒位看起来在连续跳，又不至于每帧都刷新
+	const TICK_MS = 33
+
+	const statusText = ref('未开始')
+	const statusColor = ref('#8A94A6')
+	const statusBg = ref('#F2F5FA')
+	const primaryLabel = ref('开始')
+	const clockStyle = 'color:#1F2933'
+
+	function setStatus(text: string, color: string, bg: string) {
+		statusText.value = text
+		statusColor.value = color
+		statusBg.value = bg
+	}
+
+	// 计时中还能按「暂停」/「继续」，其余状态按钮都是「开始」
+	function syncControls() {
+		if (state.value == 'running') {
+			primaryLabel.value = '暂停'
+		} else if (state.value == 'paused') {
+			primaryLabel.value = '继续'
+		} else if (state.value == 'stopped') {
+			primaryLabel.value = '重新开始'
+		} else {
+			primaryLabel.value = '开始'
+		}
+	}
+
+	function applyElapsed(ms: number) {
+		parts.value = splitElapsed(ms)
+	}
+
+	// 当前真实耗时：暂停/结束时 accumulated 已经是最终值
+	function currentElapsed(): number {
+		if (state.value == 'running') {
+			return accumulated + (Date.now() - segmentStart)
+		}
+		return accumulated
+	}
+
+	function clearTick() {
+		if (tickTimer != 0) {
+			clearInterval(tickTimer)
+			tickTimer = 0
+		}
+	}
+
+	function onTick() {
+		applyElapsed(accumulated + (Date.now() - segmentStart))
+	}
+
+	function startSegment() {
+		segmentStart = Date.now()
+		state.value = 'running'
+		setStatus('计时中', '#007AFF', '#E8F3FF')
+		syncControls()
+		onTick()
+		clearTick()
+		tickTimer = setInterval(onTick, TICK_MS)
+	}
+
+	function onPause() {
+		if (state.value != 'running') {
+			return
+		}
+		accumulated += Date.now() - segmentStart
+		clearTick()
+		state.value = 'paused'
+		applyElapsed(accumulated)
+		setStatus('已暂停', '#B4740B', '#FFF6E0')
+		syncControls()
+	}
+
+	// 主按钮：未开始→开始；计时中→暂停；暂停→继续；已结束→重新开始（先清零）
+	function onPrimary() {
+		if (state.value == 'running') {
+			onPause()
+			return
+		}
+		if (state.value == 'stopped') {
+			accumulated = 0
+			applyElapsed(0)
+		}
+		startSegment()
+	}
+
+	// 结束：把本次耗时写进历史
+	function onFinish() {
+		if (state.value == 'running') {
+			accumulated += Date.now() - segmentStart
+		}
+		if (state.value != 'running' && state.value != 'paused') {
+			return
+		}
+		clearTick()
+		state.value = 'stopped'
+		applyElapsed(accumulated)
+		setStatus('已结束', '#2C3E50', '#EAEEF3')
+		syncControls()
+		pushRecord(accumulated)
+	}
+
+	// 清零，回到未开始
+	function onReset() {
+		clearTick()
+		accumulated = 0
+		state.value = 'idle'
+		applyElapsed(0)
+		setStatus('未开始', '#8A94A6', '#F2F5FA')
+		syncControls()
+	}
+
+	// 不停表记一笔：把当前耗时存进历史，计时继续
+	function onLap() {
+		if (state.value != 'running' && state.value != 'paused') {
+			return
+		}
+		const ms = currentElapsed()
+		pushRecord(ms)
+		uni.showToast({ title: '已记录 ' + splitElapsed(ms).duration, icon: 'none' })
+	}
+
+	function pushRecord(ms: number) {
+		if (ms <= 0) {
+			return
+		}
+		const record = new TimerRecord(Math.round(ms), Date.now())
+		records.value = addTimerRecord(records.value, record)
+		saveTimerHistory(records.value)
+		refreshHistory()
+	}
+
+	function refreshHistory() {
+		rows.value = toRows(records.value)
+		summary.value = summarize(records.value)
+	}
+
+	// 点一行就把耗时复制走
+	function copyRow(index: number) {
+		if (index < 0 || index >= rows.value.length) {
+			return
+		}
+		const row = rows.value[index]
+		uni.setClipboardData({
+			data: row.elapsedText,
+			success: () => {
+				uni.showToast({ title: '已复制 ' + row.elapsedText, icon: 'none' })
+			}
+		})
+	}
+
+	function copyElapsed() {
+		const text = parts.value.full
+		uni.setClipboardData({
+			data: text,
+			success: () => {
+				uni.showToast({ title: '已复制 ' + text, icon: 'none' })
+			}
+		})
+	}
+
+	// 删除单条（确认后写入存储）
+	const onRemoveRecord = (index: number) => {
+		if (index < 0 || index >= records.value.length) {
+			return
+		}
+		uni.showModal({
+			title: '删除记录',
+			content: '确定删除 ' + rows.value[index].elapsedText + ' 这条记录吗？',
+			success: (res) => {
+				if (!res.confirm) {
+					return
+				}
+				records.value = removeTimerRecordAt(records.value, index)
+				saveTimerHistory(records.value)
+				refreshHistory()
+			}
+		})
+	}
+
+	const onClearHistory = () => {
+		if (records.value.length == 0) {
+			return
+		}
+		uni.showModal({
+			title: '清空历史记录',
+			content: '共 ' + records.value.length.toString() + ' 条记录，清空后无法恢复',
+			success: (res) => {
+				if (!res.confirm) {
+					return
+				}
+				records.value = clearTimerHistory()
+				refreshHistory()
+			}
+		})
+	}
+
+	// 初始化：恢复历史记录，计时从 0 开始
+	records.value = loadTimerHistory()
+	refreshHistory()
+	applyElapsed(0)
+	syncControls()
+
+	onUnload(() => {
+		// 页面销毁就停掉定时器（本页不做后台计时）
+		clearTick()
+	})
+</script>
+
+<style>
+	.timer-shell {
+		flex: 1;
+	}
+
+	.page {
+		flex: 1;
+		background-color: #F8F8F8;
+	}
+
+	.container {
+		padding: 24rpx;
+	}
+
+	.card {
+		background-color: #FFFFFF;
+		border-radius: 16rpx;
+		padding: 24rpx;
+		margin-bottom: 24rpx;
+	}
+
+	.card-head {
+		flex-direction: row;
+		align-items: center;
+		justify-content: space-between;
+	}
+
+	.card-title {
+		font-size: 30rpx;
+		font-weight: bold;
+		color: #333333;
+	}
+
+	.card-count {
+		font-size: 24rpx;
+		color: #999999;
+	}
+
+	.head-action {
+		font-size: 26rpx;
+		color: #E54D42;
+	}
+
+	/* ---------------------------------------------------------------- 计时区 */
+
+	.timer-card {
+		align-items: center;
+	}
+
+	.timer-status-row {
+		flex-direction: row;
+		align-items: center;
+		justify-content: space-between;
+		width: 100%;
+	}
+
+	.status-pill {
+		padding-left: 18rpx;
+		padding-right: 18rpx;
+		padding-top: 6rpx;
+		padding-bottom: 6rpx;
+		border-radius: 20rpx;
+	}
+
+	.status-text {
+		font-size: 22rpx;
+	}
+
+	.copy-text {
+		font-size: 26rpx;
+		color: #007AFF;
+	}
+
+	/* 时钟：每段固定宽度，毫秒跳动不会把整行推来推去 */
+	.clock-row {
+		flex-direction: row;
+		align-items: flex-end;
+		justify-content: center;
+		margin-top: 28rpx;
+	}
+
+	.clock-seg {
+		width: 88rpx;
+		text-align: center;
+		font-size: 62rpx;
+		font-weight: bold;
+		line-height: 76rpx;
+	}
+
+	.clock-sep {
+		width: 26rpx;
+		text-align: center;
+		font-size: 52rpx;
+		font-weight: bold;
+		line-height: 70rpx;
+	}
+
+	.clock-ms {
+		width: 138rpx;
+		text-align: center;
+		font-size: 62rpx;
+		font-weight: bold;
+		line-height: 76rpx;
+	}
+
+	.duration-text {
+		margin-top: 8rpx;
+		font-size: 26rpx;
+		color: #8A94A6;
+	}
+
+	.btn-row {
+		flex-direction: row;
+		justify-content: center;
+		margin-top: 32rpx;
+	}
+
+	.btn {
+		min-width: 220rpx;
+		height: 88rpx;
+		margin-left: 12rpx;
+		margin-right: 12rpx;
+		padding-left: 32rpx;
+		padding-right: 32rpx;
+		border-radius: 44rpx;
+		align-items: center;
+		justify-content: center;
+	}
+
+	.btn-primary {
+		background-color: #007AFF;
+	}
+
+	.btn-primary-hover {
+		background-color: #0062CC;
+	}
+
+	.btn-danger {
+		background-color: #E54D42;
+	}
+
+	.btn-danger-hover {
+		background-color: #C33A31;
+	}
+
+	.btn-ghost {
+		background-color: #F2F5FA;
+	}
+
+	.btn-ghost-hover {
+		background-color: #E6ECF6;
+	}
+
+	.btn-text {
+		font-size: 30rpx;
+		font-weight: bold;
+		color: #FFFFFF;
+	}
+
+	.btn-ghost-text {
+		font-size: 30rpx;
+		font-weight: bold;
+		color: #4A5568;
+	}
+
+	.lap-btn {
+		margin-top: 24rpx;
+		padding-left: 24rpx;
+		padding-right: 24rpx;
+		padding-top: 12rpx;
+		padding-bottom: 12rpx;
+		border-radius: 28rpx;
+		background-color: #EFF6F0;
+	}
+
+	.lap-btn-hover {
+		background-color: #DFEEDF;
+	}
+
+	.lap-btn-text {
+		font-size: 24rpx;
+		color: #2F7D46;
+	}
+
+	.tip-text {
+		margin-top: 28rpx;
+		font-size: 24rpx;
+		line-height: 34rpx;
+		color: #999999;
+	}
+
+	/* ---------------------------------------------------------------- 历史记录 */
+
+	.summary-text {
+		margin-top: 12rpx;
+		font-size: 24rpx;
+		line-height: 34rpx;
+		color: #8A94A6;
+	}
+
+	.record-row {
+		flex-direction: row;
+		align-items: center;
+		margin-top: 16rpx;
+		padding-top: 12rpx;
+		padding-bottom: 12rpx;
+		padding-left: 16rpx;
+		padding-right: 8rpx;
+		border-radius: 12rpx;
+		background-color: #FAFBFC;
+	}
+
+	.record-main {
+		flex: 1;
+	}
+
+	.record-main-hover {
+		background-color: #F2F5FA;
+	}
+
+	.record-elapsed {
+		font-size: 34rpx;
+		font-weight: bold;
+		color: #1F2933;
+	}
+
+	.record-meta {
+		margin-top: 4rpx;
+		font-size: 22rpx;
+		color: #8A94A6;
+	}
+
+	.record-del {
+		width: 56rpx;
+		height: 56rpx;
+		border-radius: 28rpx;
+		align-items: center;
+		justify-content: center;
+	}
+
+	.record-del-hover {
+		background-color: #FDECEC;
+	}
+
+	.record-del-text {
+		font-size: 32rpx;
+		line-height: 36rpx;
+		color: #B0B6BE;
+	}
+
+	.hint-text {
+		margin-top: 16rpx;
+		font-size: 24rpx;
+		line-height: 34rpx;
+		color: #999999;
+	}
+</style>
