@@ -1,45 +1,464 @@
-// 个人所得税（工资薪金）计算逻辑
-// 口径：按“全年综合所得”测算后均摊到月
-// 年应纳税所得额 = (月税前收入 - 起征点5000 - 三险一金 - 专项附加扣除) × 12
-// 套用居民个人综合所得年度税率表（超额累进 + 速算扣除数），再 ÷12 得月应缴
-// 说明：实际申报采用“累计预扣预缴”，本结果用于快速测算
+// 个人所得税（工资薪金）与五险一金计算，纯逻辑、不依赖界面。
+//
+// 口径：
+// * 个税起征点每月 5000 元；
+// * 采用「累计预扣预缴法」：每月按截至当月的累计应纳税所得额查年度税率表，
+//   减去已预缴税额得到当月应缴，所以月薪固定时跨档月份的个税会变多；
+// * 应纳税所得额 = 月薪 − 五险一金个人部分 − 5000 − 专项附加扣除；
+// * 五险一金 = 缴费基数 × 个人比例（默认养老 8%、医疗 2%、失业 0.5%、公积金 12%，可改）。
 
-export const TAX_FREE_MONTHLY = 5000
+import { formatMoney } from '../../../common/format.uts'
 
-// 返回数组（均为原始数值，页面负责格式化显示）：
-// [月应纳税所得额, 年应纳税所得额, 适用税率(%), 月均速算扣除数, 月应缴个税, 税后月收入, 年应缴个税合计]
-export function calcIncomeTax(salary: number, insurance: number, extra: number): number[] {
-	let monthTaxable = salary - TAX_FREE_MONTHLY - insurance - extra
-	let annualTaxable = monthTaxable * 12
-	let ratePct = 0
-	let quickAnnual = 0
-	if (annualTaxable <= 0) {
-		annualTaxable = 0
-		monthTaxable = 0
-	} else if (annualTaxable <= 36000) {
-		ratePct = 3
-		quickAnnual = 0
-	} else if (annualTaxable <= 144000) {
-		ratePct = 10
-		quickAnnual = 2520
-	} else if (annualTaxable <= 300000) {
-		ratePct = 20
-		quickAnnual = 16920
-	} else if (annualTaxable <= 420000) {
-		ratePct = 25
-		quickAnnual = 31920
-	} else if (annualTaxable <= 660000) {
-		ratePct = 30
-		quickAnnual = 52920
-	} else if (annualTaxable <= 960000) {
-		ratePct = 35
-		quickAnnual = 85920
-	} else {
-		ratePct = 45
-		quickAnnual = 181920
+// 个税起征点（每月）
+export const TAX_THRESHOLD_MONTHLY = 5000
+// 一年 12 个月
+export const TAX_MONTHS_PER_YEAR = 12
+
+// 综合所得（工资薪金）年度税率表的一档
+export class TaxBracket {
+	// 全年应纳税所得额上限（最后一档用 1e18 表示「无上限」）
+	upperLimit: number = 0
+	// 税率（%）
+	ratePercent: number = 0
+	// 速算扣除数
+	quickDeduction: number = 0
+
+	constructor(upperLimit: number, ratePercent: number, quickDeduction: number) {
+		this.upperLimit = upperLimit
+		this.ratePercent = ratePercent
+		this.quickDeduction = quickDeduction
 	}
-	const annualTax = annualTaxable * ratePct / 100 - quickAnnual
-	const monthTax = annualTax > 0 ? annualTax / 12 : 0
-	const netMonthly = salary - insurance - monthTax
-	return [monthTaxable, annualTaxable, ratePct, quickAnnual / 12, monthTax, netMonthly, annualTax]
+}
+
+// 七级超额累进：3% / 10% / 20% / 25% / 30% / 35% / 45%
+export const TAX_BRACKETS: TaxBracket[] = [
+	new TaxBracket(36000, 3, 0),
+	new TaxBracket(144000, 10, 2520),
+	new TaxBracket(300000, 20, 16920),
+	new TaxBracket(420000, 25, 31920),
+	new TaxBracket(660000, 30, 52920),
+	new TaxBracket(960000, 35, 85920),
+	new TaxBracket(1e18, 45, 181920)
+]
+
+// 全年应纳税所得额落在哪一档
+export function bracketOf(yearlyTaxable: number): TaxBracket {
+	for (let i = 0; i < TAX_BRACKETS.length; i++) {
+		if (yearlyTaxable <= TAX_BRACKETS[i].upperLimit) {
+			return TAX_BRACKETS[i]
+		}
+	}
+	return TAX_BRACKETS[TAX_BRACKETS.length - 1]
+}
+
+// 按全年应纳税所得额算全年个税
+export function yearlyIncomeTax(yearlyTaxable: number): number {
+	if (!isFinite(yearlyTaxable) || yearlyTaxable <= 0) {
+		return 0
+	}
+	const bracket = bracketOf(yearlyTaxable)
+	return yearlyTaxable * bracket.ratePercent / 100 - bracket.quickDeduction
+}
+
+// 五险一金里个人缴纳的项目
+export class InsuranceItem {
+	// 存储用标识，如 pension
+	code: string = ''
+	// 界面名称：养老 / 医疗 / 失业 / 公积金
+	label: string = ''
+	// 默认比例（%）
+	defaultRatePercent: number = 0
+	// 构成条与图例的颜色
+	color: string = '#007AFF'
+	// 是否属于社保（公积金单独算）
+	isSocial: boolean = true
+
+	constructor(code: string, label: string, defaultRatePercent: number, color: string, isSocial: boolean) {
+		this.code = code
+		this.label = label
+		this.defaultRatePercent = defaultRatePercent
+		this.color = color
+		this.isSocial = isSocial
+	}
+}
+
+export const INSURANCE_ITEMS: InsuranceItem[] = [
+	new InsuranceItem('pension', '养老', 8, '#007AFF', true),
+	new InsuranceItem('medical', '医疗', 2, '#12B5A5', true),
+	new InsuranceItem('unemployment', '失业', 0.5, '#F5A623', true),
+	new InsuranceItem('housingFund', '公积金', 12, '#8B5CF6', false)
+]
+
+// 个人缴纳比例（%），按项目保存
+export class InsuranceRates {
+	pension: number = 8
+	medical: number = 2
+	unemployment: number = 0.5
+	housingFund: number = 12
+
+	constructor(pension: number, medical: number, unemployment: number, housingFund: number) {
+		this.pension = pension
+		this.medical = medical
+		this.unemployment = unemployment
+		this.housingFund = housingFund
+	}
+
+	// 某项的比例；项目未识别时按 0
+	of(item: InsuranceItem): number {
+		if (item.code == 'pension') {
+			return this.pension
+		}
+		if (item.code == 'medical') {
+			return this.medical
+		}
+		if (item.code == 'unemployment') {
+			return this.unemployment
+		}
+		if (item.code == 'housingFund') {
+			return this.housingFund
+		}
+		return 0
+	}
+
+	// 各项比例之和（%）
+	totalPercent(): number {
+		return this.pension + this.medical + this.unemployment + this.housingFund
+	}
+
+	// 社保部分（不含公积金）的比例之和（%）
+	socialPercent(): number {
+		return this.pension + this.medical + this.unemployment
+	}
+}
+
+// 默认比例：养老 8%、医疗 2%、失业 0.5%、公积金 12%
+export function defaultInsuranceRates(): InsuranceRates {
+	return new InsuranceRates(8, 2, 0.5, 12)
+}
+
+// 计算所需的输入
+export class PayrollPlan {
+	// 税前月薪
+	grossMonthly: number = 0
+	// 五险一金缴费基数（一般等于月薪，也可按当地上下限单独填）
+	contributionBase: number = 0
+	// 个人缴纳比例
+	rates: InsuranceRates
+	// 专项附加扣除（每月），如子女教育 2000 + 房贷利息 1000
+	specialDeductionMonthly: number = 0
+
+	constructor(grossMonthly: number, contributionBase: number, rates: InsuranceRates,
+		specialDeductionMonthly: number) {
+		this.grossMonthly = grossMonthly
+		this.contributionBase = contributionBase
+		this.rates = rates
+		this.specialDeductionMonthly = specialDeductionMonthly
+	}
+
+	// 某项每月缴纳的金额
+	contributionOf(item: InsuranceItem): number {
+		return this.contributionBase * this.rates.of(item) / 100
+	}
+
+	// 每月五险一金合计（个人部分）
+	contributionMonthly(): number {
+		return this.contributionBase * this.rates.totalPercent() / 100
+	}
+
+	// 每月专项附加扣除（不超过月薪）
+	deductionMonthly(): number {
+		return this.specialDeductionMonthly > this.grossMonthly ? this.grossMonthly : this.specialDeductionMonthly
+	}
+}
+
+// 一个月的明细
+export class PayrollMonth {
+	// 第几个月（1~12）
+	index: number = 0
+	// 税前工资
+	gross: number = 0
+	// 五险一金（个人部分）
+	contribution: number = 0
+	// 专项附加扣除
+	deduction: number = 0
+	// 当月应纳税所得额（已扣 5000 起征点）
+	taxable: number = 0
+	// 当月个税
+	tax: number = 0
+	// 截至当月的累计个税
+	cumulativeTax: number = 0
+	// 到手工资
+	net: number = 0
+
+	constructor(index: number, gross: number, contribution: number, deduction: number, taxable: number,
+		tax: number, cumulativeTax: number, net: number) {
+		this.index = index
+		this.gross = gross
+		this.contribution = contribution
+		this.deduction = deduction
+		this.taxable = taxable
+		this.tax = tax
+		this.cumulativeTax = cumulativeTax
+		this.net = net
+	}
+}
+
+// 计算结果
+export class PayrollResult {
+	plan: PayrollPlan
+	// 12 个月的明细
+	months: PayrollMonth[] = []
+	// 每月社保（养老 + 医疗 + 失业）
+	socialSecurityMonthly: number = 0
+	// 每月公积金
+	housingFundMonthly: number = 0
+	// 全年税前收入
+	yearlyGross: number = 0
+	// 全年个税
+	yearlyTax: number = 0
+	// 全年到手
+	yearlyNet: number = 0
+
+	constructor(plan: PayrollPlan, months: PayrollMonth[], socialSecurityMonthly: number,
+		housingFundMonthly: number, yearlyGross: number, yearlyTax: number, yearlyNet: number) {
+		this.plan = plan
+		this.months = months
+		this.socialSecurityMonthly = socialSecurityMonthly
+		this.housingFundMonthly = housingFundMonthly
+		this.yearlyGross = yearlyGross
+		this.yearlyTax = yearlyTax
+		this.yearlyNet = yearlyNet
+	}
+
+	// 税前月薪
+	grossMonthly(): number {
+		return this.plan.grossMonthly
+	}
+
+	// 每月五险一金合计
+	contributionMonthly(): number {
+		return this.socialSecurityMonthly + this.housingFundMonthly
+	}
+
+	// 某项每月缴纳的金额
+	contributionOf(item: InsuranceItem): number {
+		return this.plan.contributionOf(item)
+	}
+
+	// 首月个税
+	firstMonthTax(): number {
+		return this.months.length == 0 ? 0 : this.months[0].tax
+	}
+
+	// 首月到手
+	firstMonthNet(): number {
+		return this.months.length == 0 ? 0 : this.months[0].net
+	}
+
+	// 最高的一个月个税（用于明细条的相对长度）
+	maxMonthlyTax(): number {
+		let max = 0
+		for (let i = 0; i < this.months.length; i++) {
+			if (this.months[i].tax > max) {
+				max = this.months[i].tax
+			}
+		}
+		return max
+	}
+
+	// 全年应纳税所得额
+	yearlyTaxable(): number {
+		let sum = 0
+		for (let i = 0; i < this.months.length; i++) {
+			sum += this.months[i].taxable
+		}
+		return sum
+	}
+
+	// 边际税率（%）：全年应纳税所得额所在档位的税率
+	marginalRatePercent(): number {
+		return bracketOf(this.yearlyTaxable()).ratePercent
+	}
+}
+
+// 计算 12 个月的个税与到手工资；参数非法返回 null
+export function calculatePayroll(plan: PayrollPlan): PayrollResult | null {
+	const gross = plan.grossMonthly
+	const base = plan.contributionBase
+	const special = plan.specialDeductionMonthly
+	if (!isFinite(gross) || gross <= 0) {
+		return null
+	}
+	if (!isFinite(base) || base < 0) {
+		return null
+	}
+	if (!isFinite(special) || special < 0) {
+		return null
+	}
+	const rates = plan.rates
+	for (let i = 0; i < INSURANCE_ITEMS.length; i++) {
+		const rate = rates.of(INSURANCE_ITEMS[i])
+		if (!isFinite(rate) || rate < 0 || rate > 100) {
+			return null
+		}
+	}
+	// 五险一金比例合计不超过 100%，且扣完不能为负
+	if (rates.totalPercent() > 100) {
+		return null
+	}
+	const contribution = plan.contributionMonthly()
+	if (contribution > gross) {
+		return null
+	}
+
+	const deduction = plan.deductionMonthly()
+	const monthlyTaxable = gross - contribution - TAX_THRESHOLD_MONTHLY - deduction
+	const months: PayrollMonth[] = []
+	let previousCumulativeTax = 0
+	for (let index = 1; index <= TAX_MONTHS_PER_YEAR; index++) {
+		// 累计预扣法：按累计应纳税所得额查年度税率表，再减去已预缴
+		const cumulativeTaxable = monthlyTaxable * index
+		const cumulativeTax = yearlyIncomeTax(cumulativeTaxable)
+		let tax = cumulativeTax - previousCumulativeTax
+		if (tax < 0) {
+			tax = 0
+		}
+		previousCumulativeTax = cumulativeTax
+		months.push(new PayrollMonth(index, gross, contribution, deduction, monthlyTaxable < 0 ? 0 : monthlyTaxable,
+			tax, cumulativeTax, gross - contribution - tax))
+	}
+	let yearlyTax = 0
+	let yearlyNet = 0
+	for (let i = 0; i < months.length; i++) {
+		yearlyTax += months[i].tax
+		yearlyNet += months[i].net
+	}
+	return new PayrollResult(plan, months, base * rates.socialPercent() / 100,
+		plan.contributionOf(INSURANCE_ITEMS[3]), gross * TAX_MONTHS_PER_YEAR, yearlyTax, yearlyNet)
+}
+
+// 月度明细的一行（已格式化，页面直接渲染）
+export type PayrollRow = {
+	// 「第 1 月」
+	monthText: string
+	// 当月个税（两位小数，不带货币符号）
+	taxText: string
+	// 当月到手
+	netText: string
+	// 个税条的相对长度（0~100）
+	barPercent: number
+}
+
+// 生成 12 行月度明细；条长按「当月个税 ÷ 最高月个税」缩放，一眼看出跳档
+export function buildPayrollRows(result: PayrollResult): PayrollRow[] {
+	const maxTax = result.maxMonthlyTax()
+	const rows: PayrollRow[] = []
+	for (let i = 0; i < result.months.length; i++) {
+		const month = result.months[i]
+		let percent = 0
+		if (maxTax > 0) {
+			percent = Math.round(month.tax / maxTax * 1000) / 10
+		}
+		rows.push({
+			monthText: '第 ' + month.index.toString() + ' 月',
+			taxText: formatMoney(month.tax, 2),
+			netText: formatMoney(month.net, 2),
+			barPercent: percent
+		})
+	}
+	return rows
+}
+
+// 五险一金构成条的一段 + 图例
+export type InsuranceSlice = {
+	label: string
+	color: string
+	// 金额，如 ¥1,600.00
+	valueText: string
+	// 占构成条的比例（0~100）
+	percent: number
+	// 比例文案，如 8%
+	rateText: string
+}
+
+// 生成构成条的分段与图例（按比例从大到小、为 0 的项目跳过）
+export function buildInsuranceSlices(result: PayrollResult, rates: InsuranceRates): InsuranceSlice[] {
+	const total = result.contributionMonthly()
+	const slices: InsuranceSlice[] = []
+	for (let i = 0; i < INSURANCE_ITEMS.length; i++) {
+		const item = INSURANCE_ITEMS[i]
+		const value = result.contributionOf(item)
+		if (value <= 0) {
+			continue
+		}
+		slices.push({
+			label: item.label,
+			color: item.color,
+			valueText: '¥' + formatMoney(value, 2),
+			percent: total <= 0 ? 0 : Math.round(value / total * 1000) / 10,
+			rateText: percentText(rates.of(item))
+		})
+	}
+	return slices
+}
+
+// 比例文案：8 → 8%、0.5 → 0.5%
+export function percentText(value: number): string {
+	return (Math.round(value * 100) / 100).toString() + '%'
+}
+
+// 上次填的月薪 / 缴费基数 / 专项附加与四项比例
+const TAX_DRAFT_KEY = 'income-tax-draft'
+
+export type TaxDraft = {
+	salaryText: string
+	// 空表示「按税前月薪算」
+	baseText: string
+	specialText: string
+	pensionText: string
+	medicalText: string
+	unemploymentText: string
+	housingFundText: string
+}
+
+// 默认值：月薪 20000、基数留空、专项附加 0、比例 8 / 2 / 0.5 / 12
+export function defaultTaxDraft(): TaxDraft {
+	return {
+		salaryText: '20000',
+		baseText: '',
+		specialText: '0',
+		pensionText: '8',
+		medicalText: '2',
+		unemploymentText: '0.5',
+		housingFundText: '12'
+	}
+}
+
+// 读取上次输入；缺字段时按默认值补
+export function loadTaxDraft(): TaxDraft {
+	const draft = defaultTaxDraft()
+	const raw = uni.getStorageSync(TAX_DRAFT_KEY)
+	if (raw == null) {
+		return draft
+	}
+	const text = raw as string
+	if (text == '') {
+		return draft
+	}
+	const parts = text.split('|')
+	if (parts.length >= 7) {
+		draft.salaryText = parts[0]
+		draft.baseText = parts[1]
+		draft.specialText = parts[2]
+		draft.pensionText = parts[3]
+		draft.medicalText = parts[4]
+		draft.unemploymentText = parts[5]
+		draft.housingFundText = parts[6]
+	}
+	return draft
+}
+
+export function saveTaxDraft(draft: TaxDraft) {
+	uni.setStorageSync(TAX_DRAFT_KEY, draft.salaryText + '|' + draft.baseText + '|' + draft.specialText + '|' +
+		draft.pensionText + '|' + draft.medicalText + '|' + draft.unemploymentText + '|' + draft.housingFundText)
 }

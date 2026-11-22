@@ -4,61 +4,142 @@
 			<view class="container">
 				<!-- 输入区 -->
 				<view class="card">
-					<text class="card-title">收入与扣除（每月）</text>
+					<view class="card-head">
+						<text class="card-title">收入与扣除（每月）</text>
+						<text class="head-action" @click="onReset">重置</text>
+					</view>
 
 					<view class="field-row">
 						<text class="field-label">税前月薪</text>
-						<input class="input-box" type="digit" maxlength="9" placeholder="请输入税前月薪（元）"
-							:value="salaryInput" @input="onSalaryInput" />
+						<input class="input-box" type="digit" maxlength="9" placeholder="20000"
+							:value="salaryText" @input="onSalaryInput" />
+						<text class="unit-text" style="color:#8A94A6">元</text>
 					</view>
 					<view class="field-row">
-						<text class="field-label">五险一金</text>
-						<input class="input-box" type="digit" maxlength="8" placeholder="个人缴纳部分（元），选填"
-							:value="insuranceInput" @input="onInsuranceInput" />
+						<text class="field-label">缴费基数</text>
+						<input class="input-box" type="digit" maxlength="9" placeholder="默认等于月薪"
+							:value="baseText" @input="onBaseInput" />
+						<text class="unit-text" style="color:#8A94A6">元</text>
 					</view>
 					<view class="field-row">
 						<text class="field-label">专项附加</text>
-						<input class="input-box" type="digit" maxlength="8" placeholder="房租/子女教育等合计（元），选填"
-							:value="extraInput" @input="onExtraInput" />
+						<input class="input-box" type="digit" maxlength="8" placeholder="子女教育 / 房贷等合计"
+							:value="specialText" @input="onSpecialInput" />
+						<text class="unit-text" style="color:#8A94A6">元 / 月</text>
 					</view>
-					<text class="tip-text">起征点按每月 5000 元扣除；三险一金、专项附加扣除按当月合计金额填写。</text>
+					<text class="tip-text">起征点每月 5000 元；缴费基数留空时按税前月薪算，可填当地社保上下限对应的基数。</text>
 				</view>
 
-				<!-- 结果区 -->
-				<view class="card" v-if="resultVisible">
-					<text class="card-title">计算结果</text>
-
-					<view class="metric-row">
-						<text class="metric-label">月应纳税所得额</text>
-						<text class="metric-value">{{ metricTexts[0] }}</text>
-					</view>
-					<view class="metric-row">
-						<text class="metric-label">年应纳税所得额</text>
-						<text class="metric-value">{{ metricTexts[1] }}</text>
-					</view>
-					<view class="metric-row">
-						<text class="metric-label">适用税率</text>
-						<text class="metric-value">{{ metricTexts[2] }}</text>
-					</view>
-					<view class="metric-row">
-						<text class="metric-label">速算扣除数（月）</text>
-						<text class="metric-value">{{ metricTexts[3] }}</text>
+				<!-- 五险一金比例 -->
+				<view class="card">
+					<view class="card-head">
+						<text class="card-title">五险一金（个人比例）</text>
+						<text class="head-note">{{ ratesTotalText }}</text>
 					</view>
 
-					<view class="metric-row">
-						<text class="metric-label">月应缴个税</text>
-						<text class="metric-value metric-accent">{{ metricTexts[4] }}</text>
-					</view>
-					<view class="metric-row">
-						<text class="metric-label">税后月收入</text>
-						<text class="metric-value">{{ metricTexts[5] }}</text>
-					</view>
-					<view class="metric-row">
-						<text class="metric-label">年应缴个税合计</text>
-						<text class="metric-value">{{ metricTexts[6] }}</text>
+					<view class="rate-line">
+						<view class="rate-cell">
+							<text class="rate-label" style="color:#007AFF">养老</text>
+							<view class="rate-row">
+								<input class="rate-input" type="digit" maxlength="6" placeholder="8"
+									:value="pensionText" @input="onPensionInput" />
+								<text class="rate-unit" style="color:#8A94A6">%</text>
+							</view>
+						</view>
+						<view class="rate-gap"></view>
+						<view class="rate-cell">
+							<text class="rate-label" style="color:#12B5A5">医疗</text>
+							<view class="rate-row">
+								<input class="rate-input" type="digit" maxlength="6" placeholder="2"
+									:value="medicalText" @input="onMedicalInput" />
+								<text class="rate-unit" style="color:#8A94A6">%</text>
+							</view>
+						</view>
 					</view>
 
-					<text class="tip-text">按全年综合所得均摊测算；实际发薪由单位按“累计预扣预缴法”申报，结果会有细微差异。</text>
+					<view class="rate-line">
+						<view class="rate-cell">
+							<text class="rate-label" style="color:#F5A623">失业</text>
+							<view class="rate-row">
+								<input class="rate-input" type="digit" maxlength="6" placeholder="0.5"
+									:value="unemploymentText" @input="onUnemploymentInput" />
+								<text class="rate-unit" style="color:#8A94A6">%</text>
+							</view>
+						</view>
+						<view class="rate-gap"></view>
+						<view class="rate-cell">
+							<text class="rate-label" style="color:#8B5CF6">公积金</text>
+							<view class="rate-row">
+								<input class="rate-input" type="digit" maxlength="6" placeholder="12"
+									:value="housingFundText" @input="onHousingFundInput" />
+								<text class="rate-unit" style="color:#8A94A6">%</text>
+							</view>
+						</view>
+					</view>
+
+					<text class="base-hint">{{ baseHintText }}</text>
+				</view>
+
+				<!-- 结果 -->
+				<view class="card" v-if="hasResult">
+					<text class="result-label">首月到手</text>
+					<text class="result-value">¥{{ netText }}</text>
+					<text class="result-summary">{{ summaryText }}</text>
+
+					<view class="stat-row">
+						<view class="stat-cell">
+							<text class="stat-label">全年个税</text>
+							<text class="stat-value" style="color:#E54D42">{{ yearlyTaxText }}</text>
+						</view>
+						<view class="stat-cell">
+							<text class="stat-label">全年到手</text>
+							<text class="stat-value" style="color:#1F2933">{{ yearlyNetText }}</text>
+						</view>
+						<view class="stat-cell">
+							<text class="stat-label">适用税率</text>
+							<text class="stat-value" style="color:#1F2933">{{ marginalText }}</text>
+						</view>
+					</view>
+
+					<text class="sub-title">五险一金构成（每月）</text>
+					<view class="stack-bar" v-if="slices.length > 0">
+						<view class="stack-seg" v-for="(slice, si) in slices" :key="si"
+							:style="'width:' + slice.percent + '%;background-color:' + slice.color"></view>
+					</view>
+					<view class="legend-wrap" v-if="slices.length > 0">
+						<view class="legend-item" v-for="(slice, si) in slices" :key="si">
+							<view class="legend-dot" :style="'background-color:' + slice.color"></view>
+							<text class="legend-text" :style="'color:' + slice.color">{{ slice.label }}
+								{{ slice.valueText }}</text>
+						</view>
+					</view>
+					<text class="tip-text" v-else>未缴纳五险一金</text>
+				</view>
+				<view class="card" v-else>
+					<view class="empty-box">
+						<text class="empty-icon" style="color:#C9CFD8">🧾</text>
+						<text class="empty-text">填写税前月薪，并确认五险一金比例后自动计算</text>
+					</view>
+				</view>
+
+				<!-- 月度明细 -->
+				<view class="card" v-if="hasResult">
+					<text class="card-title">月度明细</text>
+					<view class="month-head">
+						<text class="month-col-month">月份</text>
+						<view class="month-col-bar"></view>
+						<text class="month-col-tax">个税</text>
+						<text class="month-col-net">到手</text>
+					</view>
+					<view class="month-row" v-for="(row, ri) in rows" :key="ri">
+						<text class="month-cell-month">{{ row.monthText }}</text>
+						<view class="month-cell-bar">
+							<view class="month-bar" :style="'width:' + row.barPercent + '%'"></view>
+						</view>
+						<text class="month-cell-tax">{{ row.taxText }}</text>
+						<text class="month-cell-net">{{ row.netText }}</text>
+					</view>
+					<text class="tip-text">按累计预扣预缴法逐月翻档：月薪固定时，进入下一档的月份个税会变多。</text>
 				</view>
 			</view>
 		</scroll-view>
@@ -68,24 +149,39 @@
 
 <script setup>
 	import AppMenu from '../../../components/app-menu.uvue'
-	import { calcIncomeTax } from './lib.uts'
+	import { TaxDraft, InsuranceRates, InsuranceSlice, PayrollPlan, PayrollResult, PayrollRow,
+		buildInsuranceSlices, buildPayrollRows, calculatePayroll, defaultTaxDraft, loadTaxDraft, percentText,
+		saveTaxDraft } from './lib.uts'
+	import { formatMoney } from '../../../common/format.uts'
 
-	let salaryInput = ref('')
-	let insuranceInput = ref('')
-	let extraInput = ref('')
+	// 当前有效结果（不放进响应式状态，界面按格式化后的文本渲染）
+	let current: PayrollResult | null = null
 
-	let resultVisible = ref(false)
-	let metricTexts = ref<string[]>(['', '', '', '', '', '', ''])
+	let salaryText = ref('')
+	let baseText = ref('')
+	let specialText = ref('')
+	let pensionText = ref('')
+	let medicalText = ref('')
+	let unemploymentText = ref('')
+	let housingFundText = ref('')
+
+	let hasResult = ref(false)
+	let netText = ref('')
+	let summaryText = ref('')
+	let yearlyTaxText = ref('')
+	let yearlyNetText = ref('')
+	let marginalText = ref('')
+	let baseHintText = ref('')
+	let ratesTotalText = ref('')
+	let slices = ref<InsuranceSlice[]>([])
+	let rows = ref<PayrollRow[]>([])
 
 	function toNum(raw: string): number {
 		if (raw == '') {
 			return 0
 		}
 		const n = parseFloat(raw)
-		if (isNaN(n)) {
-			return 0
-		}
-		return n
+		return isNaN(n) ? 0 : n
 	}
 
 	// 去掉千分位逗号、空格等字符，仅保留数字与一个小数点（不允许以小数点开头）
@@ -104,60 +200,111 @@
 		return out
 	}
 
-	function fmtMoney(v: number): string {
-		const neg = v < 0
-		let x = Math.abs(v)
-		const r = Math.round(x * 100) / 100
-		const intv = Math.floor(r)
-		const dec = Math.round((r - intv) * 100)
-		let s = '' + intv
-		let out = ''
-		let cnt = 0
-		for (let i = s.length - 1; i >= 0; i--) {
-			out = s.substring(i, i + 1) + out
-			cnt++
-			if (cnt % 3 == 0 && i > 0) {
-				out = ',' + out
-			}
+	function currentDraft(): TaxDraft {
+		return {
+			salaryText: salaryText.value,
+			baseText: baseText.value,
+			specialText: specialText.value,
+			pensionText: pensionText.value,
+			medicalText: medicalText.value,
+			unemploymentText: unemploymentText.value,
+			housingFundText: housingFundText.value
 		}
-		const d = dec < 10 ? '0' + dec : '' + dec
-		return (neg ? '-' : '') + out + '.' + d
+	}
+
+	function applyDraft(draft: TaxDraft) {
+		salaryText.value = draft.salaryText
+		baseText.value = draft.baseText
+		specialText.value = draft.specialText
+		pensionText.value = draft.pensionText
+		medicalText.value = draft.medicalText
+		unemploymentText.value = draft.unemploymentText
+		housingFundText.value = draft.housingFundText
 	}
 
 	function recalc() {
-		resultVisible.value = false
-		const salary = toNum(salaryInput.value)
-		if (!(salary > 0)) {
+		const salary = toNum(salaryText.value)
+		// 基数留空时按税前月薪算
+		const base = baseText.value.trim() == '' ? salary : toNum(baseText.value)
+		const rates = new InsuranceRates(toNum(pensionText.value), toNum(medicalText.value),
+			toNum(unemploymentText.value), toNum(housingFundText.value))
+		ratesTotalText.value = '合计 ' + percentText(rates.totalPercent())
+
+		const plan = new PayrollPlan(salary, base, rates, toNum(specialText.value))
+		const result = calculatePayroll(plan)
+		current = result
+		if (result == null) {
+			hasResult.value = false
+			slices.value = []
+			rows.value = []
+			baseHintText.value = '按基数 ' + formatMoney(base, 0) + ' 计算；请检查月薪、基数与各项比例（合计不超过 100%，扣完不能为负）'
 			return
 		}
-		const r = calcIncomeTax(salary, toNum(insuranceInput.value), toNum(extraInput.value))
-		metricTexts.value = [
-			fmtMoney(r[0]) + ' 元',
-			fmtMoney(r[1]) + ' 元',
-			r[2] == 0 ? '免税（未达起征点）' : '' + r[2] + '%',
-			fmtMoney(r[3]) + ' 元',
-			r[4] <= 0 ? '0.00 元' : fmtMoney(r[4]) + ' 元',
-			fmtMoney(r[5]) + ' 元',
-			fmtMoney(r[6]) + ' 元'
-		]
-		resultVisible.value = true
+
+		hasResult.value = true
+		netText.value = formatMoney(result.firstMonthNet(), 2)
+		summaryText.value = '税前 ' + formatMoney(result.grossMonthly(), 0) + ' − 五险一金 ' +
+			formatMoney(result.contributionMonthly(), 2) + ' − 个税 ' + formatMoney(result.firstMonthTax(), 2)
+		yearlyTaxText.value = '¥' + formatMoney(result.yearlyTax, 0)
+		yearlyNetText.value = '¥' + formatMoney(result.yearlyNet, 0)
+		marginalText.value = percentText(result.marginalRatePercent())
+		baseHintText.value = '按基数 ' + formatMoney(base, 0) + ' 计算，每月个人缴纳 ¥' +
+			formatMoney(result.contributionMonthly(), 2)
+		slices.value = buildInsuranceSlices(result, rates)
+		rows.value = buildPayrollRows(result)
 	}
 
-	const onSalaryInput = (event: UniInputEvent) => {
-		salaryInput.value = sanitizeDecimal((event.detail.value as string))
+	function onSalaryInput(event: UniInputEvent) {
+		salaryText.value = sanitizeDecimal((event.detail.value as string))
+		saveTaxDraft(currentDraft())
 		recalc()
 	}
 
-	const onInsuranceInput = (event: UniInputEvent) => {
-		insuranceInput.value = sanitizeDecimal((event.detail.value as string))
+	function onBaseInput(event: UniInputEvent) {
+		baseText.value = sanitizeDecimal((event.detail.value as string))
+		saveTaxDraft(currentDraft())
 		recalc()
 	}
 
-	const onExtraInput = (event: UniInputEvent) => {
-		extraInput.value = sanitizeDecimal((event.detail.value as string))
+	function onSpecialInput(event: UniInputEvent) {
+		specialText.value = sanitizeDecimal((event.detail.value as string))
+		saveTaxDraft(currentDraft())
 		recalc()
 	}
 
+	function onPensionInput(event: UniInputEvent) {
+		pensionText.value = sanitizeDecimal((event.detail.value as string))
+		saveTaxDraft(currentDraft())
+		recalc()
+	}
+
+	function onMedicalInput(event: UniInputEvent) {
+		medicalText.value = sanitizeDecimal((event.detail.value as string))
+		saveTaxDraft(currentDraft())
+		recalc()
+	}
+
+	function onUnemploymentInput(event: UniInputEvent) {
+		unemploymentText.value = sanitizeDecimal((event.detail.value as string))
+		saveTaxDraft(currentDraft())
+		recalc()
+	}
+
+	function onHousingFundInput(event: UniInputEvent) {
+		housingFundText.value = sanitizeDecimal((event.detail.value as string))
+		saveTaxDraft(currentDraft())
+		recalc()
+	}
+
+	function onReset() {
+		applyDraft(defaultTaxDraft())
+		saveTaxDraft(currentDraft())
+		recalc()
+	}
+
+	// 恢复上次输入
+	applyDraft(loadTaxDraft())
+	recalc()
 </script>
 
 <style>
@@ -177,10 +324,26 @@
 		margin-bottom: 24rpx;
 	}
 
+	.card-head {
+		flex-direction: row;
+		align-items: center;
+		justify-content: space-between;
+	}
+
 	.card-title {
 		font-size: 30rpx;
 		font-weight: bold;
-		color: #333333;
+		color: #1F2933;
+	}
+
+	.head-action {
+		font-size: 24rpx;
+		color: #007AFF;
+	}
+
+	.head-note {
+		font-size: 24rpx;
+		color: #8A94A6;
 	}
 
 	.field-row {
@@ -190,45 +353,241 @@
 	}
 
 	.field-label {
-		width: 180rpx;
+		width: 160rpx;
 		font-size: 28rpx;
-		color: #333333;
+		color: #1F2933;
 	}
 
 	.input-box {
 		flex: 1;
-		height: 80rpx;
-		font-size: 32rpx;
-		color: #333333;
+		height: 76rpx;
+		font-size: 30rpx;
+		color: #1F2933;
 	}
 
-	.metric-row {
+	.unit-text {
+		width: 100rpx;
+		text-align: right;
+		font-size: 24rpx;
+	}
+
+	.rate-line {
+		flex-direction: row;
+		margin-top: 16rpx;
+	}
+
+	.rate-cell {
+		flex: 1;
+		background-color: #F7F8FA;
+		border-radius: 12rpx;
+		padding: 14rpx 16rpx;
+	}
+
+	.rate-gap {
+		width: 16rpx;
+	}
+
+	.rate-label {
+		font-size: 24rpx;
+		font-weight: bold;
+	}
+
+	.rate-row {
 		flex-direction: row;
 		align-items: center;
-		justify-content: space-between;
-		margin-top: 20rpx;
 	}
 
-	.metric-label {
-		font-size: 28rpx;
-		color: #666666;
+	.rate-input {
+		flex: 1;
+		height: 60rpx;
+		font-size: 30rpx;
+		color: #1F2933;
 	}
 
-	.metric-value {
-		font-size: 28rpx;
-		color: #333333;
+	.rate-unit {
+		font-size: 24rpx;
 	}
 
-	.metric-accent {
-		font-size: 36rpx;
+	.base-hint {
+		margin-top: 16rpx;
+		font-size: 22rpx;
+		color: #8A94A6;
+		line-height: 34rpx;
+	}
+
+	.result-label {
+		font-size: 24rpx;
+		color: #8A94A6;
+	}
+
+	.result-value {
+		margin-top: 6rpx;
+		font-size: 60rpx;
 		font-weight: bold;
-		color: #FA5151;
+		color: #007AFF;
+	}
+
+	.result-summary {
+		margin-top: 6rpx;
+		font-size: 22rpx;
+		color: #8A94A6;
+	}
+
+	.stat-row {
+		flex-direction: row;
+		margin-top: 24rpx;
+	}
+
+	.stat-cell {
+		flex: 1;
+	}
+
+	.stat-label {
+		font-size: 22rpx;
+		color: #8A94A6;
+	}
+
+	.stat-value {
+		margin-top: 6rpx;
+		font-size: 28rpx;
+		font-weight: bold;
+	}
+
+	.sub-title {
+		margin-top: 26rpx;
+		font-size: 22rpx;
+		color: #8A94A6;
+	}
+
+	.stack-bar {
+		flex-direction: row;
+		height: 18rpx;
+		border-radius: 9rpx;
+		overflow: hidden;
+		margin-top: 12rpx;
+		background-color: #F0F2F5;
+	}
+
+	.stack-seg {
+		height: 18rpx;
+	}
+
+	.legend-wrap {
+		flex-direction: row;
+		flex-wrap: wrap;
+		margin-top: 10rpx;
+	}
+
+	.legend-item {
+		flex-direction: row;
+		align-items: center;
+		margin-right: 24rpx;
+		margin-top: 8rpx;
+	}
+
+	.legend-dot {
+		width: 12rpx;
+		height: 12rpx;
+		border-radius: 6rpx;
+		margin-right: 8rpx;
+	}
+
+	.legend-text {
+		font-size: 22rpx;
+	}
+
+	.month-head {
+		flex-direction: row;
+		align-items: center;
+		margin-top: 18rpx;
+	}
+
+	.month-col-month {
+		width: 120rpx;
+		font-size: 20rpx;
+		color: #8A94A6;
+	}
+
+	.month-col-bar {
+		flex: 1;
+	}
+
+	.month-col-tax {
+		width: 130rpx;
+		text-align: right;
+		font-size: 20rpx;
+		color: #8A94A6;
+	}
+
+	.month-col-net {
+		width: 170rpx;
+		text-align: right;
+		font-size: 20rpx;
+		color: #8A94A6;
+	}
+
+	.month-row {
+		flex-direction: row;
+		align-items: center;
+		padding-top: 10rpx;
+		padding-bottom: 10rpx;
+	}
+
+	.month-cell-month {
+		width: 120rpx;
+		font-size: 22rpx;
+		color: #8A94A6;
+	}
+
+	.month-cell-bar {
+		flex: 1;
+		height: 12rpx;
+		border-radius: 6rpx;
+		background-color: #F0F2F5;
+		margin-right: 12rpx;
+	}
+
+	.month-bar {
+		height: 12rpx;
+		border-radius: 6rpx;
+		background-color: #E54D42;
+	}
+
+	.month-cell-tax {
+		width: 130rpx;
+		text-align: right;
+		font-size: 24rpx;
+		color: #E54D42;
+	}
+
+	.month-cell-net {
+		width: 170rpx;
+		text-align: right;
+		font-size: 24rpx;
+		color: #1F2933;
+	}
+
+	.empty-box {
+		align-items: center;
+		padding-top: 30rpx;
+		padding-bottom: 30rpx;
+	}
+
+	.empty-icon {
+		font-size: 56rpx;
+	}
+
+	.empty-text {
+		margin-top: 14rpx;
+		font-size: 24rpx;
+		color: #8A94A6;
+		text-align: center;
 	}
 
 	.tip-text {
-		margin-top: 20rpx;
-		font-size: 24rpx;
+		margin-top: 18rpx;
+		font-size: 22rpx;
 		color: #999999;
-		line-height: 36rpx;
+		line-height: 34rpx;
 	}
 </style>
