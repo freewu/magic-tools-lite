@@ -1,97 +1,253 @@
 <template>
-	<view class="page-shell">
+	<view class="wheel-shell">
 		<scroll-view class="page">
 			<view class="container">
-				<view class="card">
-					<text class="card-title">转盘设置</text>
-					<view class="field-row">
-						<text class="field-label">奖项</text>
-						<textarea class="input-area" auto-height="false" maxlength="300" placeholder="每行一项，可用顿号或逗号分隔"
-							:value="prizesInput" @input="onPrizesInput" />
+				<!-- 抽奖：转盘 -->
+				<view class="card wheel-card" v-if="tabIndex == 0">
+					<view class="wheel-stage" v-if="prizes.length >= 2">
+						<view class="wheel-ring" />
+						<view class="wheel" :style="wheelStyle">
+							<view class="spoke" v-for="(spokeStyle, index) in spokes" :key="'s' + index" :style="spokeStyle" />
+							<view class="label-chip" v-for="(label, index) in labels" :key="'l' + index"
+								:style="label.style + ';background-color:' + chipBg(index)">
+								<text class="label-text"
+									:style="'font-size:' + fontSize + 'rpx;line-height:' + lineHeight + 'rpx;color:' + chipText(index)">{{ label.text }}</text>
+							</view>
+						</view>
+						<view class="wheel-hub" hover-class="wheel-hub-hover" @click="onSpin">
+							<text class="wheel-hub-text">{{ spinning ? '转动中' : '开始' }}</text>
+						</view>
+						<text class="wheel-pointer">▼</text>
 					</view>
-					<view class="prize-list">
-						<view class="prize-row" v-for="(prize, index) in prizes" :key="index"
-							:class="index == cursor ? 'prize-active' : ''">
-							<text class="prize-name">{{ prize }}</text>
-							<text class="prize-idx">{{ index + 1 }}</text>
+					<view class="wheel-empty" v-else>
+						<text class="empty-title">还没有奖项</text>
+						<text class="empty-text">先去右侧「设置」里填写奖项，至少 2 项才能抽奖</text>
+						<view class="btn" hover-class="btn-hover" @click="switchTab(1)">
+							<text class="btn-text">去设置</text>
 						</view>
 					</view>
+					<text class="result-title" v-if="resultText != ''">{{ resultText }}</text>
+					<text class="result-sub" v-else>{{ wheelHint }}</text>
 				</view>
 
-				<view class="card center-card">
-					<text class="result-title" v-if="resultText != ''">{{ resultText }}</text>
-					<text class="result-sub" v-else>点击下方按钮开始抽奖</text>
-					<view class="btn" @click="onSpin">
-						<text class="btn-text">{{ spinning ? '转动中…' : '开始抽奖' }}</text>
+				<!-- 设置：奖项编辑 -->
+				<view v-else>
+					<view class="card">
+						<view class="card-head">
+							<text class="card-title">奖项设置</text>
+							<text class="card-count">共 {{ prizes.length }} 项</text>
+						</view>
+						<textarea class="input-area" auto-height="false" maxlength="300" placeholder="每行一项，也可用顿号 / 逗号分隔（至少 2 项）"
+							:value="prizesInput" @input="onPrizesInput" />
+						<view class="chips">
+							<view class="chip" hover-class="chip-hover" @click="fillSample">
+								<text class="chip-text">填入示例</text>
+							</view>
+							<view class="chip" hover-class="chip-hover" @click="clearPrizes">
+								<text class="chip-text">清空</text>
+							</view>
+						</view>
+						<view class="prize-list">
+							<view class="prize-row" v-for="(prize, index) in prizes" :key="index"
+								:class="index == cursor ? 'prize-row prize-row-active' : 'prize-row'">
+								<text class="prize-name">{{ prize }}</text>
+								<text class="prize-idx">{{ index + 1 }}</text>
+							</view>
+							<text class="hint-text" v-if="prizes.length == 0">还没有奖项，先在上面的输入框里填写</text>
+						</view>
+						<text class="tip-text">奖项会自动保存在本机，下次打开仍在；至少 2 项才能抽奖。</text>
+					</view>
+					<view class="card">
+						<view class="btn" hover-class="btn-hover" @click="switchTab(0)">
+							<text class="btn-text">保存并去抽奖</text>
+						</view>
 					</view>
 				</view>
 			</view>
 		</scroll-view>
+
+		<!-- 右侧贴边页签：抽奖 / 设置 -->
+		<view class="side-tabs">
+			<view :class="tabIndex == 0 ? 'side-tab side-tab-active' : 'side-tab'" hover-class="side-tab-hover"
+				@click="switchTab(0)">
+				<text class="side-tab-text" :style="tabIndex == 0 ? 'color:#FFFFFF' : 'color:#5A6473'">抽</text>
+				<text class="side-tab-text" :style="tabIndex == 0 ? 'color:#FFFFFF' : 'color:#5A6473'">奖</text>
+			</view>
+			<view :class="tabIndex == 1 ? 'side-tab side-tab-active' : 'side-tab'" hover-class="side-tab-hover"
+				@click="switchTab(1)">
+				<text class="side-tab-text" :style="tabIndex == 1 ? 'color:#FFFFFF' : 'color:#5A6473'">设</text>
+				<text class="side-tab-text" :style="tabIndex == 1 ? 'color:#FFFFFF' : 'color:#5A6473'">置</text>
+			</view>
+		</view>
 		<AppMenu />
 	</view>
 </template>
 
 <script setup>
 	import AppMenu from '../../../components/app-menu.uvue'
-	import { parsePrizes, pickPrize } from './lib.uts'
+	import { WheelLabel, indexAtPointer, joinPrizes, labelFontSize, labelLineHeight, labelThickness, loadPrizes,
+		parsePrizes, pickPrize, savePrizes, spokeStyles, targetAngle, wheelLabels } from './lib.uts'
 
-	const defaultPrizes: string[] = ['谢谢参与', '再来一次', '50 积分', '100 积分', '谢谢参与', '蓝牙耳机', '谢谢参与', '10 积分', '神秘大奖']
+	// 「填入示例」用的奖项；parsePrizes 会去重，所以这里不重复
+	const SAMPLE_PRIZES: string[] = ['谢谢参与', '再来一次', '50 积分', '100 积分', '蓝牙耳机', '10 积分', '神秘大奖', '优惠券']
 
+	// 页签：0 抽奖 / 1 设置
+	let tabIndex = ref(0)
+	// 设置页输入框的原始文本（每行一项）
 	let prizesInput = ref('')
-	let prizes = ref<string[]>(defaultPrizes)
+	// 参与抽奖的奖项（已解析去重）
+	let prizes = ref<string[]>([])
+	// 转盘上的标签与分隔线（奖项变化时重建）
+	let labels = ref<WheelLabel[]>([])
+	let spokes = ref<string[]>([])
+	let fontSize = ref(22)
+	let lineHeight = ref(26)
+	// 指针当前指向的扇区（转动中实时变化，停止后即中奖项）
 	let cursor = ref(-1)
 	let spinning = ref(false)
 	let resultText = ref('')
+	let wheelHint = ref('填写奖项后开始抽奖')
+	// 转盘整体旋转角度（顺时针累加）
+	let wheelStyle = ref('transform:rotate(0deg)')
 
-	function syncList() {
-		const parsed = parsePrizes(prizesInput.value)
-		if (parsed.length >= 2) {
-			prizes.value = parsed
+	let angle: number = 0
+	let spinTimer: number = 0
+	const SPIN_TICK_MS = 40
+	const SPIN_DURATION_MS = 3200
+
+	function chipBg(index: number): string {
+		if (index == cursor.value) {
+			return '#007AFF'
 		}
+		return index % 2 == 0 ? '#EDF3FF' : '#FFF3E2'
+	}
+
+	function chipText(index: number): string {
+		return index == cursor.value ? '#FFFFFF' : '#3A4A63'
+	}
+
+	// 奖项变化后重建转盘几何
+	function refreshWheel() {
+		labels.value = wheelLabels(prizes.value)
+		spokes.value = spokeStyles(prizes.value.length)
+		fontSize.value = labelFontSize(prizes.value, labelThickness(prizes.value.length))
+		lineHeight.value = labelLineHeight(fontSize.value)
 		if (cursor.value >= prizes.value.length) {
 			cursor.value = prizes.value.length - 1
 		}
+		wheelHint.value = prizes.value.length >= 2 ? '点中间的「开始」，转盘就会转起来' : '填写奖项后开始抽奖'
+	}
+
+	function setAngle(deg: number) {
+		angle = deg
+		wheelStyle.value = 'transform:rotate(' + Math.round(deg) + 'deg)'
+	}
+
+	function stopSpin() {
+		if (spinTimer != 0) {
+			clearInterval(spinTimer)
+			spinTimer = 0
+		}
+		spinning.value = false
+	}
+
+	// 解析输入框并同步转盘；persist 为 true 时同时写入本地存储
+	function applyDraft(persist: boolean) {
+		const parsed = parsePrizes(prizesInput.value)
+		prizes.value = parsed
+		if (persist) {
+			savePrizes(parsed)
+		}
+		refreshWheel()
 	}
 
 	const onPrizesInput = (event: UniInputEvent) => {
 		prizesInput.value = (event.detail.value as string)
-		syncList()
+		applyDraft(true)
+	}
+
+	function fillSample() {
+		prizesInput.value = joinPrizes(SAMPLE_PRIZES)
+		applyDraft(true)
+	}
+
+	function clearPrizes() {
+		stopSpin()
+		prizesInput.value = ''
+		cursor.value = -1
+		resultText.value = ''
+		applyDraft(true)
+	}
+
+	function switchTab(index: number) {
+		if (tabIndex.value == index) {
+			return
+		}
+		tabIndex.value = index
 	}
 
 	function onSpin() {
 		if (spinning.value) {
 			return
 		}
-		if (prizes.value.length < 2) {
+		const count = prizes.value.length
+		if (count < 2) {
 			uni.showToast({
 				title: '至少填写 2 个奖项',
 				icon: 'none'
 			})
 			return
 		}
+		stopSpin()
 		spinning.value = true
 		resultText.value = ''
-		const target = pickPrize(prizes.value.length)
-		const len = prizes.value.length
-		let ticks = 0
-		const totalTicks = 20 + Math.floor(Math.random() * 8)
-		let timer: number = 0
-		timer = setInterval(() => {
-			ticks++
-			cursor.value = (cursor.value + 1) % len
-			if (ticks >= totalTicks) {
-				cursor.value = target
-				clearInterval(timer)
-				spinning.value = false
-				resultText.value = '🎉 ' + prizes.value[target]
+		const target = pickPrize(count)
+		const from = angle
+		const end = targetAngle(from, target, count, count > 8 ? 5 : 4)
+		const started = Date.now()
+		spinTimer = setInterval(() => {
+			let t = (Date.now() - started) / SPIN_DURATION_MS
+			if (t > 1) {
+				t = 1
 			}
-		}, 80)
+			// 先快后慢：末段速度接近 0，停下来时正好压在指针下
+			const eased = 1 - (1 - t) * (1 - t) * (1 - t)
+			setAngle(from + (end - from) * eased)
+			cursor.value = indexAtPointer(count, angle)
+			if (t >= 1) {
+				clearInterval(spinTimer)
+				spinTimer = 0
+				// 停下后把角度归一化到 0~360，避免多次抽奖后角度无限变大
+				setAngle(end % 360)
+				spinning.value = false
+				// 转动过程中奖项可能被改过，中奖项还在才算有效
+				if (target < prizes.value.length) {
+					cursor.value = target
+					resultText.value = '🎉 ' + prizes.value[target]
+				}
+			}
+		}, SPIN_TICK_MS)
 	}
 
-	prizesInput.value = defaultPrizes.join('\n')
+	// 初始化：有奖项就留在「抽奖」，没有则默认进「设置」
+	const saved = loadPrizes()
+	prizesInput.value = joinPrizes(saved)
+	applyDraft(false)
+	cursor.value = -1
+	tabIndex.value = saved.length >= 2 ? 0 : 1
+
+	onUnload(() => {
+		stopSpin()
+	})
 </script>
 
 <style>
+	/* 页面外壳需要 position: relative，右侧页签才能贴边定位 */
+	.wheel-shell {
+		flex: 1;
+		position: relative;
+	}
+
 	.page {
 		flex: 1;
 		background-color: #F8F8F8;
@@ -108,29 +264,184 @@
 		margin-bottom: 24rpx;
 	}
 
+	.card-head {
+		flex-direction: row;
+		align-items: center;
+		justify-content: space-between;
+	}
+
 	.card-title {
 		font-size: 30rpx;
 		font-weight: bold;
 		color: #333333;
-		margin-bottom: 16rpx;
 	}
 
-	.field-label {
-		font-size: 28rpx;
+	.card-count {
+		font-size: 24rpx;
+		color: #999999;
+	}
+
+	/* ---------------------------------------------------------------- 转盘 */
+
+	.wheel-card {
+		align-items: center;
+	}
+
+	/* 舞台比转盘大 10rpx，留出装饰圆环 */
+	.wheel-stage {
+		position: relative;
+		width: 560rpx;
+		height: 560rpx;
+	}
+
+	.wheel-ring {
+		position: absolute;
+		left: 0;
+		top: 0;
+		width: 560rpx;
+		height: 560rpx;
+		border-radius: 280rpx;
+		background-color: #007AFF;
+	}
+
+	/* 转动的是这一层（标签 + 分隔线都跟着转） */
+	.wheel {
+		position: absolute;
+		left: 10rpx;
+		top: 10rpx;
+		width: 540rpx;
+		height: 540rpx;
+		border-radius: 270rpx;
+		background-color: #FFFFFF;
+	}
+
+	.spoke {
+		position: absolute;
+	}
+
+	.label-chip {
+		position: absolute;
+		align-items: center;
+		justify-content: center;
+		border-radius: 24rpx;
+		padding-left: 8rpx;
+		padding-right: 8rpx;
+		box-sizing: border-box;
+		overflow: hidden;
+	}
+
+	.label-text {
+		/* 宽度需与 lib.uts 的 LABEL_TEXT_WIDTH 一致（决定字号与折行） */
+		width: 112rpx;
+		text-align: center;
+	}
+
+	/* 中心按钮（不随转盘转动） */
+	.wheel-hub {
+		position: absolute;
+		left: 210rpx;
+		top: 210rpx;
+		width: 140rpx;
+		height: 140rpx;
+		border-radius: 70rpx;
+		background-color: #007AFF;
+		align-items: center;
+		justify-content: center;
+	}
+
+	.wheel-hub-hover {
+		background-color: #0062CC;
+	}
+
+	.wheel-hub-text {
+		font-size: 26rpx;
+		font-weight: bold;
+		color: #FFFFFF;
+	}
+
+	/* 正上方的指针：固定不动，指针下面是哪个扇区就是哪个奖 */
+	.wheel-pointer {
+		position: absolute;
+		left: 250rpx;
+		top: 0;
+		width: 60rpx;
+		text-align: center;
+		font-size: 36rpx;
+		line-height: 40rpx;
+		color: #FF3B30;
+	}
+
+	.result-title {
+		margin-top: 24rpx;
+		font-size: 36rpx;
+		font-weight: bold;
+		color: #007AFF;
+	}
+
+	.result-sub {
+		margin-top: 24rpx;
+		font-size: 26rpx;
+		color: #999999;
+	}
+
+	.wheel-empty {
+		width: 100%;
+		align-items: center;
+		padding-top: 48rpx;
+		padding-bottom: 48rpx;
+	}
+
+	.empty-title {
+		font-size: 32rpx;
 		font-weight: bold;
 		color: #333333;
-		margin-bottom: 12rpx;
 	}
 
+	.empty-text {
+		margin-top: 12rpx;
+		font-size: 26rpx;
+		line-height: 38rpx;
+		color: #999999;
+		text-align: center;
+	}
+
+	/* ---------------------------------------------------------------- 设置 */
+
 	.input-area {
-		height: 180rpx;
+		height: 200rpx;
+		margin-top: 16rpx;
 		background-color: #F5F6F7;
 		border-radius: 10rpx;
 		padding: 16rpx;
 		font-size: 26rpx;
+		line-height: 38rpx;
 		color: #333333;
 		width: 100%;
 		box-sizing: border-box;
+	}
+
+	.chips {
+		flex-direction: row;
+		margin-top: 16rpx;
+	}
+
+	.chip {
+		padding-left: 20rpx;
+		padding-right: 20rpx;
+		padding-top: 10rpx;
+		padding-bottom: 10rpx;
+		margin-right: 16rpx;
+		border-radius: 28rpx;
+		background-color: #F2F5FA;
+	}
+
+	.chip-hover {
+		background-color: #E6ECF6;
+	}
+
+	.chip-text {
+		font-size: 24rpx;
+		color: #4A5568;
 	}
 
 	.prize-list {
@@ -149,7 +460,7 @@
 		margin-top: 8rpx;
 	}
 
-	.prize-active {
+	.prize-row-active {
 		background-color: #E8F3FF;
 	}
 
@@ -163,23 +474,22 @@
 		color: #999999;
 	}
 
-	.center-card {
-		align-items: center;
+	.hint-text {
+		margin-top: 12rpx;
+		font-size: 24rpx;
+		color: #999999;
 	}
 
-	.result-title {
-		font-size: 40rpx;
-		font-weight: bold;
-		color: #007AFF;
-	}
-
-	.result-sub {
-		font-size: 28rpx;
+	.tip-text {
+		margin-top: 20rpx;
+		font-size: 24rpx;
+		line-height: 34rpx;
 		color: #999999;
 	}
 
 	.btn {
-		margin-top: 24rpx;
+		align-self: center;
+		margin-top: 8rpx;
 		width: 320rpx;
 		height: 88rpx;
 		border-radius: 44rpx;
@@ -188,8 +498,50 @@
 		justify-content: center;
 	}
 
+	.btn-hover {
+		background-color: #0062CC;
+	}
+
 	.btn-text {
 		font-size: 32rpx;
 		color: #FFFFFF;
+	}
+
+	/* ---------------------------------------------------------------- 右侧贴边页签 */
+
+	.side-tabs {
+		position: absolute;
+		right: 0;
+		top: 34%;
+		flex-direction: column;
+	}
+
+	.side-tab {
+		width: 56rpx;
+		padding-top: 18rpx;
+		padding-bottom: 18rpx;
+		margin-bottom: 16rpx;
+		align-items: center;
+		background-color: #FFFFFF;
+		border-top-left-radius: 16rpx;
+		border-bottom-left-radius: 16rpx;
+		border-width: 1rpx;
+		border-style: solid;
+		border-color: #E3E6EB;
+		border-right-width: 0;
+	}
+
+	.side-tab-active {
+		background-color: #007AFF;
+		border-color: #007AFF;
+	}
+
+	.side-tab-hover {
+		background-color: #F2F5FA;
+	}
+
+	.side-tab-text {
+		font-size: 24rpx;
+		line-height: 30rpx;
 	}
 </style>
