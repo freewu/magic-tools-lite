@@ -3,16 +3,18 @@
 		<scroll-view class="page">
 			<view class="container">
 				<!-- 抽奖：转盘 -->
-				<view class="card wheel-card" v-if="tabIndex == 0">
+				<view class="card wheel-card" :style="tabIndex == 0 ? '' : 'display:none'">
 					<!-- 转盘用 canvas 画填满的扇区；转动时整个 canvas 一起旋转（不重绘） -->
-					<view class="wheel-stage" v-if="prizes.length >= 2">
+					<!-- canvas 一旦挂载就不再销毁（重建后 createCanvasContextAsync 会拿不到上下文），
+					     所以页签与空状态都用 display:none 切换 -->
+					<view class="wheel-stage" :style="prizes.length >= 2 ? '' : 'display:none'">
 						<canvas id="lucky-wheel-canvas" class="wheel-canvas" :style="wheelStyle" />
 						<view class="wheel-hub" hover-class="wheel-hub-hover" @click="onSpin">
 							<text class="wheel-hub-text">{{ spinning ? '转动中' : '开始' }}</text>
 						</view>
 						<text class="wheel-pointer" :style="'color:' + borderColor">▼</text>
 					</view>
-					<view class="wheel-empty" v-else>
+					<view class="wheel-empty" v-if="prizes.length < 2">
 						<text class="empty-title">还没有奖项</text>
 						<text class="empty-text">先去右侧「设置」里填写奖项，至少 2 项才能抽奖</text>
 						<view class="btn" hover-class="btn-hover" @click="switchTab(1)">
@@ -24,7 +26,7 @@
 				</view>
 
 				<!-- 设置：奖项编辑 -->
-				<view v-else>
+				<view :style="tabIndex == 0 ? 'display:none' : ''">
 					<view class="card">
 						<view class="card-head">
 							<text class="card-title">奖项设置</text>
@@ -130,8 +132,11 @@
 	// 转盘整体旋转角度（顺时针累加），作用在 canvas 这个 view 上
 	let wheelStyle = ref('transform:rotate(0deg)')
 
-	// canvas 上下文：页面在「设置」页签时 canvas 不存在，切回抽奖页要重新初始化
+	// canvas 上下文。canvas 常驻（页签只切 display），上下文只取一次
 	let canvasCtx: CanvasRenderingContext2D | null = null
+	// 取上下文的失败重试定时器（0 表示没有等待中的重试）
+	let ctxRetryTimer: number = 0
+	let ctxRetryCount: number = 0
 	let angle: number = 0
 	let spinTimer: number = 0
 	const SPIN_TICK_MS = 40
@@ -143,16 +148,29 @@
 		if (ctx == null) {
 			return
 		}
-		// rpx 设计稿尺寸 → 实际像素
-		const size = uni.rpx2px(WHEEL_R * 2)
-		const r = size / 2
-		const k = r / WHEEL_R
+		const canvas = ctx.canvas
+		// 画布的 CSS 边长：优先取真实布局尺寸（含/不含滚动条时 rpx 换算会差几像素）
+		let size = canvas.offsetWidth
+		if (size <= 0) {
+			size = uni.rpx2px(WHEEL_R * 2)
+		}
+		const dpr = uni.getDeviceInfo().devicePixelRatio ?? 1
+		const pxSize = Math.round(size * dpr)
+		if (canvas.width != pxSize || canvas.height != pxSize) {
+			// 重设位图尺寸会清空内容并重置变换，所以要重新按 dpr 缩放一次
+			canvas.width = pxSize
+			canvas.height = pxSize
+			ctx.scale(dpr, dpr)
+		}
 		ctx.clearRect(0, 0, size, size)
 
 		const count = prizes.value.length
 		if (count < 2) {
 			return
 		}
+		const r = size / 2
+		// rpx 设计稿 → CSS 像素的缩放比
+		const k = r / WHEEL_R
 		const step = sectorAngle(count)
 		const border = borderColor.value
 
@@ -195,30 +213,57 @@
 		}
 	}
 
-	function initCanvas() {
-		canvasCtx = null
+	// 取 2d 上下文；canvas 还没挂载好时会被 success 不回调，所以定时重试几次
+	function requestCanvasCtx() {
 		uni.createCanvasContextAsync({
 			id: CANVAS_ID,
 			component: getCurrentInstance()!.proxy,
 			success: (context: CanvasContext) => {
 				const ctx = context.getContext('2d')
 				if (ctx == null) {
+					scheduleCtxRetry()
 					return
 				}
-				// 高清屏：按 dpr 放大画布，绘制坐标仍用 CSS 像素
-				const size = uni.rpx2px(WHEEL_R * 2)
-				const dpr = uni.getDeviceInfo().devicePixelRatio ?? 1
-				const canvas = ctx.canvas
-				canvas.width = Math.round(size * dpr)
-				canvas.height = Math.round(size * dpr)
-				ctx.scale(dpr, dpr)
 				canvasCtx = ctx
+				ctxRetryCount = 0
+				if (ctxRetryTimer != 0) {
+					clearTimeout(ctxRetryTimer)
+					ctxRetryTimer = 0
+				}
 				drawWheel()
 			}
 		})
 	}
 
-	// 奖项或边框颜色变化后重画（canvas 不在时什么都不做，切到抽奖页会重新初始化）
+	function scheduleCtxRetry() {
+		if (ctxRetryTimer != 0) {
+			return
+		}
+		if (ctxRetryCount >= 20) {
+			// 约 2 秒还拿不到就放弃，等下次进入抽奖页再试
+			return
+		}
+		ctxRetryTimer = setTimeout(() => {
+			ctxRetryTimer = 0
+			requestCanvasCtx()
+		}, 100)
+	}
+
+	// 确保有上下文并重画（没有上下文就重新去取）
+	function initCanvas() {
+		if (canvasCtx != null) {
+			drawWheel()
+			return
+		}
+		if (ctxRetryTimer != 0) {
+			return
+		}
+		ctxRetryCount = 0
+		requestCanvasCtx()
+		scheduleCtxRetry()
+	}
+
+	// 奖项或边框颜色变化后重画
 	function refreshWheel() {
 		if (cursor.value >= prizes.value.length) {
 			cursor.value = prizes.value.length - 1
@@ -283,13 +328,8 @@
 		}
 		tabIndex.value = index
 		if (index == 0) {
-			// canvas 随页签重新挂载，等挂载完成后再初始化并绘制
-			setTimeout(() => {
-				initCanvas()
-			}, 50)
-		} else {
-			// 离开抽奖页时 canvas 已卸载，丢掉旧上下文，避免往已销毁的画布上画
-			canvasCtx = null
+			// canvas 一直挂着，切回来只需确保已绘制（隐藏期间改过奖项也能刷新）
+			initCanvas()
 		}
 	}
 
@@ -343,15 +383,16 @@
 	cursor.value = -1
 	tabIndex.value = saved.length >= 2 ? 0 : 1
 
-	// canvas 只在「抽奖」页签挂载，就绪后再画
 	onReady(() => {
-		if (tabIndex.value == 0) {
-			initCanvas()
-		}
+		initCanvas()
 	})
 
 	onUnload(() => {
 		stopSpin()
+		if (ctxRetryTimer != 0) {
+			clearTimeout(ctxRetryTimer)
+			ctxRetryTimer = 0
+		}
 		canvasCtx = null
 	})
 </script>
