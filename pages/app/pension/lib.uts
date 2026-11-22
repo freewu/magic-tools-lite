@@ -1,37 +1,349 @@
-// 退休金（基本养老金）估算
-// 月养老金 = 基础养老金 + 个人账户养老金
-// 基础养老金 = 计发基数 × (1 + 本人平均缴费指数) / 2 × 缴费年限 × 1%
-// 个人账户养老金 = 个人账户储存额 ÷ 计发月数（按退休年龄查表）
+// 养老金计算器：城镇职工基本养老金测算，纯逻辑，不依赖界面。
+//
+// 公式按国发〔2005〕38 号《关于完善企业职工基本养老保险制度的决定》：
+//   基础养老金 =（退休时上年度社平工资 + 本人指数化月平均缴费工资）÷ 2 × 缴费年限 × 1%
+//              = 社平工资 ×（1 + 平均缴费指数）÷ 2 × 缴费年限 × 1%
+//   个人账户养老金 = 退休时个人账户储存额 ÷ 计发月数
+//   合计 = 基础养老金 + 个人账户养老金
+//
+// 不含过渡性养老金（1996 年前参加工作的「中人」才有）、企业年金 / 职业年金与地方性补贴。
 
-export type PensionResult = {
-	basePension: number
-	personalPension: number
-	totalPension: number
-	months: number
-}
+import { formatMoney, formatNumber } from '../../../common/format.uts'
 
-export const AGE_OPTIONS: number[] = [50, 55, 60, 61, 62, 63, 64, 65]
+// 个人账户的法定缴费比例（本人缴费基数的 8%）
+export const PENSION_PERSONAL_RATE = 8
 
-// 个人账户计发月数（国发〔2005〕38 号）
-export function monthCount(age: number): number {
-	const ages: number[] = [50, 55, 60, 61, 62, 63, 64, 65]
-	const months: number[] = [195, 170, 139, 132, 125, 117, 109, 101]
-	for (let i = 0; i < ages.length; i++) {
-		if (age == ages[i]) {
-			return months[i]
+// 计发月数表（国发〔2005〕38 号附表）：退休越晚，预期余命越短，同样的账户余额每月领得越多。
+// 两张表按下标一一对应，年龄 40 ~ 70。
+const PAYOUT_AGES: number[] = [40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60,
+	61, 62, 63, 64, 65, 66, 67, 68, 69, 70]
+const PAYOUT_MONTHS: number[] = [233, 230, 226, 223, 220, 216, 212, 208, 204, 199, 195, 190, 185, 180, 175, 170, 164,
+	158, 152, 145, 139, 132, 125, 117, 109, 101, 93, 84, 75, 65, 56]
+
+// 下拉 / chips 里提供的退休年龄：法定退休年龄附近的常见档位
+export const PENSION_RETIRE_AGES: number[] = [50, 55, 58, 60, 63, 65]
+
+// 计发月数；年龄不在 40~70 之间返回 -1
+export function pensionPayoutMonthsOf(retireAge: number): number {
+	for (let i = 0; i < PAYOUT_AGES.length; i++) {
+		if (PAYOUT_AGES[i] == retireAge) {
+			return PAYOUT_MONTHS[i]
 		}
 	}
-	return 139
+	return -1
 }
 
-export function calcPension(base: number, index: number, years: number, age: number, account: number): PensionResult {
-	const months = monthCount(age)
-	const basePension = base * (1 + index) / 2 * years / 100
-	const personalPension = account / months
-	return {
-		basePension: basePension,
-		personalPension: personalPension,
-		totalPension: basePension + personalPension,
-		months: months
+// 退休年龄 chip 上的字：「60 岁 · 计发 139 个月」
+export function retireAgeOptionText(retireAge: number): string {
+	return retireAge.toString() + ' 岁 · 计发 ' + pensionPayoutMonthsOf(retireAge).toString() + ' 个月'
+}
+
+// 一次养老金测算的输入
+export class PensionInput {
+	// 当前年龄（岁）
+	age: number = 0
+	// 预计退休年龄（岁），决定计发月数
+	retireAge: number = 60
+	// 已累计缴费年限（年，可含视同缴费年限）
+	paidYears: number = 0
+	// 当前个人账户余额（元）
+	balance: number = 0
+	// 本人月缴费工资，即缴费基数（元）
+	monthlyWage: number = 0
+	// 当地上年度在岗职工月平均工资（元）
+	socialAverageWage: number = 0
+	// 社平工资年增长率（%），缴费基数按同一幅度增长
+	socialGrowthPercent: number = 5
+	// 个人账户记账利率（%）
+	accountRatePercent: number = 3
+	// 个人账户缴费比例（%），法定为 8
+	personalRatePercent: number = PENSION_PERSONAL_RATE
+
+	constructor(age: number, retireAge: number, paidYears: number, balance: number, monthlyWage: number,
+		socialAverageWage: number, socialGrowthPercent: number, accountRatePercent: number) {
+		this.age = age
+		this.retireAge = retireAge
+		this.paidYears = paidYears
+		this.balance = balance
+		this.monthlyWage = monthlyWage
+		this.socialAverageWage = socialAverageWage
+		this.socialGrowthPercent = socialGrowthPercent
+		this.accountRatePercent = accountRatePercent
 	}
+}
+
+// 测算结果
+export class PensionResult {
+	// 已经缴费的年数
+	paidYears: number = 0
+	// 还要缴多少年
+	remainingYears: number = 0
+	// 退休时的总缴费年限
+	totalYears: number = 0
+	// 平均缴费指数（本人缴费基数 ÷ 社平工资）
+	contributionIndex: number = 0
+	// 退休前的月缴费工资
+	wageAtRetire: number = 0
+	// 退休时的上年度社平工资（元/月）
+	socialWageAtRetire: number = 0
+	// 退休时个人账户储存额
+	accountAtRetire: number = 0
+	// 其中未来缴纳的本金（用来对比利息贡献）
+	futureContributions: number = 0
+	// 测算起点的账户余额
+	startBalance: number = 0
+	// 基础养老金（元/月）
+	basePension: number = 0
+	// 个人账户养老金（元/月）
+	accountPension: number = 0
+	// 计发月数
+	payoutMonths: number = 139
+
+	// 合计月养老金
+	totalMonthly(): number {
+		return this.basePension + this.accountPension
+	}
+
+	// 替代率：养老金 ÷ 退休前工资
+	replacementRate(): number {
+		if (this.wageAtRetire <= 0) {
+			return 0
+		}
+		return this.totalMonthly() / this.wageAtRetire
+	}
+
+	// 账户里靠记账利率滚出来的部分
+	accountInterest(): number {
+		return this.accountAtRetire - this.startBalance - this.futureContributions
+	}
+
+	// 基础养老金占合计的比例（0~1）
+	baseRatio(): number {
+		const total = this.totalMonthly()
+		if (total <= 0) {
+			return 0
+		}
+		return this.basePension / total
+	}
+
+	// 个人账户养老金占合计的比例（0~1）
+	accountRatio(): number {
+		const total = this.totalMonthly()
+		if (total <= 0) {
+			return 0
+		}
+		return this.accountPension / total
+	}
+
+	// 「替代率 45.3% · 退休时社平工资 34,500 元/月」
+	replacementText(): string {
+		return '替代率 ' + (this.replacementRate() * 100).toFixed(1) + '% · 退休时社平工资 ' +
+			formatMoney(this.socialWageAtRetire, 0) + ' 元/月'
+	}
+
+	// 「已缴 5 年 + 续缴 30 年 = 35 年」
+	paidYearsText(): string {
+		return '已缴 ' + formatNumber(this.paidYears) + ' 年 + 续缴 ' + this.remainingYears.toString() + ' 年 = ' +
+			formatNumber(this.totalYears) + ' 年'
+	}
+
+	// 「152,000（其中利息 32,000）」
+	accountText(): string {
+		return formatMoney(this.accountAtRetire, 0) + '（其中利息 ' + formatMoney(this.accountInterest(), 0) + '）'
+	}
+}
+
+// 测算养老金；输入非法时返回 null。
+//
+// 个人账户按月复利滚动：每月先计息，再存入当月个人缴费；缴费基数每年随社平工资增长率调整一次。
+export function calculatePension(input: PensionInput): PensionResult | null {
+	const months = pensionPayoutMonthsOf(input.retireAge)
+	if (months < 0) {
+		return null
+	}
+	if (!isFinite(input.age) || input.age < 0 || input.age > 100) {
+		return null
+	}
+	if (!isFinite(input.paidYears) || input.paidYears < 0) {
+		return null
+	}
+	if (!isFinite(input.balance) || input.balance < 0) {
+		return null
+	}
+	if (!isFinite(input.monthlyWage) || input.monthlyWage <= 0) {
+		return null
+	}
+	if (!isFinite(input.socialAverageWage) || input.socialAverageWage <= 0) {
+		return null
+	}
+	if (!isFinite(input.personalRatePercent) || input.personalRatePercent < 0 || input.personalRatePercent > 100) {
+		return null
+	}
+	if (!isFinite(input.accountRatePercent) || input.accountRatePercent < -100) {
+		return null
+	}
+	if (!isFinite(input.socialGrowthPercent) || input.socialGrowthPercent < -100) {
+		return null
+	}
+
+	// 退休年龄不早于当前年龄
+	const retireAge = input.retireAge < input.age ? input.age : input.retireAge
+	let remainingYears = retireAge - input.age
+	if (remainingYears > 80) {
+		remainingYears = 80
+	}
+	const totalYears = input.paidYears + remainingYears
+
+	const growth = input.socialGrowthPercent / 100
+	const monthlyRate = input.accountRatePercent / 100 / 12
+	const personalRate = input.personalRatePercent / 100
+
+	let account = input.balance
+	let wage = input.monthlyWage
+	let contributions = 0
+	const totalMonths = remainingYears * 12
+	for (let month = 0; month < totalMonths; month++) {
+		// 满一年时缴费基数随社平工资一起涨
+		if (month > 0 && month % 12 == 0) {
+			wage = wage * (1 + growth)
+		}
+		const paid = wage * personalRate
+		account = account * (1 + monthlyRate) + paid
+		contributions += paid
+	}
+
+	const socialWageAtRetire = input.socialAverageWage * Math.pow(1 + growth, remainingYears)
+	const index = input.monthlyWage / input.socialAverageWage
+	const basePension = socialWageAtRetire * (1 + index) / 2 * totalYears * 0.01
+	const accountPension = account / months
+
+	const result = new PensionResult()
+	result.paidYears = input.paidYears
+	result.remainingYears = remainingYears
+	result.totalYears = totalYears
+	result.contributionIndex = index
+	result.wageAtRetire = wage
+	result.socialWageAtRetire = socialWageAtRetire
+	result.accountAtRetire = account
+	result.futureContributions = contributions
+	result.startBalance = input.balance
+	result.basePension = basePension
+	result.accountPension = accountPension
+	result.payoutMonths = months
+	return result
+}
+
+// ---- 上次输入：年龄 / 退休年龄 / 年限 / 余额 / 工资 / 社平 / 增长 / 记账利率 ----
+
+const PENSION_DRAFT_KEY = 'pension-draft'
+
+export type PensionDraft = {
+	ageText: string
+	retireAge: number
+	paidYearsText: string
+	balanceText: string
+	wageText: string
+	socialWageText: string
+	growthText: string
+	accountRateText: string
+}
+
+// 默认：30 岁、60 岁退休、已缴 5 年、账户 5 万、月薪 1 万、社平 8 千、增长 5%、记账 3%
+export function defaultPensionDraft(): PensionDraft {
+	return {
+		ageText: '30',
+		retireAge: 60,
+		paidYearsText: '5',
+		balanceText: '50000',
+		wageText: '10000',
+		socialWageText: '8000',
+		growthText: '5',
+		accountRateText: '3'
+	}
+}
+
+// 读取上次输入；缺字段、越界的按默认值补
+export function loadPensionDraft(): PensionDraft {
+	const draft = defaultPensionDraft()
+	const raw = uni.getStorageSync(PENSION_DRAFT_KEY)
+	if (raw == null) {
+		return draft
+	}
+	const text = raw as string
+	if (text == '') {
+		return draft
+	}
+	const parts = text.split('|')
+	if (parts.length >= 8) {
+		const age = parseFloat(parts[0])
+		const retireAge = parseInt(parts[1])
+		const paid = parseFloat(parts[2])
+		const balance = parseFloat(parts[3])
+		const wage = parseFloat(parts[4])
+		const social = parseFloat(parts[5])
+		const growth = parseFloat(parts[6])
+		const rate = parseFloat(parts[7])
+		if (isFinite(age) && age >= 16 && age <= 100) {
+			draft.ageText = parts[0]
+		}
+		if (pensionPayoutMonthsOf(retireAge) > 0) {
+			draft.retireAge = retireAge
+		}
+		if (isFinite(paid) && paid >= 0) {
+			draft.paidYearsText = parts[2]
+		}
+		if (isFinite(balance) && balance >= 0) {
+			draft.balanceText = parts[3]
+		}
+		if (isFinite(wage) && wage >= 0) {
+			draft.wageText = parts[4]
+		}
+		if (isFinite(social) && social >= 0) {
+			draft.socialWageText = parts[5]
+		}
+		if (isFinite(growth) && growth > -100) {
+			draft.growthText = parts[6]
+		}
+		if (isFinite(rate) && rate > -100) {
+			draft.accountRateText = parts[7]
+		}
+	}
+	return draft
+}
+
+export function savePensionDraft(draft: PensionDraft) {
+	uni.setStorageSync(PENSION_DRAFT_KEY, draft.ageText + '|' + draft.retireAge.toString() + '|' +
+		draft.paidYearsText + '|' + draft.balanceText + '|' + draft.wageText + '|' + draft.socialWageText + '|' +
+		draft.growthText + '|' + draft.accountRateText)
+}
+
+// 结果卡下方的明细行（纯展示数据）
+export type PensionInfoRow = {
+	label: string
+	value: string
+}
+
+export function buildInfoRows(result: PensionResult): PensionInfoRow[] {
+	return [
+		{
+			label: '缴费年限',
+			value: result.paidYearsText()
+		},
+		{
+			label: '平均缴费指数',
+			value: result.contributionIndex.toFixed(2)
+		},
+		{
+			label: '退休时个人账户',
+			value: result.accountText()
+		},
+		{
+			label: '计发月数',
+			value: result.payoutMonths.toString() + ' 个月'
+		},
+		{
+			label: '退休前月工资',
+			value: '¥ ' + formatMoney(result.wageAtRetire, 0)
+		}
+	]
 }

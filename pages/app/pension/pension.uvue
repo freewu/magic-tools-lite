@@ -2,60 +2,115 @@
 	<view class="page-shell">
 		<scroll-view class="page">
 			<view class="container">
+				<!-- 参保情况 -->
 				<view class="card">
-					<text class="card-title">参保信息</text>
-					<view class="field-row">
-						<text class="field-label">计发基数</text>
-						<input class="input-box" type="digit" placeholder="当地养老金计发基数，如 8000（元/月）"
-							:value="baseInput" @input="onBaseInput" />
+					<view class="card-head">
+						<text class="card-title">参保情况</text>
+						<text class="head-action" @click="onReset">重置</text>
 					</view>
 					<view class="field-row">
-						<text class="field-label">平均缴费指数</text>
-						<input class="input-box" type="digit" placeholder="通常 0.6~3，如 1.0"
-							:value="indexInput" @input="onIndexInput" />
+						<text class="field-label">当前年龄</text>
+						<input class="input-box" type="number" maxlength="3" placeholder="30"
+							:value="ageText" @input="onAgeInput" />
+						<text class="unit-text">岁</text>
 					</view>
 					<view class="field-row">
-						<text class="field-label">累计缴费年限</text>
-						<input class="input-box" type="digit" placeholder="含视同缴费，如 30（年）"
-							:value="yearsInput" @input="onYearsInput" />
+						<text class="field-label">已缴费年限</text>
+						<input class="input-box" type="digit" maxlength="6" placeholder="5"
+							:value="paidYearsText" @input="onPaidYearsInput" />
+						<text class="unit-text">年</text>
 					</view>
-					<view class="field-row">
-						<text class="field-label">退休年龄</text>
-						<picker :range="ageNames" :value="ageIndex" @change="onAgeChange">
-							<view class="pick-box">
-								<text class="pick-text">{{ ageNames[ageIndex] }}</text>
-								<text class="pick-arrow">▾</text>
-							</view>
-						</picker>
-					</view>
-					<view class="field-row">
-						<text class="field-label">个人账户储存额</text>
-						<input class="input-box" type="digit" placeholder="如 100000（元）"
-							:value="accountInput" @input="onAccountInput" />
+					<text class="sub-label">预计退休年龄</text>
+					<view class="chip-wrap">
+						<view class="chip" v-for="(age, ai) in retireAges" :key="ai"
+							:style="age == retireAge ? 'background-color:#EAF2FF;border-color:#007AFF' : 'background-color:#F7F8FA;border-color:#E5E5E5'"
+							@click="onPickRetireAge(age)">
+							<text class="chip-text"
+								:style="age == retireAge ? 'color:#007AFF' : 'color:#666666'">{{ retireAgeOptionText(age) }}</text>
+						</view>
 					</view>
 				</view>
 
+				<!-- 缴费与账户 -->
+				<view class="card">
+					<text class="card-title">缴费与账户</text>
+					<view class="field-row">
+						<text class="field-label">月缴费工资</text>
+						<input class="input-box" type="digit" maxlength="10" placeholder="10000"
+							:value="wageText" @input="onWageInput" />
+						<text class="unit-text">元</text>
+					</view>
+					<view class="field-row">
+						<text class="field-label">当地社平工资</text>
+						<input class="input-box" type="digit" maxlength="10" placeholder="8000"
+							:value="socialWageText" @input="onSocialWageInput" />
+						<text class="unit-text">元/月</text>
+					</view>
+					<view class="field-row">
+						<text class="field-label">个人账户余额</text>
+						<input class="input-box" type="digit" maxlength="12" placeholder="50000"
+							:value="balanceText" @input="onBalanceInput" />
+						<text class="unit-text">元</text>
+					</view>
+				</view>
+
+				<!-- 增长假设（可收起） -->
+				<view class="card">
+					<view class="card-head" @click="toggleAdvanced">
+						<text class="card-title">增长假设</text>
+						<text class="head-action">{{ advancedOpen ? '收起' : '展开' }}</text>
+					</view>
+					<view v-if="advancedOpen">
+						<view class="field-row">
+							<text class="field-label">社平工资年增长</text>
+							<input class="input-box" type="digit" maxlength="8" placeholder="5"
+								:value="growthText" @input="onGrowthInput" />
+							<text class="unit-text">%</text>
+						</view>
+						<view class="field-row">
+							<text class="field-label">个人账户记账利率</text>
+							<input class="input-box" type="digit" maxlength="8" placeholder="3"
+								:value="accountRateText" @input="onAccountRateInput" />
+							<text class="unit-text">%</text>
+						</view>
+						<text class="hint-text">个人账户按本人缴费基数的 8% 记入，缴费基数随社平工资同步增长。</text>
+					</view>
+				</view>
+
+				<!-- 结果 -->
 				<view class="card" v-if="visible">
-					<text class="card-title">预估结果（每月）</text>
-					<view class="metric-row">
-						<text class="metric-label">基础养老金</text>
-						<text class="metric-value">{{ baseText }}</text>
+					<text class="result-label">预计每月养老金</text>
+					<text class="result-value">¥ {{ totalText }}</text>
+					<text class="result-note">{{ replacementText }}</text>
+
+					<view class="bar-row">
+						<text class="bar-label">基础养老金</text>
+						<view class="bar-track">
+							<view class="bar-fill" :style="'width:' + baseBarPercent + '%;background-color:#007AFF'"></view>
+						</view>
+						<text class="bar-value">¥ {{ baseText }}</text>
 					</view>
-					<view class="metric-row">
-						<text class="metric-label">个人账户养老金</text>
-						<text class="metric-value">{{ personalText }}</text>
+					<view class="bar-row">
+						<text class="bar-label">个人账户</text>
+						<view class="bar-track">
+							<view class="bar-fill" :style="'width:' + accountBarPercent + '%;background-color:#12B5A5'"></view>
+						</view>
+						<text class="bar-value">¥ {{ accountText }}</text>
 					</view>
-					<view class="metric-row">
-						<text class="metric-label">计发月数</text>
-						<text class="metric-value">{{ monthsText }}</text>
+
+					<view class="info-row" v-for="(row, ri) in infoRows" :key="ri">
+						<text class="info-label">{{ row.label }}</text>
+						<text class="info-value">{{ row.value }}</text>
 					</view>
-					<view class="metric-row">
-						<text class="metric-label">预估月养老金</text>
-						<text class="metric-value accent">{{ totalText }}</text>
+
+					<text class="note-text">按国发〔2005〕38 号口径测算：基础养老金 =（社平工资 + 本人指数化月平均缴费工资）÷ 2 × 缴费年限 × 1%，个人账户养老金 = 账户储存额 ÷ 计发月数。不含过渡性养老金、企业年金与地方补贴，结果仅供参考。</text>
+				</view>
+				<view class="card" v-else>
+					<view class="empty-box">
+						<text class="empty-icon" style="color:#C9CFD8">💰</text>
+						<text class="empty-text">填入年龄、缴费工资与账户余额后自动测算</text>
 					</view>
 				</view>
-
-				<text class="tip-text page-tip">按现行基本养老金计发办法估算（不含过渡性养老金及地方性调整/高龄补贴），计发基数请填退休当年参保地标准；指数低于 0.6 按 0.6 计、上限一般 3。结果仅供参考。</text>
 			</view>
 		</scroll-view>
 		<AppMenu />
@@ -64,87 +119,174 @@
 
 <script setup>
 	import AppMenu from '../../../components/app-menu.uvue'
-	import { calcPension, AGE_OPTIONS } from './lib.uts'
+	import { PENSION_RETIRE_AGES, PensionDraft, PensionInfoRow, PensionInput, PensionResult, buildInfoRows,
+		calculatePension, defaultPensionDraft, loadPensionDraft, retireAgeOptionText,
+		savePensionDraft } from './lib.uts'
+	import { formatMoney } from '../../../common/format.uts'
 
-	const ageNames: string[] = ['50 岁', '55 岁', '60 岁', '61 岁', '62 岁', '63 岁', '64 岁', '65 岁']
+	const retireAges: number[] = PENSION_RETIRE_AGES
 
-	let baseInput = ref('')
-	let indexInput = ref('')
-	let yearsInput = ref('')
-	let ageIndex = ref(2)
-	let accountInput = ref('')
+	let ageText = ref('')
+	let paidYearsText = ref('')
+	let wageText = ref('')
+	let socialWageText = ref('')
+	let balanceText = ref('')
+	let growthText = ref('')
+	let accountRateText = ref('')
+	let retireAge = ref(60)
+	let advancedOpen = ref(false)
+
 	let visible = ref(false)
-	let baseText = ref('')
-	let personalText = ref('')
-	let monthsText = ref('')
 	let totalText = ref('')
+	let baseText = ref('')
+	let accountText = ref('')
+	let replacementText = ref('')
+	let baseBarPercent = ref(0)
+	let accountBarPercent = ref(0)
+	let infoRows = ref<PensionInfoRow[]>([])
 
-	function fmtMoney(n: number): string {
-		if (!isFinite(n) || n < 0) {
-			return '-'
+	function currentDraft(): PensionDraft {
+		return {
+			ageText: ageText.value,
+			retireAge: retireAge.value,
+			paidYearsText: paidYearsText.value,
+			balanceText: balanceText.value,
+			wageText: wageText.value,
+			socialWageText: socialWageText.value,
+			growthText: growthText.value,
+			accountRateText: accountRateText.value
 		}
-		const s = n.toFixed(2)
-		const parts = s.split('.')
-		let int = parts[0]
+	}
+
+	function sanitizeDecimal(raw: string): string {
 		let out = ''
-		while (int.length > 3) {
-			out = ',' + int.substring(int.length - 3) + out
-			int = int.substring(0, int.length - 3)
+		let hasDot = false
+		for (let i = 0; i < raw.length; i++) {
+			const c = raw.substring(i, i + 1)
+			if (c >= '0' && c <= '9') {
+				out += c
+			} else if (c == '.' && !hasDot && out.length > 0) {
+				hasDot = true
+				out += c
+			}
 		}
-		return int + out + '.' + parts[1]
+		return out
+	}
+
+	// 空输入按 0 处理，是否合法交给 calculatePension
+	function valueOf(text: string): number {
+		if (text == '') {
+			return 0
+		}
+		return parseFloat(text)
 	}
 
 	function recalc() {
-		const base = parseFloat(baseInput.value)
-		let idx = parseFloat(indexInput.value)
-		const years = parseFloat(yearsInput.value)
-		const account = parseFloat(accountInput.value)
-		if (!isFinite(base) || !isFinite(idx) || !isFinite(years) || !isFinite(account)) {
+		const input = new PensionInput(Math.round(valueOf(ageText.value)), retireAge.value,
+			valueOf(paidYearsText.value), valueOf(balanceText.value), valueOf(wageText.value),
+			valueOf(socialWageText.value), valueOf(growthText.value), valueOf(accountRateText.value))
+		const result = calculatePension(input)
+		if (result == null) {
 			visible.value = false
+			infoRows.value = []
 			return
 		}
-		if (base <= 0 || years <= 0 || account <= 0) {
-			visible.value = false
-			return
-		}
-		if (idx < 0.4) {
-			idx = 0.4
-		}
-		if (idx > 3) {
-			idx = 3
-		}
-		const r = calcPension(base, idx, years, AGE_OPTIONS[ageIndex.value], account)
+		renderResult(result)
+	}
+
+	function renderResult(result: PensionResult) {
 		visible.value = true
-		baseText.value = '¥ ' + fmtMoney(r.basePension)
-		personalText.value = '¥ ' + fmtMoney(r.personalPension)
-		monthsText.value = '' + r.months + ' 个月'
-		totalText.value = '¥ ' + fmtMoney(r.totalPension)
+		totalText.value = formatMoney(result.totalMonthly(), 2)
+		baseText.value = formatMoney(result.basePension, 2)
+		accountText.value = formatMoney(result.accountPension, 2)
+		replacementText.value = result.replacementText()
+		baseBarPercent.value = Math.round(result.baseRatio() * 100)
+		accountBarPercent.value = Math.round(result.accountRatio() * 100)
+		infoRows.value = buildInfoRows(result)
 	}
 
-	const onBaseInput = (event: UniInputEvent) => {
-		baseInput.value = (event.detail.value as string)
+	function onAgeInput(event: UniInputEvent) {
+		ageText.value = sanitizeDecimal((event.detail.value as string))
+		// 年龄取整保存
+		const age = parseInt(ageText.value)
+		if (!isNaN(age)) {
+			ageText.value = age.toString()
+		}
+		savePensionDraft(currentDraft())
 		recalc()
 	}
 
-	const onIndexInput = (event: UniInputEvent) => {
-		indexInput.value = (event.detail.value as string)
+	function onPaidYearsInput(event: UniInputEvent) {
+		paidYearsText.value = sanitizeDecimal((event.detail.value as string))
+		savePensionDraft(currentDraft())
 		recalc()
 	}
 
-	const onYearsInput = (event: UniInputEvent) => {
-		yearsInput.value = (event.detail.value as string)
+	function onWageInput(event: UniInputEvent) {
+		wageText.value = sanitizeDecimal((event.detail.value as string))
+		savePensionDraft(currentDraft())
 		recalc()
 	}
 
-	const onAgeChange = (event: UniPickerChangeEvent) => {
-		ageIndex.value = event.detail.value as number
+	function onSocialWageInput(event: UniInputEvent) {
+		socialWageText.value = sanitizeDecimal((event.detail.value as string))
+		savePensionDraft(currentDraft())
 		recalc()
 	}
 
-	const onAccountInput = (event: UniInputEvent) => {
-		accountInput.value = (event.detail.value as string)
+	function onBalanceInput(event: UniInputEvent) {
+		balanceText.value = sanitizeDecimal((event.detail.value as string))
+		savePensionDraft(currentDraft())
 		recalc()
 	}
+
+	function onGrowthInput(event: UniInputEvent) {
+		growthText.value = sanitizeDecimal((event.detail.value as string))
+		savePensionDraft(currentDraft())
+		recalc()
+	}
+
+	function onAccountRateInput(event: UniInputEvent) {
+		accountRateText.value = sanitizeDecimal((event.detail.value as string))
+		savePensionDraft(currentDraft())
+		recalc()
+	}
+
+	function onPickRetireAge(age: number) {
+		retireAge.value = age
+		savePensionDraft(currentDraft())
+		recalc()
+	}
+
+	function toggleAdvanced() {
+		advancedOpen.value = !advancedOpen.value
+	}
+
+	function onReset() {
+		const draft = defaultPensionDraft()
+		ageText.value = draft.ageText
+		paidYearsText.value = draft.paidYearsText
+		balanceText.value = draft.balanceText
+		wageText.value = draft.wageText
+		socialWageText.value = draft.socialWageText
+		growthText.value = draft.growthText
+		accountRateText.value = draft.accountRateText
+		retireAge.value = draft.retireAge
+		savePensionDraft(currentDraft())
+		recalc()
+	}
+
+	// 恢复上次输入
+	const draft = loadPensionDraft()
+	ageText.value = draft.ageText
+	paidYearsText.value = draft.paidYearsText
+	balanceText.value = draft.balanceText
+	wageText.value = draft.wageText
+	socialWageText.value = draft.socialWageText
+	growthText.value = draft.growthText
+	accountRateText.value = draft.accountRateText
+	retireAge.value = draft.retireAge
+	recalc()
 </script>
 
 <style>
@@ -164,10 +306,21 @@
 		margin-bottom: 24rpx;
 	}
 
+	.card-head {
+		flex-direction: row;
+		align-items: center;
+		justify-content: space-between;
+	}
+
 	.card-title {
 		font-size: 30rpx;
 		font-weight: bold;
-		color: #333333;
+		color: #1F2933;
+	}
+
+	.head-action {
+		font-size: 24rpx;
+		color: #007AFF;
 	}
 
 	.field-row {
@@ -177,74 +330,158 @@
 	}
 
 	.field-label {
-		width: 200rpx;
+		width: 220rpx;
 		font-size: 28rpx;
-		color: #333333;
+		color: #1F2933;
 	}
 
 	.input-box {
 		flex: 1;
-		height: 80rpx;
-		font-size: 28rpx;
-		color: #333333;
+		height: 76rpx;
+		background-color: #F7F8FA;
+		border-radius: 12rpx;
+		padding: 0 20rpx;
+		font-size: 30rpx;
+		color: #1F2933;
 	}
 
-	.pick-box {
-		align-self: flex-start;
+	.unit-text {
+		margin-left: 16rpx;
+		font-size: 24rpx;
+		color: #8A94A6;
+	}
+
+	.sub-label {
+		margin-top: 20rpx;
+		font-size: 24rpx;
+		color: #8A94A6;
+	}
+
+	.chip-wrap {
+		flex-direction: row;
+		flex-wrap: wrap;
+		margin-top: 10rpx;
+	}
+
+	.chip {
 		height: 60rpx;
-		padding-left: 24rpx;
-		padding-right: 16rpx;
+		padding-left: 20rpx;
+		padding-right: 20rpx;
+		margin-right: 12rpx;
+		margin-bottom: 8rpx;
 		border-width: 1rpx;
 		border-style: solid;
-		border-color: #E5E5E5;
-		border-radius: 10rpx;
-		background-color: #F5F6F7;
-		flex-direction: row;
+		border-radius: 30rpx;
 		align-items: center;
+		justify-content: center;
 	}
 
-	.pick-text {
-		font-size: 28rpx;
-		color: #333333;
-	}
-
-	.pick-arrow {
-		margin-left: 12rpx;
+	.chip-text {
 		font-size: 24rpx;
-		color: #909399;
 	}
 
-	.metric-row {
+	.hint-text {
+		margin-top: 12rpx;
+		font-size: 22rpx;
+		color: #999999;
+		line-height: 32rpx;
+	}
+
+	.result-label {
+		font-size: 24rpx;
+		color: #8A94A6;
+	}
+
+	.result-value {
+		margin-top: 6rpx;
+		font-size: 52rpx;
+		font-weight: bold;
+		color: #007AFF;
+	}
+
+	.result-note {
+		margin-top: 6rpx;
+		font-size: 22rpx;
+		color: #8A94A6;
+	}
+
+	.bar-row {
 		flex-direction: row;
 		align-items: center;
-		justify-content: space-between;
-		margin-top: 16rpx;
+		margin-top: 14rpx;
 	}
 
-	.metric-label {
-		font-size: 28rpx;
+	.bar-label {
+		width: 150rpx;
+		font-size: 24rpx;
 		color: #666666;
 	}
 
-	.metric-value {
-		font-size: 28rpx;
-		color: #333333;
+	.bar-track {
+		flex: 1;
+		height: 14rpx;
+		background-color: #F0F2F5;
+		border-radius: 7rpx;
 	}
 
-	.accent {
-		color: #007AFF;
-		font-weight: bold;
-		font-size: 34rpx;
+	.bar-fill {
+		height: 14rpx;
+		border-radius: 7rpx;
 	}
 
-	.tip-text {
+	.bar-value {
+		width: 190rpx;
+		text-align: right;
 		font-size: 24rpx;
-		color: #999999;
-		line-height: 36rpx;
+		font-weight: bold;
+		color: #1F2933;
 	}
 
-	.page-tip {
-		padding-left: 8rpx;
-		padding-right: 8rpx;
+	.info-row {
+		flex-direction: row;
+		align-items: flex-start;
+		justify-content: space-between;
+		padding-top: 12rpx;
+		padding-bottom: 12rpx;
+		border-bottom-width: 1rpx;
+		border-bottom-style: solid;
+		border-bottom-color: #F0F2F5;
+	}
+
+	.info-label {
+		width: 200rpx;
+		font-size: 24rpx;
+		color: #8A94A6;
+	}
+
+	.info-value {
+		flex: 1;
+		text-align: right;
+		font-size: 26rpx;
+		font-weight: bold;
+		color: #1F2933;
+	}
+
+	.note-text {
+		margin-top: 16rpx;
+		font-size: 22rpx;
+		color: #999999;
+		line-height: 34rpx;
+	}
+
+	.empty-box {
+		align-items: center;
+		padding-top: 30rpx;
+		padding-bottom: 30rpx;
+	}
+
+	.empty-icon {
+		font-size: 56rpx;
+	}
+
+	.empty-text {
+		margin-top: 12rpx;
+		font-size: 26rpx;
+		color: #999999;
 	}
 </style>
