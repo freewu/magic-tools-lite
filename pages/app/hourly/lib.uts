@@ -4,6 +4,8 @@
 // 换一种制度只需在 WORK_SCHEDULES 里加一行。
 // 历史记录也是对象（HourlyRecord）：自带 encode / 解析，方便存到本地缓存。
 
+import { formatMoney, trimNumber } from '../../../common/format.uts'
+
 // 月计薪天数（双休）：人社部口径 21.75 天
 export const BASE_WORK_DAYS = 21.75
 
@@ -28,6 +30,11 @@ export class WorkSchedule {
 		this.label = label
 		this.daysPerMonth = daysPerMonth
 		this.hoursPerDay = hoursPerDay
+	}
+
+	// 制度 chip 上的一行字：「双休 · 21.75 天」
+	chipText(): string {
+		return this.label + ' · ' + trimNumber(this.daysPerMonth) + ' 天'
 	}
 }
 
@@ -160,6 +167,12 @@ export class HourlyResult {
 		}
 		return this.monthlySalary / days
 	}
+
+	// 结果下方的算式：「10,000 ÷（21.75 天 × 8 小时）= 57.47 元 / 小时」
+	breakdownText(): string {
+		return formatMoney(this.monthlySalary, 0) + ' ÷（' + trimNumber(this.workDays()) + ' 天 × ' +
+			trimNumber(this.hoursPerDay) + ' 小时）= ' + formatMoney(this.hourly(), 2) + ' 元 / 小时'
+	}
 }
 
 // 计算时薪；月薪不在 0–10 亿、每日工时不在 0–24 小时时返回 null
@@ -260,10 +273,59 @@ export type HistoryRow = {
 	detailText: string
 	// 保存时间
 	timeText: string
-	// 与当前结果的对比，如「比现在高 12.5%」
-	diffText: string
+	// 与当前结果的差额，如「比现在高 ¥3.20」
+	deltaText: string
+	// 差额颜色（高 = 绿、低 = 红、相同 = 灰）
+	deltaColor: string
 	// 是否与当前结果一致（高亮）
 	highlight: boolean
+}
+
+// 把历史记录转成展示行；有当前结果时附带金额差额对比
+export function buildHistoryRows(records: HourlyRecord[], current: HourlyResult | null): HistoryRow[] {
+	const rows: HistoryRow[] = []
+	const base = current == null ? 0 : current.hourly()
+	for (let i = 0; i < records.length; i++) {
+		const record = records[i]
+		let deltaText = ''
+		let deltaColor = '#8A94A6'
+		let highlight = false
+		if (current != null) {
+			const delta = record.hourly - base
+			if (delta > 0.004) {
+				deltaText = '比现在高 ¥' + formatMoney(delta, 2)
+				deltaColor = '#12B886'
+			} else if (delta < -0.004) {
+				deltaText = '比现在低 ¥' + formatMoney(-delta, 2)
+				deltaColor = '#E54D42'
+			} else {
+				deltaText = '与现在相同'
+			}
+			highlight = base > 0 && record.monthlySalary == current.monthlySalary &&
+				record.hoursPerDay == current.hoursPerDay && record.scheduleCode == current.scheduleCode
+		}
+		rows.push({
+			hourlyText: '¥ ' + formatMoney(record.hourly, 2) + ' / 小时',
+			detailText: '月薪 ' + formatMoney(record.monthlySalary, 0) + ' · ' + record.scheduleLabel() + ' · 每天 ' +
+				trimNumber(record.hoursPerDay) + ' 小时',
+			timeText: formatSavedAt(record.savedAt),
+			deltaText: deltaText,
+			deltaColor: deltaColor,
+			highlight: highlight
+		})
+	}
+	return rows
+}
+
+// 删掉第 index 条记录，返回新的列表（不修改传入的列表）
+export function removeHourlyRecord(records: HourlyRecord[], index: number): HourlyRecord[] {
+	const out: HourlyRecord[] = []
+	for (let i = 0; i < records.length; i++) {
+		if (i != index) {
+			out.push(records[i])
+		}
+	}
+	return out
 }
 
 // 读取历史记录（最多 HOURLY_HISTORY_LIMIT 条，按保存时间倒序）

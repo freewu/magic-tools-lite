@@ -6,7 +6,8 @@
 					<text class="card-title">工资信息</text>
 					<view class="field-row">
 						<text class="field-label">月薪</text>
-						<input class="input-box" type="digit" placeholder="10000（元）" :value="salaryInput" @input="onSalaryInput" />
+						<input class="input-box" type="digit" maxlength="10" placeholder="10000（元）"
+							:value="salaryInput" @input="onSalaryInput" />
 						<text class="unit-suffix">元</text>
 					</view>
 					<view class="field-row">
@@ -17,28 +18,27 @@
 								:style="si == scheduleIndex ? 'background-color:#EAF2FF;border-color:#007AFF' : 'background-color:#F7F8FA;border-color:#E5E5E5'"
 								@click="onPickSchedule(si)">
 								<text class="radio-text"
-									:style="si == scheduleIndex ? 'color:#007AFF' : 'color:#666666'">{{ schedule.label }}</text>
+									:style="si == scheduleIndex ? 'color:#007AFF' : 'color:#666666'">{{ schedule.chipText() }}</text>
 							</view>
 						</view>
 					</view>
 					<view class="field-row">
 						<text class="field-label">每日工时</text>
-						<input class="input-box" type="digit" placeholder="8" :value="hoursInput" @input="onHoursInput" />
+						<input class="input-box" type="digit" maxlength="5" placeholder="8" :value="hoursInput"
+							@input="onHoursInput" />
 						<text class="unit-suffix">小时</text>
 					</view>
 					<text class="hint-text">{{ scheduleHint }}</text>
 				</view>
 
 				<view class="card" v-if="hasResult">
-					<text class="card-title">计算结果</text>
+					<text class="result-label">时薪</text>
 					<view class="result-head">
 						<text class="result-value">{{ hourlyText }}</text>
 						<text class="result-unit">元 / 小时</text>
 					</view>
-					<view class="metric-row">
-						<text class="metric-label">日薪</text>
-						<text class="metric-value">{{ dailyText }}</text>
-					</view>
+					<text class="breakdown-text">{{ breakdownText }}</text>
+
 					<view class="metric-row">
 						<text class="metric-label">每月工时</text>
 						<text class="metric-value">{{ hoursText }}</text>
@@ -47,28 +47,48 @@
 						<text class="metric-label">每月工作天数</text>
 						<text class="metric-value">{{ daysText }}</text>
 					</view>
+					<view class="metric-row">
+						<text class="metric-label">日薪</text>
+						<text class="metric-value">{{ dailyText }}</text>
+					</view>
 					<view class="action-row">
 						<view class="action-btn" hover-class="action-hover" @click="saveRecord">
-							<text class="action-text">保存记录对比</text>
+							<text class="action-text">记一笔对比</text>
 						</view>
 					</view>
 				</view>
 				<view class="card" v-else>
-					<text class="empty-text">填入月薪与每日工时后显示结果</text>
+					<view class="empty-box">
+						<text class="empty-icon" style="color:#C9CFD8">💰</text>
+						<text class="empty-text">填入月薪与每日工时后显示结果</text>
+					</view>
 				</view>
 
-				<view class="card" v-if="historyRows.length > 0">
+				<view class="card">
 					<view class="card-head">
 						<text class="card-title">历史记录</text>
-						<text class="head-action" @click="clearHistory">清空</text>
+						<view class="head-right" v-if="historyRows.length > 0">
+							<text class="head-count">共 {{ historyRows.length }} / {{ HISTORY_LIMIT }} 条</text>
+							<text class="head-action" @click="clearHistory">清空</text>
+						</view>
 					</view>
+
+					<text class="history-empty" v-if="historyRows.length == 0">保存后的记录会出现在这里，方便和现在的时薪对比；点一条可以填回输入框。</text>
+
 					<view class="history-item" v-for="(row, index) in historyRows" :key="index">
-						<view class="history-head">
-							<text class="history-hourly" :style="row.highlight ? 'color:#007AFF' : 'color:#333333'">{{ row.hourlyText }}</text>
+						<view class="history-body" hover-class="history-hover" @click="onRestore(index)">
+							<view class="history-title-row">
+								<text class="history-hourly"
+									:style="row.highlight ? 'color:#007AFF' : 'color:#1F2933'">{{ row.hourlyText }}</text>
+								<text class="history-delta" v-if="row.deltaText != ''"
+									:style="'color:' + row.deltaColor">{{ row.deltaText }}</text>
+							</view>
+							<text class="history-detail">{{ row.detailText }}</text>
 							<text class="history-time">{{ row.timeText }}</text>
 						</view>
-						<text class="history-detail">{{ row.detailText }}</text>
-						<text class="history-diff" v-if="row.diffText != ''">{{ row.diffText }}</text>
+						<view class="history-del" hover-class="history-hover" @click="onDeleteRow(index)">
+							<text class="history-del-text" style="color:#C0C6CF">×</text>
+						</view>
 					</view>
 				</view>
 			</view>
@@ -79,9 +99,12 @@
 
 <script setup>
 	import AppMenu from '../../../components/app-menu.uvue'
-	import { HOURLY_HISTORY_LIMIT, WORK_SCHEDULES, HistoryRow, HourlyRecord, HourlyResult, WorkSchedule, calculateHourly,
-		formatSavedAt, loadHourlyDraft, loadHourlyHistory, saveHourlyDraft, saveHourlyHistory, scheduleIndexOf } from './lib.uts'
-	import { formatFixed, trimNumber } from '../../../common/format.uts'
+	import { HOURLY_HISTORY_LIMIT, WORK_SCHEDULES, HistoryRow, HourlyRecord, HourlyResult, WorkSchedule,
+		buildHistoryRows, calculateHourly, loadHourlyDraft, loadHourlyHistory, removeHourlyRecord, saveHourlyDraft,
+		saveHourlyHistory, scheduleIndexOf } from './lib.uts'
+	import { formatFixed, formatMoney, trimNumber } from '../../../common/format.uts'
+
+	const HISTORY_LIMIT = HOURLY_HISTORY_LIMIT
 
 	// 历史记录对象（不放进响应式状态，界面用 HistoryRow 展示）
 	let records: HourlyRecord[] = []
@@ -100,9 +123,10 @@
 	let dailyText = ref('')
 	let hoursText = ref('')
 	let daysText = ref('')
+	let breakdownText = ref('')
 	let historyRows = ref<HistoryRow[]>([])
 
-	function currentSchedule() {
+	function currentSchedule(): WorkSchedule {
 		return WORK_SCHEDULES[scheduleIndex.value]
 	}
 
@@ -126,7 +150,7 @@
 	function updateHint() {
 		const schedule = currentSchedule()
 		scheduleHint.value = '按「' + schedule.label + '」计：每月 ' + trimNumber(schedule.daysPerMonth) + ' 天、每天 ' +
-			trimNumber(schedule.hoursPerDay) + ' 小时；月工时 = 天数 × 每日工时。'
+			trimNumber(schedule.hoursPerDay) + ' 小时；月工时 = 天数 × 每日工时，时薪 = 月薪 ÷ 月工时。'
 	}
 
 	function sanitizeDecimal(raw: string): string {
@@ -154,40 +178,15 @@
 	// result 已确认有效，这里只做展示映射
 	function renderResult(result: HourlyResult) {
 		hasResult.value = true
-		hourlyText.value = formatFixed(result.hourly(), 2)
-		dailyText.value = formatFixed(result.dailyWage(), 2) + ' 元'
+		hourlyText.value = formatMoney(result.hourly(), 2)
+		dailyText.value = '¥ ' + formatMoney(result.dailyWage(), 2)
 		hoursText.value = formatFixed(result.monthlyHours(), 1) + ' 小时'
 		daysText.value = formatFixed(result.workDays(), 2) + ' 天'
+		breakdownText.value = result.breakdownText()
 	}
 
-	// 把历史记录对象转成展示行；有当前结果时附带对比
 	function refreshHistory() {
-		const rows: HistoryRow[] = []
-		const base = current
-		for (let i = 0; i < records.length; i++) {
-			const record = records[i]
-			let diffText = ''
-			let highlight = false
-			if (base != null) {
-				const baseHourly = base.hourly()
-				if (baseHourly > 0) {
-					const diff = (record.hourly - baseHourly) / baseHourly * 100
-					diffText = diff >= 0 ? '比当前高 ' + formatFixed(diff, 1) + '%' : '比当前低 ' +
-						formatFixed(-diff, 1) + '%'
-				}
-				highlight = record.monthlySalary == base.monthlySalary && record.hoursPerDay == base.hoursPerDay &&
-					record.scheduleCode == base.scheduleCode
-			}
-			rows.push({
-				hourlyText: '¥ ' + formatFixed(record.hourly, 2) + ' / 小时',
-				detailText: '月薪 ' + trimNumber(record.monthlySalary) + ' · ' + record.scheduleLabel() + ' · 每天 ' +
-					trimNumber(record.hoursPerDay) + ' 小时',
-				timeText: formatSavedAt(record.savedAt),
-				diffText: diffText,
-				highlight: highlight
-			})
-		}
-		historyRows.value = rows
+		historyRows.value = buildHistoryRows(records, current)
 	}
 
 	function recalc() {
@@ -201,6 +200,7 @@
 			dailyText.value = ''
 			hoursText.value = ''
 			daysText.value = ''
+			breakdownText.value = ''
 			refreshHistory()
 			return
 		}
@@ -217,7 +217,7 @@
 		}
 		const record = HourlyRecord.fromResult(result)
 		if (records.length > 0 && records[0].sameInputAs(record)) {
-			uni.showToast({ title: '已经保存过相同的输入', icon: 'none' })
+			uni.showToast({ title: '这组输入已经记过了', icon: 'none' })
 			return
 		}
 		records.unshift(record)
@@ -231,6 +231,32 @@
 
 	function clearHistory() {
 		records = []
+		saveHourlyHistory(records)
+		refreshHistory()
+		uni.showToast({ title: '已清空', icon: 'none' })
+	}
+
+	// 点一条记录：把当时的输入填回输入框，方便在当前结果上微调
+	function onRestore(index: number) {
+		if (index < 0 || index >= records.length) {
+			return
+		}
+		const record = records[index]
+		salaryInput.value = trimNumber(record.monthlySalary)
+		hoursInput.value = trimNumber(record.hoursPerDay)
+		const scheduleAt = scheduleIndexOf(record.scheduleCode)
+		scheduleIndex.value = scheduleAt < 0 ? 0 : scheduleAt
+		updateHint()
+		saveDraft()
+		recalc()
+		uni.showToast({ title: '已填回输入框', icon: 'none' })
+	}
+
+	function onDeleteRow(index: number) {
+		if (index < 0 || index >= records.length) {
+			return
+		}
+		records = removeHourlyRecord(records, index)
 		saveHourlyHistory(records)
 		refreshHistory()
 	}
@@ -292,12 +318,22 @@
 	.card-title {
 		font-size: 30rpx;
 		font-weight: bold;
-		color: #333333;
-		margin-bottom: 8rpx;
+		color: #1F2933;
+	}
+
+	.head-right {
+		flex-direction: row;
+		align-items: center;
+	}
+
+	.head-count {
+		font-size: 22rpx;
+		color: #8A94A6;
+		margin-right: 16rpx;
 	}
 
 	.head-action {
-		font-size: 26rpx;
+		font-size: 24rpx;
 		color: #007AFF;
 	}
 
@@ -310,7 +346,7 @@
 	.field-label {
 		width: 128rpx;
 		font-size: 28rpx;
-		color: #666666;
+		color: #1F2933;
 	}
 
 	.input-box {
@@ -320,12 +356,12 @@
 		border-radius: 12rpx;
 		padding: 0 20rpx;
 		font-size: 30rpx;
-		color: #333333;
+		color: #1F2933;
 	}
 
 	.unit-suffix {
 		font-size: 26rpx;
-		color: #888888;
+		color: #8A94A6;
 		margin-left: 16rpx;
 	}
 
@@ -358,6 +394,18 @@
 		line-height: 32rpx;
 	}
 
+	.hint-text {
+		font-size: 24rpx;
+		color: #999999;
+		line-height: 36rpx;
+		margin-top: 16rpx;
+	}
+
+	.result-label {
+		font-size: 24rpx;
+		color: #8A94A6;
+	}
+
 	.result-head {
 		flex-direction: row;
 		align-items: flex-end;
@@ -372,8 +420,14 @@
 
 	.result-unit {
 		font-size: 26rpx;
-		color: #888888;
+		color: #8A94A6;
 		margin-left: 12rpx;
+	}
+
+	.breakdown-text {
+		margin-top: 8rpx;
+		font-size: 22rpx;
+		color: #8A94A6;
 	}
 
 	.metric-row {
@@ -394,7 +448,7 @@
 	.metric-value {
 		font-size: 30rpx;
 		font-weight: bold;
-		color: #333333;
+		color: #1F2933;
 	}
 
 	.action-row {
@@ -420,27 +474,44 @@
 		color: #FFFFFF;
 	}
 
+	.history-empty {
+		margin-top: 12rpx;
+		font-size: 24rpx;
+		color: #999999;
+		line-height: 36rpx;
+	}
+
 	.history-item {
+		flex-direction: row;
+		align-items: flex-start;
 		padding: 16rpx 0;
 		border-bottom-width: 1rpx;
 		border-bottom-style: solid;
 		border-bottom-color: #F0F0F0;
 	}
 
-	.history-head {
+	.history-body {
+		flex: 1;
+	}
+
+	.history-hover {
+		opacity: 0.7;
+	}
+
+	.history-title-row {
 		flex-direction: row;
 		align-items: center;
-		justify-content: space-between;
+		flex-wrap: wrap;
 	}
 
 	.history-hourly {
 		font-size: 30rpx;
 		font-weight: bold;
+		margin-right: 12rpx;
 	}
 
-	.history-time {
+	.history-delta {
 		font-size: 22rpx;
-		color: #999999;
 	}
 
 	.history-detail {
@@ -449,21 +520,36 @@
 		margin-top: 6rpx;
 	}
 
-	.history-diff {
+	.history-time {
 		font-size: 22rpx;
-		color: #FF9500;
+		color: #999999;
 		margin-top: 4rpx;
 	}
 
-	.empty-text {
-		font-size: 28rpx;
-		color: #999999;
+	.history-del {
+		width: 56rpx;
+		height: 56rpx;
+		align-items: center;
+		justify-content: center;
 	}
 
-	.hint-text {
-		font-size: 24rpx;
+	.history-del-text {
+		font-size: 34rpx;
+	}
+
+	.empty-box {
+		align-items: center;
+		padding-top: 20rpx;
+		padding-bottom: 20rpx;
+	}
+
+	.empty-icon {
+		font-size: 56rpx;
+	}
+
+	.empty-text {
+		margin-top: 12rpx;
+		font-size: 26rpx;
 		color: #999999;
-		line-height: 36rpx;
-		margin-top: 16rpx;
 	}
 </style>
