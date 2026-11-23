@@ -97,6 +97,12 @@
 			}
 		},
 		{
+			"path": "pages/app/zodiac-age/zodiac-age",
+			"style": {
+				"navigationBarTitleText": "生肖年龄"
+			}
+		},
+		{
 			"path": "pages/app/safe-period/safe-period",
 			"style": {
 				"navigationBarTitleText": "安全期计算"

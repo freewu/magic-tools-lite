@@ -1,0 +1,587 @@
+<template>
+	<view class="page-shell">
+		<scroll-view class="page">
+			<view class="container">
+				<!-- 出生年份查生肖 -->
+				<view class="card">
+					<view class="card-head">
+						<text class="card-title">出生年份查生肖</text>
+						<text class="head-action" @click="onThisYear">今年</text>
+					</view>
+
+					<view class="year-row">
+						<view class="step-btn" hover-class="step-btn-hover" @click="onStep(-1)">
+							<text class="step-text">−</text>
+						</view>
+						<input class="year-input" type="number" maxlength="4" placeholder="如 1990"
+							:value="birthText" @input="onBirthInput" />
+						<text class="year-unit">年</text>
+						<view class="step-btn" hover-class="step-btn-hover" @click="onStep(1)">
+							<text class="step-text">＋</text>
+						</view>
+					</view>
+
+					<view class="result-box" v-if="yearValid">
+						<view class="result-main">
+							<text class="result-emoji">{{ resultEmoji }}</text>
+							<view class="result-info">
+								<text class="result-name">{{ resultName }}</text>
+								<text class="result-sub">{{ resultSub }}</text>
+							</view>
+						</view>
+
+						<view class="seg-row">
+							<view class="seg" :style="birthdayPassed ? SEG_ON : SEG_OFF" @click="onPickPassed(true)">
+								<text class="seg-text" :style="birthdayPassed ? SEG_TEXT_ON : SEG_TEXT_OFF">今年生日已过</text>
+							</view>
+							<view class="seg" :style="birthdayPassed ? SEG_OFF : SEG_ON" @click="onPickPassed(false)">
+								<text class="seg-text" :style="birthdayPassed ? SEG_TEXT_OFF : SEG_TEXT_ON">还没过</text>
+							</view>
+						</view>
+
+						<view class="metric-row" v-for="(label, index) in metricLabels" :key="index">
+							<text class="metric-label">{{ label }}</text>
+							<text class="metric-value">{{ metricValues[index] }}</text>
+						</view>
+
+						<text class="rel-text">{{ relText }}</text>
+					</view>
+
+					<view class="empty-box" v-else>
+						<text class="empty-icon" style="color:#C9CFD8">🎂</text>
+						<text class="empty-text">请输入 1 ~ 9999 之间的年份</text>
+					</view>
+				</view>
+
+				<!-- 按生肖查年份 -->
+				<view class="card">
+					<text class="card-title">按生肖查年份</text>
+					<text class="hint-text">选一个生肖，列出近 100 年里它对应的年份与年龄，点某一年可回填到上方的出生年份。</text>
+
+					<view class="chip-wrap">
+						<view class="chip" v-for="(item, index) in zodiacs" :key="index" hover-class="chip-hover"
+							:style="item.index == zodiacIndex ? CHIP_ON : CHIP_OFF" @click="onPickZodiac(item.index)">
+							<text class="chip-emoji" :style="item.index == zodiacIndex ? CHIP_TEXT_ON : CHIP_TEXT_OFF">{{ item.emoji }}</text>
+							<text class="chip-text" :style="item.index == zodiacIndex ? CHIP_TEXT_ON : CHIP_TEXT_OFF">{{ item.name }}</text>
+						</view>
+					</view>
+
+					<view class="list-head">
+						<text class="list-title">{{ listTitle }}</text>
+						<text class="list-sub" v-if="benmingHint != ''">{{ benmingHint }}</text>
+					</view>
+
+					<view class="year-item" v-for="(row, index) in yearRows" :key="index" hover-class="year-item-hover"
+						:style="row.isCurrent ? 'background-color:#EAF2FF' : 'background-color:#F7F8FA'" @click="onPickYear(row.year)">
+						<view class="year-left">
+							<text class="year-text" :style="row.isCurrent ? 'color:#007AFF' : 'color:#1F2933'">{{ row.year }}</text>
+							<text class="year-ganzhi">{{ row.ganzhi }}</text>
+						</view>
+						<text class="year-age" :style="row.isCurrent ? 'color:#007AFF' : 'color:#5C6673'">{{ row.ageText() }}</text>
+						<text v-if="row.isCurrent" class="year-tag">今年</text>
+					</view>
+
+					<text class="next-text">{{ nextText }}</text>
+				</view>
+
+				<!-- 十二生肖速查 -->
+				<view class="card">
+					<text class="card-title">十二生肖速查</text>
+					<text class="hint-text">点任意一行切换到该生肖的年份列表。</text>
+					<view class="table-row" v-for="(item, index) in zodiacs" :key="index" hover-class="table-row-hover"
+						@click="onPickZodiac(item.index)">
+						<text class="table-name" :style="item.index == zodiacIndex ? 'color:#007AFF' : 'color:#1F2933'">{{ item.title() }}</text>
+						<text class="table-branch">{{ item.branch }} · {{ item.hours }}</text>
+						<text class="table-years">{{ recentYearsText(item.index, currentYear, 3) }}</text>
+					</view>
+				</view>
+
+				<!-- 说明 -->
+				<view class="card">
+					<text class="card-title">说明</text>
+					<text class="tip-text">· 生肖按农历年划分：公历年份输入的是该年农历年（春节之后）的生肖，1~2 月春节前出生的人仍属上一个生肖，需按农历核对。
+· 虚岁：出生即 1 岁，每过一个春节加 1 岁，= 今年 − 出生年 + 1。
+· 周岁：满一年才算一岁，今年生日还没过再减 1（用上方「今年生日」切换）。
+· 本命年：与本人生肖相同的年份，每隔 12 年一次。
+· 六合 / 三合 / 相冲：传统择日与合婚里的生肖配对，六合 1 个、三合 2 个、相冲 1 个。</text>
+				</view>
+			</view>
+		</scroll-view>
+		<AppMenu />
+	</view>
+</template>
+
+<script setup>
+	import AppMenu from '../../../components/app-menu.uvue'
+	import { ZODIACS, Zodiac, ZodiacDraft, ZodiacYear, ageOf, chongOf, ganzhiOfYear, liuheOf, loadZodiacDraft,
+		nextYearOfZodiac, parseYearText, recentYearsText, sanheOf, saveZodiacDraft, yearsOfZodiac, yearsTitleOf,
+		zodiacByIndex, zodiacIndexOfYear, zodiacOfYear } from './lib.uts'
+
+	// 选中 / 未选中样式
+	const CHIP_ON = 'background-color:#EAF2FF;border-color:#007AFF'
+	const CHIP_OFF = 'background-color:#F7F8FA;border-color:#E5E5E5'
+	const CHIP_TEXT_ON = 'color:#007AFF'
+	const CHIP_TEXT_OFF = 'color:#5C6673'
+	const SEG_ON = 'background-color:#EAF2FF;border-color:#007AFF'
+	const SEG_OFF = 'background-color:#F7F8FA;border-color:#E5E5E5'
+	const SEG_TEXT_ON = 'color:#007AFF'
+	const SEG_TEXT_OFF = 'color:#5C6673'
+
+	const zodiacs: Zodiac[] = ZODIACS
+
+	// 今年的公历年（虚岁 / 周岁 / 本命年都以此为准）
+	const currentYear = new Date().getFullYear()
+
+	// 出生年份输入框的文本与解析结果
+	let birthText = ref('')
+	let yearValid = ref(true)
+	// 选中的生肖（按生肖查年份）
+	let zodiacIndex = ref(0)
+	// 今年生日是否已过（只影响周岁）
+	let birthdayPassed = ref(true)
+
+	// 结果卡
+	let resultEmoji = ref('')
+	let resultName = ref('')
+	let resultSub = ref('')
+	let metricLabels = ref<string[]>([])
+	let metricValues = ref<string[]>([])
+	let relText = ref('')
+
+	// 生肖年份列表
+	let yearRows = ref<ZodiacYear[]>([])
+	let listTitle = ref('')
+	let benmingHint = ref('')
+	let nextText = ref('')
+
+	function currentDraft(): ZodiacDraft {
+		const draft = new ZodiacDraft()
+		draft.birthText = birthText.value
+		draft.zodiacIndex = zodiacIndex.value
+		draft.birthdayPassed = birthdayPassed.value
+		return draft
+	}
+
+	function save() {
+		saveZodiacDraft(currentDraft())
+	}
+
+	// 生肖年份列表 / 本命年提示 / 下一个该生肖年份
+	function refreshList() {
+		const index = zodiacIndex.value
+		const zodiac = zodiacByIndex(index)
+		const rows = yearsOfZodiac(index, currentYear, birthdayPassed.value)
+		yearRows.value = rows
+		listTitle.value = yearsTitleOf(zodiac, rows.length)
+		benmingHint.value = index == zodiacIndexOfYear(currentYear) ? '今年 ' + currentYear.toString() + ' 年就是' + zodiac.name + '年' : ''
+		const next = nextYearOfZodiac(index, currentYear)
+		nextText.value = '下一个' + zodiac.name + '年：' + next.toString() + ' 年（还有 ' + (next - currentYear).toString() + ' 年）'
+	}
+
+	// 出生年份 → 生肖 / 干支 / 年龄
+	function refreshResult() {
+		const year = parseYearText(birthText.value)
+		if (year < 0) {
+			yearValid.value = false
+			refreshList()
+			return
+		}
+		yearValid.value = true
+		const zodiac = zodiacOfYear(year)
+		const info = ageOf(year, currentYear, birthdayPassed.value)
+		const sanhe = sanheOf(zodiac.index)
+		resultEmoji.value = zodiac.emoji
+		resultName.value = zodiac.name + '（' + zodiac.branch + '）'
+		resultSub.value = ganzhiOfYear(year) + '年 · ' + zodiac.hourLine()
+		metricLabels.value = ['出生年份', '今年虚岁', '今年周岁', '本命年']
+		metricValues.value = [year.toString() + ' 年', info.xuText(), info.zhouText(), info.benmingText()]
+		relText.value = '六合 ' + liuheOf(zodiac.index).title() + '　三合 ' + sanhe[0].title() + '、' +
+			sanhe[1].title() + '　相冲 ' + chongOf(zodiac.index).title()
+		// 输入年份时同步选中生肖，方便直接看它近 100 年的年份
+		zodiacIndex.value = zodiac.index
+		refreshList()
+	}
+
+	function recalc() {
+		refreshResult()
+		save()
+	}
+
+	const onBirthInput = (event: UniInputEvent) => {
+		birthText.value = event.detail.value
+		refreshResult()
+		save()
+	}
+
+	// 年份加减：空或非法时以今年为基准
+	const onStep = (delta: number) => {
+		const parsed = parseYearText(birthText.value)
+		const base = parsed < 0 ? currentYear : parsed
+		const next = base + delta
+		birthText.value = (next < 1 ? 1 : next).toString()
+		recalc()
+	}
+
+	const onThisYear = () => {
+		birthText.value = currentYear.toString()
+		recalc()
+	}
+
+	const onPickPassed = (next: boolean) => {
+		if (birthdayPassed.value == next) {
+			return
+		}
+		birthdayPassed.value = next
+		recalc()
+	}
+
+	const onPickZodiac = (index: number) => {
+		if (zodiacIndex.value == index) {
+			return
+		}
+		zodiacIndex.value = index
+		refreshList()
+		save()
+	}
+
+	// 点年份行：回填出生年份，重新算年龄
+	const onPickYear = (year: number) => {
+		birthText.value = year.toString()
+		recalc()
+	}
+
+	// 恢复上次的输入与选择
+	const draft = loadZodiacDraft(currentYear)
+	birthText.value = draft.birthText
+	zodiacIndex.value = draft.zodiacIndex
+	birthdayPassed.value = draft.birthdayPassed
+	refreshResult()
+</script>
+
+<style>
+	.page {
+		flex: 1;
+		background-color: #F8F8F8;
+	}
+
+	.container {
+		padding: 24rpx;
+	}
+
+	.card {
+		background-color: #FFFFFF;
+		border-radius: 16rpx;
+		padding: 24rpx;
+		margin-bottom: 24rpx;
+	}
+
+	.card-head {
+		flex-direction: row;
+		align-items: center;
+		justify-content: space-between;
+	}
+
+	.card-title {
+		font-size: 30rpx;
+		font-weight: bold;
+		color: #1F2933;
+	}
+
+	.head-action {
+		font-size: 24rpx;
+		color: #007AFF;
+	}
+
+	.hint-text {
+		margin-top: 10rpx;
+		font-size: 22rpx;
+		color: #999999;
+		line-height: 32rpx;
+	}
+
+	/* 年份输入 */
+	.year-row {
+		flex-direction: row;
+		align-items: center;
+		margin-top: 16rpx;
+	}
+
+	.step-btn {
+		width: 72rpx;
+		height: 72rpx;
+		border-radius: 12rpx;
+		border-width: 1rpx;
+		border-style: solid;
+		border-color: #E5E5E5;
+		background-color: #F7F8FA;
+		align-items: center;
+		justify-content: center;
+	}
+
+	.step-btn-hover {
+		opacity: 0.7;
+	}
+
+	.step-text {
+		font-size: 34rpx;
+		color: #5C6673;
+	}
+
+	.year-input {
+		flex: 1;
+		height: 72rpx;
+		margin-left: 12rpx;
+		margin-right: 6rpx;
+		padding-left: 18rpx;
+		border-radius: 12rpx;
+		background-color: #F7F8FA;
+		font-size: 32rpx;
+		color: #1F2933;
+	}
+
+	.year-unit {
+		width: 40rpx;
+		font-size: 26rpx;
+		color: #8A94A6;
+		margin-right: 12rpx;
+	}
+
+	/* 结果 */
+	.result-box {
+		margin-top: 18rpx;
+	}
+
+	.result-main {
+		flex-direction: row;
+		align-items: center;
+		padding: 18rpx;
+		border-radius: 14rpx;
+		background-color: #F5F8FF;
+	}
+
+	.result-emoji {
+		font-size: 76rpx;
+		line-height: 86rpx;
+		color: #1F2933;
+	}
+
+	.result-info {
+		flex: 1;
+		margin-left: 20rpx;
+	}
+
+	.result-name {
+		font-size: 40rpx;
+		font-weight: bold;
+		color: #1F2933;
+	}
+
+	.result-sub {
+		margin-top: 6rpx;
+		font-size: 23rpx;
+		color: #8A94A6;
+	}
+
+	.seg-row {
+		flex-direction: row;
+		margin-top: 16rpx;
+	}
+
+	.seg {
+		flex: 1;
+		height: 64rpx;
+		border-radius: 12rpx;
+		border-width: 1rpx;
+		border-style: solid;
+		align-items: center;
+		justify-content: center;
+		margin-right: 12rpx;
+	}
+
+	.seg-text {
+		font-size: 24rpx;
+	}
+
+	.metric-row {
+		flex-direction: row;
+		align-items: center;
+		justify-content: space-between;
+		padding-top: 16rpx;
+		padding-bottom: 16rpx;
+		border-bottom-width: 1rpx;
+		border-bottom-style: solid;
+		border-bottom-color: #F0F1F3;
+	}
+
+	.metric-label {
+		font-size: 26rpx;
+		color: #8A94A6;
+	}
+
+	.metric-value {
+		font-size: 26rpx;
+		color: #1F2933;
+	}
+
+	.rel-text {
+		margin-top: 16rpx;
+		font-size: 23rpx;
+		line-height: 36rpx;
+		color: #5C6673;
+	}
+
+	.empty-box {
+		align-items: center;
+		padding-top: 30rpx;
+		padding-bottom: 10rpx;
+	}
+
+	.empty-icon {
+		font-size: 56rpx;
+	}
+
+	.empty-text {
+		margin-top: 12rpx;
+		font-size: 25rpx;
+		color: #999999;
+	}
+
+	/* 生肖 chips */
+	.chip-wrap {
+		flex-direction: row;
+		flex-wrap: wrap;
+		margin-top: 14rpx;
+	}
+
+	.chip {
+		flex-direction: row;
+		align-items: center;
+		height: 62rpx;
+		padding-left: 18rpx;
+		padding-right: 18rpx;
+		border-radius: 12rpx;
+		border-width: 1rpx;
+		border-style: solid;
+		margin-right: 12rpx;
+		margin-bottom: 12rpx;
+	}
+
+	.chip-hover {
+		opacity: 0.7;
+	}
+
+	.chip-emoji {
+		font-size: 26rpx;
+	}
+
+	.chip-text {
+		margin-left: 6rpx;
+		font-size: 24rpx;
+	}
+
+	.list-head {
+		margin-top: 8rpx;
+		padding-top: 16rpx;
+		border-top-width: 1rpx;
+		border-top-style: solid;
+		border-top-color: #F0F1F3;
+	}
+
+	.list-title {
+		font-size: 25rpx;
+		font-weight: bold;
+		color: #1F2933;
+	}
+
+	.list-sub {
+		margin-top: 6rpx;
+		font-size: 22rpx;
+		color: #007AFF;
+	}
+
+	.year-item {
+		flex-direction: row;
+		align-items: center;
+		border-radius: 12rpx;
+		padding-left: 18rpx;
+		padding-right: 18rpx;
+		height: 82rpx;
+		margin-top: 12rpx;
+	}
+
+	.year-item-hover {
+		opacity: 0.8;
+	}
+
+	.year-left {
+		flex-direction: row;
+		align-items: flex-end;
+		width: 200rpx;
+	}
+
+	.year-text {
+		font-size: 30rpx;
+		font-weight: bold;
+	}
+
+	.year-ganzhi {
+		margin-left: 12rpx;
+		font-size: 22rpx;
+		color: #8A94A6;
+	}
+
+	.year-age {
+		flex: 1;
+		font-size: 24rpx;
+	}
+
+	.year-tag {
+		font-size: 20rpx;
+		color: #007AFF;
+	}
+
+	.next-text {
+		margin-top: 16rpx;
+		font-size: 22rpx;
+		color: #8A94A6;
+	}
+
+	/* 速查表 */
+	.table-row {
+		flex-direction: row;
+		align-items: center;
+		height: 76rpx;
+		border-bottom-width: 1rpx;
+		border-bottom-style: solid;
+		border-bottom-color: #F0F1F3;
+	}
+
+	.table-row-hover {
+		background-color: #F7F8FA;
+	}
+
+	.table-name {
+		width: 150rpx;
+		font-size: 26rpx;
+	}
+
+	.table-branch {
+		width: 180rpx;
+		font-size: 22rpx;
+		color: #8A94A6;
+	}
+
+	.table-years {
+		flex: 1;
+		font-size: 22rpx;
+		color: #5C6673;
+		text-align: right;
+	}
+
+	.tip-text {
+		margin-top: 12rpx;
+		font-size: 22rpx;
+		color: #8A94A6;
+		line-height: 36rpx;
+	}
+</style>

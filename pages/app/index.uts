@@ -21,6 +21,7 @@ export const appList: AppItem[] = [
 	{ name: '摩斯码', icon: '📡', path: 'morse/morse', query: '' },
 	{ name: '复利计算器', icon: '📈', path: 'compound-interest/compound-interest', query: '' },
 	{ name: '日期天干地支', icon: '🀄', path: 'ganzhi/ganzhi', query: '' },
+	{ name: '生肖年龄', icon: '🎂', path: 'zodiac-age/zodiac-age', query: '' },
 	{ name: '安全期计算', icon: '📅', path: 'safe-period/safe-period', query: '' },
 	{ name: '预产期计算', icon: '👶', path: 'due-date/due-date', query: '' },
 	{ name: '利率计算', icon: '💹', path: 'rate-calc/rate-calc', query: '' },
