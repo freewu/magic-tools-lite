@@ -185,6 +185,12 @@
 			"style": {
 				"navigationBarTitleText": "计时器"
 			}
+		},
+		{
+			"path": "pages/app/shelf-life/shelf-life",
+			"style": {
+				"navigationBarTitleText": "保质期计算器"
+			}
 		}
 	],
 	"globalStyle": {

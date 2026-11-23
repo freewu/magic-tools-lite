@@ -1,0 +1,511 @@
+<template>
+	<view class="page-shell">
+		<scroll-view class="page">
+			<view class="container">
+				<!-- 输入 -->
+				<view class="card">
+					<view class="card-head">
+						<text class="card-title">生产日期</text>
+						<text class="head-action" @click="onToday">今天</text>
+					</view>
+					<view class="field-row">
+						<picker mode="date" :value="production" @change="onDateChange">
+							<view class="pick-box">
+								<text class="pick-text">{{ production }}</text>
+								<text class="pick-arrow">▾</text>
+							</view>
+						</picker>
+						<text class="pick-note">{{ productionWeekday }}</text>
+					</view>
+
+					<view class="field-row field-gap">
+						<text class="field-label">保质期</text>
+						<input class="value-input" type="number" maxlength="4" placeholder="如 12"
+							:value="valueText" @input="onValueInput" />
+						<view class="unit-wrap">
+							<view class="unit-chip" v-for="(unit, index) in units" :key="index" hover-class="chip-hover"
+								:style="unit.code == unitCode ? CHIP_ON : CHIP_OFF" @click="onPickUnit(unit.code)">
+								<text class="unit-text" :style="unit.code == unitCode ? CHIP_TEXT_ON : CHIP_TEXT_OFF">{{ unit.label }}</text>
+							</view>
+						</view>
+					</view>
+
+					<text class="hint-text">常用保质期，点一下直接代入：</text>
+					<view class="chip-wrap">
+						<view class="preset-chip" v-for="(preset, index) in presets" :key="index" hover-class="chip-hover"
+							:style="isPresetActive(preset) ? CHIP_ON : CHIP_OFF" @click="onPickPreset(preset)">
+							<text class="preset-text" :style="isPresetActive(preset) ? CHIP_TEXT_ON : CHIP_TEXT_OFF">{{ preset.label }}</text>
+						</view>
+					</view>
+				</view>
+
+				<!-- 结果 -->
+				<view class="card" v-if="hasResult">
+					<view class="result-head">
+						<view class="result-left">
+							<text class="result-label">到期日</text>
+							<text class="result-date">{{ endText }}</text>
+							<text class="result-weekday">{{ endWeekday }}</text>
+						</view>
+						<view class="status-box" :style="'background-color:' + statusBg">
+							<text class="status-text" :style="'color:' + statusColor">{{ statusText }}</text>
+						</view>
+					</view>
+
+					<text class="remain-text" v-if="remainMonthsText != ''">折合 {{ remainMonthsText }}</text>
+
+					<view class="bar-head">
+						<text class="bar-label">已过 {{ progressText }}</text>
+						<text class="bar-label">{{ usedDays }} / {{ totalDays }} 天</text>
+					</view>
+					<view class="bar-track">
+						<view class="bar-fill" :style="'width:' + progressText + ';background-color:' + statusColor"></view>
+					</view>
+
+					<view class="metric-row" v-for="(label, index) in metricLabels" :key="index">
+						<text class="metric-label">{{ label }}</text>
+						<text class="metric-value">{{ metricValues[index] }}</text>
+					</view>
+				</view>
+
+				<!-- 输入有问题 -->
+				<view class="card" v-else>
+					<view class="empty-box">
+						<text class="empty-icon" style="color:#C9CFD8">🥫</text>
+						<text class="empty-text">{{ errorText }}</text>
+					</view>
+				</view>
+
+				<!-- 说明 -->
+				<view class="card">
+					<text class="card-title">说明</text>
+					<text class="tip-text">· 到期日 = 生产日期 + 保质期时长，按「到期日当天仍在保质期内」理解，次日才算过期。
+· 天 / 周直接累加天数；月 / 年按日历顺延，月末自动回退（1 月 31 日 + 1 个月 = 2 月 28 日，闰年为 29 日）。
+· 剩余天数按本机今天的日期计算，「临近到期」为剩余不足 20% 或 3 天。
+· 表里标注的保质期通常是未开封、按规定条件贮存（常温 / 冷藏 / 冷冻）下的期限，开封后请以包装说明为准。</text>
+				</view>
+			</view>
+		</scroll-view>
+		<AppMenu />
+	</view>
+</template>
+
+<script setup>
+	import AppMenu from '../../../components/app-menu.uvue'
+	import { SHELF_PRESETS, SHELF_UNITS, ShelfDraft, ShelfPreset, ShelfUnit, dateText, dayNumber, loadShelfDraft,
+		parseDateText, saveShelfDraft, shelfLifeOf, todayParts, weekdayOfDayNumber, weekdayText } from './lib.uts'
+
+	// 选中 / 未选中样式
+	const CHIP_ON = 'background-color:#EAF2FF;border-color:#007AFF'
+	const CHIP_OFF = 'background-color:#F7F8FA;border-color:#E5E5E5'
+	const CHIP_TEXT_ON = 'color:#007AFF'
+	const CHIP_TEXT_OFF = 'color:#5C6673'
+
+	const units: ShelfUnit[] = SHELF_UNITS
+	const presets: ShelfPreset[] = SHELF_PRESETS
+
+	// 生产日期（YYYY-MM-DD）、保质期时长与单位
+	let production = ref('')
+	let productionWeekday = ref('')
+	let valueText = ref('12')
+	let unitCode = ref('month')
+
+	// 结果
+	let hasResult = ref(false)
+	let errorText = ref('')
+	let endText = ref('')
+	let endWeekday = ref('')
+	let statusText = ref('')
+	let statusColor = ref('#1F9D55')
+	let statusBg = ref('#E7F7EE')
+	let remainMonthsText = ref('')
+	let progressText = ref('0%')
+	let usedDays = ref(0)
+	let totalDays = ref(0)
+	let metricLabels = ref<string[]>([])
+	let metricValues = ref<string[]>([])
+
+	function currentDraft(): ShelfDraft {
+		const draft = new ShelfDraft(production.value, valueText.value, unitCode.value)
+		return draft
+	}
+
+	function save() {
+		saveShelfDraft(currentDraft())
+	}
+
+	function updateWeekday() {
+		const parts = parseDateText(production.value)
+		if (parts.length == 3) {
+			productionWeekday.value = weekdayText(weekdayOfDayNumber(dayNumber(parts[0], parts[1], parts[2])))
+		} else {
+			productionWeekday.value = ''
+		}
+	}
+
+	// 时长输入框 → 数字（只认纯数字，空或非法当 0，交给校验提示）
+	function spanValue(): number {
+		const text = valueText.value.trim()
+		if (text == '') {
+			return 0
+		}
+		let value = 0
+		for (let i = 0; i < text.length; i++) {
+			const code = text.charCodeAt(i) ?? 0
+			if (code < 48 || code > 57) {
+				return 0
+			}
+			value = value * 10 + (code - 48)
+		}
+		return value
+	}
+
+	function recalc() {
+		updateWeekday()
+		const parts = parseDateText(production.value)
+		const result = shelfLifeOf(parts, spanValue(), unitCode.value, todayParts())
+		if (!result.valid) {
+			hasResult.value = false
+			errorText.value = result.error
+			return
+		}
+		hasResult.value = true
+		endText.value = result.endText
+		endWeekday.value = result.endWeekday
+		statusText.value = result.statusText
+		remainMonthsText.value = result.remainMonthsText
+		progressText.value = result.progressText
+		usedDays.value = result.usedDays
+		totalDays.value = result.totalDays
+		if (result.status == 'expired') {
+			statusColor.value = '#D93025'
+			statusBg.value = '#FDECEC'
+		} else if (result.status == 'today') {
+			statusColor.value = '#D97706'
+			statusBg.value = '#FEF3E2'
+		} else if (result.status == 'soon') {
+			statusColor.value = '#D97706'
+			statusBg.value = '#FEF3E2'
+		} else {
+			statusColor.value = '#1F9D55'
+			statusBg.value = '#E7F7EE'
+		}
+		metricLabels.value = ['生产日期', '保质期', '总天数', '已过', '剩余']
+		const remainText = result.remainDays < 0
+			? '已过期 ' + (-result.remainDays).toString() + ' 天'
+			: result.remainDays.toString() + ' 天'
+		metricValues.value = [result.productionText, result.spanText, result.totalDays.toString() + ' 天',
+			result.usedDays.toString() + ' 天（' + result.progressText + '）', remainText]
+	}
+
+	const onDateChange = (event: UniPickerChangeEvent) => {
+		production.value = (event.detail.value as string)
+		recalc()
+		save()
+	}
+
+	const onValueInput = (event: UniInputEvent) => {
+		valueText.value = (event.detail.value as string)
+		recalc()
+		save()
+	}
+
+	const onPickUnit = (code: string) => {
+		if (unitCode.value == code) {
+			return
+		}
+		unitCode.value = code
+		recalc()
+		save()
+	}
+
+	const onToday = () => {
+		const today = todayParts()
+		production.value = dateText(today[0], today[1], today[2])
+		recalc()
+		save()
+	}
+
+	// 常用档位：数值与单位一起代入
+	const onPickPreset = (preset: ShelfPreset) => {
+		valueText.value = preset.value.toString()
+		unitCode.value = preset.unit
+		recalc()
+		save()
+	}
+
+	const isPresetActive = (preset: ShelfPreset): boolean => {
+		return preset.unit == unitCode.value && preset.value.toString() == valueText.value.trim()
+	}
+
+	// 恢复上次的输入
+	const draft = loadShelfDraft(todayParts())
+	production.value = draft.production
+	valueText.value = draft.valueText
+	unitCode.value = draft.unit
+	updateWeekday()
+	recalc()
+</script>
+
+<style>
+	.page {
+		flex: 1;
+		background-color: #F8F8F8;
+	}
+
+	.container {
+		padding: 24rpx;
+	}
+
+	.card {
+		background-color: #FFFFFF;
+		border-radius: 16rpx;
+		padding: 24rpx;
+		margin-bottom: 24rpx;
+	}
+
+	.card-head {
+		flex-direction: row;
+		align-items: center;
+		justify-content: space-between;
+	}
+
+	.card-title {
+		font-size: 30rpx;
+		font-weight: bold;
+		color: #1F2933;
+	}
+
+	.head-action {
+		font-size: 24rpx;
+		color: #007AFF;
+	}
+
+	.field-row {
+		flex-direction: row;
+		align-items: center;
+		margin-top: 16rpx;
+	}
+
+	.field-gap {
+		margin-top: 24rpx;
+	}
+
+	.pick-box {
+		height: 72rpx;
+		padding-left: 22rpx;
+		padding-right: 14rpx;
+		border-width: 1rpx;
+		border-style: solid;
+		border-color: #E5E5E5;
+		border-radius: 12rpx;
+		background-color: #F7F8FA;
+		flex-direction: row;
+		align-items: center;
+	}
+
+	.pick-text {
+		font-size: 30rpx;
+		color: #1F2933;
+	}
+
+	.pick-arrow {
+		margin-left: 12rpx;
+		font-size: 22rpx;
+		color: #8A94A6;
+	}
+
+	.pick-note {
+		margin-left: 16rpx;
+		font-size: 24rpx;
+		color: #8A94A6;
+	}
+
+	.field-label {
+		width: 100rpx;
+		font-size: 28rpx;
+		color: #1F2933;
+	}
+
+	.value-input {
+		width: 140rpx;
+		height: 72rpx;
+		padding-left: 18rpx;
+		border-radius: 12rpx;
+		background-color: #F7F8FA;
+		font-size: 30rpx;
+		color: #1F2933;
+		margin-right: 14rpx;
+	}
+
+	.unit-wrap {
+		flex: 1;
+		flex-direction: row;
+	}
+
+	.unit-chip {
+		flex: 1;
+		height: 66rpx;
+		border-radius: 12rpx;
+		border-width: 1rpx;
+		border-style: solid;
+		align-items: center;
+		justify-content: center;
+		margin-right: 10rpx;
+	}
+
+	.unit-text {
+		font-size: 24rpx;
+	}
+
+	.chip-hover {
+		opacity: 0.7;
+	}
+
+	.hint-text {
+		margin-top: 22rpx;
+		font-size: 22rpx;
+		color: #999999;
+	}
+
+	.chip-wrap {
+		flex-direction: row;
+		flex-wrap: wrap;
+		margin-top: 12rpx;
+	}
+
+	.preset-chip {
+		height: 58rpx;
+		padding-left: 20rpx;
+		padding-right: 20rpx;
+		border-radius: 12rpx;
+		border-width: 1rpx;
+		border-style: solid;
+		align-items: center;
+		justify-content: center;
+		margin-right: 12rpx;
+		margin-bottom: 12rpx;
+	}
+
+	.preset-text {
+		font-size: 23rpx;
+	}
+
+	/* 结果 */
+	.result-head {
+		flex-direction: row;
+		align-items: center;
+		justify-content: space-between;
+	}
+
+	.result-left {
+		flex: 1;
+	}
+
+	.result-label {
+		font-size: 23rpx;
+		color: #8A94A6;
+	}
+
+	.result-date {
+		margin-top: 4rpx;
+		font-size: 46rpx;
+		font-weight: bold;
+		color: #1F2933;
+	}
+
+	.result-weekday {
+		margin-top: 2rpx;
+		font-size: 24rpx;
+		color: #8A94A6;
+	}
+
+	.status-box {
+		height: 52rpx;
+		padding-left: 20rpx;
+		padding-right: 20rpx;
+		border-radius: 26rpx;
+		align-items: center;
+		justify-content: center;
+	}
+
+	.status-text {
+		font-size: 24rpx;
+		font-weight: bold;
+	}
+
+	.remain-text {
+		margin-top: 10rpx;
+		font-size: 23rpx;
+		color: #8A94A6;
+	}
+
+	.bar-head {
+		flex-direction: row;
+		align-items: center;
+		justify-content: space-between;
+		margin-top: 24rpx;
+	}
+
+	.bar-label {
+		font-size: 22rpx;
+		color: #8A94A6;
+	}
+
+	.bar-track {
+		margin-top: 10rpx;
+		height: 16rpx;
+		border-radius: 8rpx;
+		background-color: #EEF1F5;
+		overflow: hidden;
+	}
+
+	.bar-fill {
+		height: 16rpx;
+		border-radius: 8rpx;
+	}
+
+	.metric-row {
+		flex-direction: row;
+		align-items: center;
+		justify-content: space-between;
+		padding-top: 16rpx;
+		padding-bottom: 16rpx;
+		border-bottom-width: 1rpx;
+		border-bottom-style: solid;
+		border-bottom-color: #F0F1F3;
+	}
+
+	.metric-label {
+		font-size: 26rpx;
+		color: #8A94A6;
+	}
+
+	.metric-value {
+		font-size: 26rpx;
+		color: #1F2933;
+	}
+
+	.empty-box {
+		align-items: center;
+		padding-top: 30rpx;
+		padding-bottom: 20rpx;
+	}
+
+	.empty-icon {
+		font-size: 56rpx;
+	}
+
+	.empty-text {
+		margin-top: 12rpx;
+		font-size: 25rpx;
+		color: #999999;
+	}
+
+	.tip-text {
+		margin-top: 12rpx;
+		font-size: 22rpx;
+		color: #8A94A6;
+		line-height: 36rpx;
+	}
+</style>
