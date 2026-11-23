@@ -1,0 +1,436 @@
+<template>
+	<view class="page-shell">
+		<scroll-view class="page">
+			<view class="container">
+				<!-- 月历 -->
+				<view class="card">
+					<view class="cal-head">
+						<text class="cal-nav" @click="onPrevMonth">‹</text>
+						<text class="cal-title">{{ monthTitle }}</text>
+						<text class="cal-nav" @click="onNextMonth">›</text>
+					</view>
+					<view class="head-actions">
+						<text class="head-action" @click="onBackToday">回到今天</text>
+					</view>
+
+					<view class="week-row">
+						<text class="week-text" v-for="(name, index) in weekNames" :key="index"
+							:style="index == 0 || index == 6 ? WEEKEND_STYLE : WEEK_STYLE">{{ name }}</text>
+					</view>
+
+					<view class="day-row" v-for="(row, rowIndex) in rows" :key="rowIndex">
+						<view class="day-cell" v-for="(cell, cellIndex) in row" :key="cellIndex"
+							@click="onPickDay(cell)">
+							<view class="day-box" v-if="!cell.blank"
+								:style="cell.isToday ? TODAY_ON : (isSelected(cell) ? SELECTED_ON : CELL_OFF)">
+								<text class="day-emoji" style="color:#1F2933">{{ cell.emoji }}</text>
+								<text class="day-num" :style="cell.isToday ? TODAY_TEXT : (cell.isWeekend ? WEEKEND_NUM : NUM_STYLE)">{{ cell.dayText() }}</text>
+							</view>
+						</view>
+					</view>
+				</view>
+
+				<!-- 选中日详情 -->
+				<view class="card">
+					<view class="detail-head">
+						<text class="detail-emoji" style="color:#1F2933">{{ summaryEmoji }}</text>
+						<view class="detail-main">
+							<text class="detail-phase">{{ summary.phaseName }}</text>
+							<text class="detail-en">{{ summary.phaseEn }}</text>
+						</view>
+					</view>
+					<text class="detail-date">{{ selectedText }}</text>
+					<view class="metric-row" v-for="(label, index) in metricLabels" :key="index">
+						<text class="metric-label">{{ label }}</text>
+						<text class="metric-value">{{ metricValues[index] }}</text>
+					</view>
+				</view>
+
+				<!-- 八种月相 -->
+				<view class="card">
+					<text class="card-title">八种月相</text>
+					<text class="card-note">一个朔望月约 {{ synodicText }} 天，从新月数起每八分之一换一种月相。</text>
+					<view class="legend-row" v-for="(phase, index) in phases" :key="index" @click="onPickPhase(index)">
+						<text class="legend-emoji" style="color:#1F2933">{{ phase.emoji }}</text>
+						<view class="legend-main">
+							<text class="legend-name" :style="isPhaseActive(index) ? LEGEND_ON : LEGEND_OFF">{{ phase.name }}</text>
+							<text class="legend-en">{{ phase.en }}</text>
+						</view>
+						<text class="legend-range">{{ phaseRangeText(index) }}</text>
+					</view>
+				</view>
+
+				<!-- 说明 -->
+				<view class="card">
+					<text class="card-title">说明</text>
+					<text class="tip-text">· 月相按当天 12:00 计算：月龄是距离上次新月的天数（0 ~ {{ synodicText }}），每 1/8 个朔望月换一档月相。
+· 朔 / 望时刻用 Meeus《Astronomical Algorithms》第 49 章的截断公式推算，与天文年历对比误差约 2 分钟，够日历使用。
+· 亮度是月亮被照亮的比例，用月龄的余弦模型估算，满月 ≈ 100%、上下弦 ≈ 50%。
+· 月相图默认按北半球习惯绘制；农历日期、潮汐、月出月落时间需要更完整的星历数据，不在本工具范围内。</text>
+				</view>
+			</view>
+		</scroll-view>
+		<AppMenu />
+	</view>
+</template>
+
+<script setup>
+	import AppMenu from '../../../components/app-menu.uvue'
+	import { MOON_PHASES, MoonDay, MoonDraft, MoonPhase, MoonSummary, SYNODIC_MONTH, dateText, loadMoonDraft,
+		monthGridOf, monthRowsOf, monthTitleOf, phaseIndexOf, saveMoonDraft, shiftMonth, summaryOf, todayParts,
+		weekdayText, weekdayOfDayNumber, dayNumber } from './lib.uts'
+
+	const weekNames: string[] = ['日', '一', '二', '三', '四', '五', '六']
+	const phases: MoonPhase[] = MOON_PHASES
+	const synodicText = (Math.round(SYNODIC_MONTH * 100) / 100).toString()
+
+	const WEEK_STYLE = 'color:#8A94A6'
+	const WEEKEND_STYLE = 'color:#D93025'
+	const NUM_STYLE = 'color:#1F2933'
+	const WEEKEND_NUM = 'color:#D93025'
+	const TODAY_TEXT = 'color:#FFFFFF'
+	const TODAY_ON = 'background-color:#007AFF'
+	const SELECTED_ON = 'background-color:#EAF2FF;border-width:1rpx;border-style:solid;border-color:#007AFF'
+	const CELL_OFF = 'background-color:#FFFFFF'
+	const LEGEND_ON = 'color:#007AFF'
+	const LEGEND_OFF = 'color:#1F2933'
+
+	// 当前浏览的年月
+	let year = ref(0)
+	let month = ref(0)
+	let monthTitle = ref('')
+	let rows = ref<MoonDay[][]>([])
+	// 选中日
+	let selectedYear = ref(0)
+	let selectedMonth = ref(0)
+	let selectedDay = ref(1)
+	let selectedText = ref('')
+	let summary = ref<MoonSummary>(new MoonSummary())
+	let summaryEmoji = ref('')
+	let metricLabels = ref<string[]>([])
+	let metricValues = ref<string[]>([])
+
+	function save() {
+		const draft = new MoonDraft(year.value, month.value)
+		saveMoonDraft(draft)
+	}
+
+	function refreshSummary() {
+		const result = summaryOf(selectedYear.value, selectedMonth.value, selectedDay.value)
+		summary.value = result
+		summaryEmoji.value = result.emoji
+		selectedText.value = dateText(selectedYear.value, selectedMonth.value, selectedDay.value) + ' · ' +
+			weekdayText(weekdayOfDayNumber(dayNumber(selectedYear.value, selectedMonth.value, selectedDay.value)))
+		metricLabels.value = ['月龄', '照明度', '下次新月', '下次满月']
+		metricValues.value = [result.ageText, result.illuminationText, result.nextNewText, result.nextFullText]
+	}
+
+	function rebuild() {
+		monthTitle.value = monthTitleOf(year.value, month.value)
+		rows.value = monthRowsOf(monthGridOf(year.value, month.value, todayParts()))
+		refreshSummary()
+	}
+
+	function isSelected(cell: MoonDay): boolean {
+		return !cell.blank && cell.year == selectedYear.value && cell.month == selectedMonth.value &&
+			cell.day == selectedDay.value
+	}
+
+	const onPrevMonth = () => {
+		const next = shiftMonth(year.value, month.value, -1)
+		year.value = next[0]
+		month.value = next[1]
+		selectedYear.value = year.value
+		selectedMonth.value = month.value
+		selectedDay.value = 1
+		rebuild()
+		save()
+	}
+
+	const onNextMonth = () => {
+		const next = shiftMonth(year.value, month.value, 1)
+		year.value = next[0]
+		month.value = next[1]
+		selectedYear.value = year.value
+		selectedMonth.value = month.value
+		selectedDay.value = 1
+		rebuild()
+		save()
+	}
+
+	const onBackToday = () => {
+		const today = todayParts()
+		year.value = today[0]
+		month.value = today[1]
+		selectedYear.value = today[0]
+		selectedMonth.value = today[1]
+		selectedDay.value = today[2]
+		rebuild()
+		save()
+	}
+
+	const onPickDay = (cell: MoonDay) => {
+		if (cell.blank) {
+			return
+		}
+		selectedYear.value = cell.year
+		selectedMonth.value = cell.month
+		selectedDay.value = cell.day
+		refreshSummary()
+	}
+
+	// 图例里点某个月相，把选中日挪到该月相最典型的一天（新月当天 / 满月附近）
+	const onPickPhase = (index: number) => {
+		const grid = monthGridOf(year.value, month.value, todayParts())
+		let bestDay = 0
+		let bestDiff = 10000
+		const target = index * SYNODIC_MONTH / 8
+		for (let i = 0; i < grid.length; i++) {
+			const cell = grid[i]
+			if (cell.blank || cell.phaseIndex != index) {
+				continue
+			}
+			// 取距离该月相中点最近的一天
+			let diff = cell.age - target
+			if (diff < -SYNODIC_MONTH / 2) {
+				diff = diff + SYNODIC_MONTH
+			}
+			if (diff < 0) {
+				diff = -diff
+			}
+			if (diff < bestDiff) {
+				bestDiff = diff
+				bestDay = cell.day
+			}
+		}
+		if (bestDay > 0) {
+			selectedYear.value = year.value
+			selectedMonth.value = month.value
+			selectedDay.value = bestDay
+			refreshSummary()
+		} else {
+			uni.showToast({ title: '这个月的月相里没有「' + MOON_PHASES[index].name + '」', icon: 'none' })
+		}
+	}
+
+	const isPhaseActive = (index: number): boolean => {
+		return summary.value.phaseIndex == index
+	}
+
+	// 该月相覆盖的月龄区间，如「0.0 ~ 3.7 天」
+	const phaseRangeText = (index: number): string => {
+		const unit = SYNODIC_MONTH / 8
+		const start = Math.round((index * unit) * 10) / 10
+		const end = Math.round(((index + 1) * unit) * 10) / 10
+		return start.toFixed(1) + ' ~ ' + end.toFixed(1) + ' 天'
+	}
+
+	// 恢复上次浏览的月份
+	const draft = loadMoonDraft(todayParts())
+	year.value = draft.year
+	month.value = draft.month
+	const today = todayParts()
+	if (today[0] == draft.year && today[1] == draft.month) {
+		selectedYear.value = today[0]
+		selectedMonth.value = today[1]
+		selectedDay.value = today[2]
+	} else {
+		selectedYear.value = draft.year
+		selectedMonth.value = draft.month
+		selectedDay.value = 1
+	}
+	rebuild()
+</script>
+
+<style>
+	.page {
+		flex: 1;
+		background-color: #F8F8F8;
+	}
+
+	.container {
+		padding: 24rpx;
+	}
+
+	.card {
+		background-color: #FFFFFF;
+		border-radius: 16rpx;
+		padding: 24rpx;
+		margin-bottom: 24rpx;
+	}
+
+	.card-title {
+		font-size: 30rpx;
+		font-weight: bold;
+		color: #1F2933;
+	}
+
+	.card-note {
+		margin-top: 8rpx;
+		font-size: 22rpx;
+		color: #8A94A6;
+		line-height: 32rpx;
+	}
+
+	.cal-head {
+		flex-direction: row;
+		align-items: center;
+		justify-content: space-between;
+	}
+
+	.cal-nav {
+		width: 72rpx;
+		font-size: 44rpx;
+		color: #007AFF;
+		text-align: center;
+	}
+
+	.cal-title {
+		font-size: 32rpx;
+		font-weight: bold;
+		color: #1F2933;
+	}
+
+	.head-actions {
+		flex-direction: row;
+		justify-content: flex-end;
+		margin-top: 4rpx;
+	}
+
+	.head-action {
+		font-size: 24rpx;
+		color: #007AFF;
+	}
+
+	.week-row {
+		flex-direction: row;
+		margin-top: 16rpx;
+		padding-bottom: 8rpx;
+		border-bottom-width: 1rpx;
+		border-bottom-style: solid;
+		border-bottom-color: #F0F1F3;
+	}
+
+	.week-text {
+		flex: 1;
+		font-size: 24rpx;
+		text-align: center;
+	}
+
+	.day-row {
+		flex-direction: row;
+		margin-top: 6rpx;
+	}
+
+	.day-cell {
+		flex: 1;
+		padding: 3rpx;
+	}
+
+	.day-box {
+		height: 96rpx;
+		border-radius: 12rpx;
+		align-items: center;
+		justify-content: center;
+	}
+
+	.day-emoji {
+		font-size: 30rpx;
+	}
+
+	.day-num {
+		margin-top: 2rpx;
+		font-size: 22rpx;
+	}
+
+	/* 选中日详情 */
+	.detail-head {
+		flex-direction: row;
+		align-items: center;
+	}
+
+	.detail-emoji {
+		font-size: 64rpx;
+	}
+
+	.detail-main {
+		margin-left: 20rpx;
+	}
+
+	.detail-phase {
+		font-size: 38rpx;
+		font-weight: bold;
+		color: #1F2933;
+	}
+
+	.detail-en {
+		margin-top: 2rpx;
+		font-size: 22rpx;
+		color: #8A94A6;
+	}
+
+	.detail-date {
+		margin-top: 12rpx;
+		font-size: 24rpx;
+		color: #5C6673;
+	}
+
+	.metric-row {
+		flex-direction: row;
+		align-items: center;
+		justify-content: space-between;
+		margin-top: 16rpx;
+		padding-top: 16rpx;
+		border-top-width: 1rpx;
+		border-top-style: solid;
+		border-top-color: #F0F1F3;
+	}
+
+	.metric-label {
+		font-size: 26rpx;
+		color: #8A94A6;
+	}
+
+	.metric-value {
+		font-size: 26rpx;
+		color: #1F2933;
+	}
+
+	/* 图例 */
+	.legend-row {
+		flex-direction: row;
+		align-items: center;
+		margin-top: 18rpx;
+	}
+
+	.legend-emoji {
+		width: 56rpx;
+		font-size: 34rpx;
+	}
+
+	.legend-main {
+		flex: 1;
+	}
+
+	.legend-name {
+		font-size: 26rpx;
+	}
+
+	.legend-en {
+		margin-top: 2rpx;
+		font-size: 20rpx;
+		color: #A0A8B4;
+	}
+
+	.legend-range {
+		font-size: 22rpx;
+		color: #8A94A6;
+	}
+
+	.tip-text {
+		margin-top: 12rpx;
+		font-size: 22rpx;
+		color: #8A94A6;
+		line-height: 36rpx;
+	}
+</style>

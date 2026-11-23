@@ -35,6 +35,7 @@
 - 计时器（毫秒精度 00:00:00.000，开始 / 暂停 / 继续 / 结束，可不停表「记一笔」，历史记录带平均·最快·最慢统计）
 - 保质期计算器（生产日期 + 保质期时长（天 / 周 / 月 / 年）推算到期日与剩余 / 已过天数，日历顺延会自动回退月末；给到期进度条与新鲜 / 临近到期 / 已过期状态，常用档位一键代入，记住上次输入）
 - 亲戚关系（逐步点选爸爸 / 妈妈 / 老公 / 老婆 / 儿子 / 女儿 / 哥哥 / 弟弟 / 姐姐 / 妹妹 共 4 层，查该关系的称谓与对方反过来怎么称呼我；另可按称谓反查关系链并一键回填。称谓数据由开源库 mumuy/relationship 批量生成内置，离线可用）
+- 月相日历（按月看 8 种月相：新月 / 峨眉月 / 上弦月 / 盈凸月 / 满月 / 亏凸月 / 下弦月 / 残月，月历格带月相 emoji、今天高亮，点某天看月龄 / 照明度 / 下次朔望时刻；朔望用 Meeus 第 49 章公式推算，误差约 2 分钟，记住上次浏览的月份）
 - 二维码生成（纯本地字节模式编码，四档纠错与自动掩码；内置网址 / 邮箱 / WIFI 示例）
 
 ## 项目结构
@@ -78,7 +79,8 @@
 │       ├── qrcode            # 二维码生成（lib.uts：字节模式编码 / Reed-Solomon / 掩码优化）
 │       ├── timer             # 计时器（lib.uts：毫秒格式化 / 历史记录与统计）
 │       ├── shelf-life        # 保质期计算器（lib.uts：日序号日期运算 / 日历顺延 / 到期进度与状态）
-│       └── relationship      # 亲戚关系（lib.uts + rel-data.uts：关系链 ⇄ 称谓查表，数据由 mumuy/relationship 生成）
+│       ├── relationship      # 亲戚关系（lib.uts + rel-data.uts：关系链 ⇄ 称谓查表，数据由 mumuy/relationship 生成）
+│       └── moon-phase        # 月相日历（lib.uts：Meeus 朔望公式 / 月龄与照明度 / 月历网格）
 ├── common              # 公共模块（format.uts：数字 / 金额格式化）
 ├── components          # 公共组件（app-menu.uvue：工具页底部菜单，复制 tabBar 四项）
 ├── scripts            # justfile 配套脚本（路径转换 to-posix / to-win / 图标生成 gen-pin-icons.py / 转盘音效生成 gen-wheel-audio.py / HBuilderX 定位与就绪 / 安装 apk·ipa / 项目自检）

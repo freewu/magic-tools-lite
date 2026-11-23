@@ -197,6 +197,12 @@
 			"style": {
 				"navigationBarTitleText": "亲戚关系"
 			}
+		},
+		{
+			"path": "pages/app/moon-phase/moon-phase",
+			"style": {
+				"navigationBarTitleText": "月相日历"
+			}
 		}
 	],
 	"globalStyle": {
