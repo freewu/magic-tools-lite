@@ -1,0 +1,103 @@
+// 摩斯码播放：点（dot）与划（dash）两段短音，用定时器按 ITU 时序排队播放。
+//
+// 音频文件由 scripts/gen-morse-audio.py 生成（wav，各平台都能直接播）：
+// 点 60ms、划 180ms、620Hz，对应 20 WPM。
+// 播放失败（平台不支持 / 文件缺失 / 静音模式）一律静默忽略，不影响编解码。
+
+import { MorseTone } from './lib.uts'
+
+const DOT_SRC = '/static/audio/morse-dot.wav'
+const DAH_SRC = '/static/audio/morse-dah.wav'
+
+let dotAudio: InnerAudioContext | null = null
+let dahAudio: InnerAudioContext | null = null
+let audioReady = false
+// 已排队的定时器，停止时统一清掉
+let timers: number[] = []
+
+function createPlayer(src: string): InnerAudioContext | null {
+	try {
+		const player = uni.createInnerAudioContext()
+		player.src = src
+		player.volume = 0.9
+		return player
+	} catch (e) {
+		return null
+	}
+}
+
+// 首次播放前把两个播放器建好
+export function prepareMorseAudio() {
+	if (audioReady) {
+		return
+	}
+	audioReady = true
+	dotAudio = createPlayer(DOT_SRC)
+	dahAudio = createPlayer(DAH_SRC)
+}
+
+// 停掉所有排队中的音
+export function stopMorseAudio() {
+	for (let i = 0; i < timers.length; i++) {
+		try {
+			clearTimeout(timers[i])
+		} catch (e) {
+			// 忽略
+		}
+	}
+	timers = []
+	try {
+		if (dotAudio != null) {
+			dotAudio.stop()
+		}
+		if (dahAudio != null) {
+			dahAudio.stop()
+		}
+	} catch (e) {
+		// 忽略
+	}
+}
+
+// 一次播放的情况：排入的音数与预计结束时间
+export class MorsePlayback {
+	// 实际排入的音数（超过上限的部分被截断）
+	count: number = 0
+	// 总音数
+	total: number = 0
+	// 预计结束时间（毫秒，从开始播放算）
+	endMs: number = 0
+}
+
+// 按起始时间把音排进定时器；超过 limitMs 的部分直接丢弃
+export function playMorseTones(tones: MorseTone[], limitMs: number): MorsePlayback {
+	const playback = new MorsePlayback()
+	playback.total = tones.length
+	prepareMorseAudio()
+	for (let i = 0; i < tones.length; i++) {
+		const tone = tones[i]
+		if (tone.startMs > limitMs) {
+			break
+		}
+		const isDah = tone.isDah
+		const startMs = tone.startMs
+		const id = setTimeout(() => {
+			const player = isDah ? dahAudio : dotAudio
+			if (player == null) {
+				return
+			}
+			try {
+				player.stop()
+				player.play()
+			} catch (e) {
+				// 忽略
+			}
+		}, startMs)
+		timers.push(id)
+		playback.count += 1
+		const end = startMs + tone.durationMs
+		if (end > playback.endMs) {
+			playback.endMs = end
+		}
+	}
+	return playback
+}

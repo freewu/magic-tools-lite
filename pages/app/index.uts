@@ -17,6 +17,7 @@ export const appList: AppItem[] = [
 	{ name: '模糊昵称', icon: '✨', path: 'fuzzy-nickname/fuzzy-nickname', query: '' },
 	{ name: '个人所得税', icon: '🧾', path: 'income-tax/income-tax', query: '' },
 	{ name: '房贷计算器', icon: '🏠', path: 'mortgage/mortgage', query: '' },
+	{ name: '摩斯码', icon: '📡', path: 'morse/morse', query: '' },
 	{ name: '复利计算器', icon: '📈', path: 'compound-interest/compound-interest', query: '' },
 	{ name: '日期天干地支', icon: '🀄', path: 'ganzhi/ganzhi', query: '' },
 	{ name: '安全期计算', icon: '📅', path: 'safe-period/safe-period', query: '' },

@@ -1,0 +1,453 @@
+<template>
+	<view class="page-shell">
+		<scroll-view class="page">
+			<view class="container">
+				<!-- 输入 -->
+				<view class="card">
+					<view class="card-head">
+						<text class="card-title">输入</text>
+						<text class="head-action" @click="onClear">清空</text>
+					</view>
+
+					<view class="seg-row">
+						<view class="seg" :style="mode == MODE_ENCODE ? SEG_ON : SEG_OFF" @click="onPickMode(MODE_ENCODE)">
+							<text class="seg-text" :style="mode == MODE_ENCODE ? SEG_TEXT_ON : SEG_TEXT_OFF">文字 → 摩斯</text>
+						</view>
+						<view class="seg" :style="mode == MODE_DECODE ? SEG_ON : SEG_OFF" @click="onPickMode(MODE_DECODE)">
+							<text class="seg-text" :style="mode == MODE_DECODE ? SEG_TEXT_ON : SEG_TEXT_OFF">摩斯 → 文字</text>
+						</view>
+					</view>
+
+					<textarea class="input-area" auto-height="false" maxlength="-1" :value="inputText"
+						:placeholder="inputPlaceholder" @input="onInput" />
+
+					<view class="btn-row">
+						<view class="btn" hover-class="btn-hover" @click="onCopy">
+							<text class="btn-text" style="color:#007AFF">复制结果</text>
+						</view>
+						<view class="btn" hover-class="btn-hover" @click="onTogglePlay">
+							<text class="btn-text" :style="mode == MODE_DECODE || outputText != '' ? 'color:#007AFF' : 'color:#C0C6CF'">{{ playing ? '停止' : '播放' }}</text>
+						</view>
+						<view class="btn" hover-class="btn-hover" @click="onSwap">
+							<text class="btn-text" style="color:#007AFF">反向</text>
+						</view>
+					</view>
+					<text class="hint-text">「反向」把结果填回输入框并切换编码 / 解码方向。播放按 20 WPM（1 个单位 = 60ms）。</text>
+				</view>
+
+				<!-- 结果 -->
+				<view class="card" v-if="outputText != ''">
+					<text class="result-label">{{ mode == MODE_ENCODE ? '摩斯码' : '解出的文字' }}</text>
+					<view class="output-box">
+						<text class="output-text" selectable="true">{{ outputText }}</text>
+					</view>
+					<text class="stat-text">{{ statsText }}</text>
+					<text class="warn-text" v-if="warnText != ''">{{ warnText }}</text>
+				</view>
+				<view class="card" v-else>
+					<view class="empty-box">
+						<text class="empty-icon" style="color:#C9CFD8">📡</text>
+						<text class="empty-text">{{ emptyHint }}</text>
+					</view>
+					<!-- 全是码表不支持的字符时，也把原因显示出来 -->
+					<text class="warn-text" v-if="warnText != ''">{{ warnText }}</text>
+				</view>
+
+				<!-- 速查表 -->
+				<view class="card">
+					<text class="card-title">速查表（点按追加）</text>
+					<text class="sub-label">字母</text>
+					<view class="grid">
+						<view class="grid-item" v-for="(row, ri) in letterRows" :key="ri" hover-class="grid-hover"
+							@click="onPickRow(row)">
+							<text class="grid-char">{{ row.char }}</text>
+							<text class="grid-code">{{ row.code }}</text>
+						</view>
+					</view>
+					<text class="sub-label">数字</text>
+					<view class="grid">
+						<view class="grid-item" v-for="(row, ri) in digitRows" :key="ri" hover-class="grid-hover"
+							@click="onPickRow(row)">
+							<text class="grid-char">{{ row.char }}</text>
+							<text class="grid-code">{{ row.code }}</text>
+						</view>
+					</view>
+					<text class="sub-label">标点</text>
+					<view class="grid">
+						<view class="grid-item" v-for="(row, ri) in punctRows" :key="ri" hover-class="grid-hover"
+							@click="onPickRow(row)">
+							<text class="grid-char">{{ row.char }}</text>
+							<text class="grid-code">{{ row.code }}</text>
+						</view>
+					</view>
+					<text class="hint-text">码表为 ITU 标准：点 = 1 个单位、划 = 3 个单位，字符内间隔 1、字符间 3、词间 7 个单位。不支持中文、日文等非拉丁字符，需要时请先转写成拼音或英文。</text>
+				</view>
+			</view>
+		</scroll-view>
+		<AppMenu />
+	</view>
+</template>
+
+<script setup>
+	import AppMenu from '../../../components/app-menu.uvue'
+	import { MORSE_GROUP_DIGIT, MORSE_GROUP_LETTER, MORSE_GROUP_PUNCT, MORSE_MAX_PLAY_MS, MORSE_MODE_DECODE,
+		MORSE_MODE_ENCODE, MorseTone, MorseRow, buildRows, buildTones, decodeMorse, encodeText, loadMorseDraft,
+		saveMorseDraft } from './lib.uts'
+	import { MorsePlayback, playMorseTones, stopMorseAudio } from './audio.uts'
+
+	const MODE_ENCODE = MORSE_MODE_ENCODE
+	const MODE_DECODE = MORSE_MODE_DECODE
+
+	// 选中 / 未选中的内联样式（chip 与分段按钮共用蓝色主题）
+	const SEG_ON = 'background-color:#EAF2FF;border-color:#007AFF'
+	const SEG_OFF = 'background-color:#F7F8FA;border-color:#E5E5E5'
+	const SEG_TEXT_ON = 'color:#007AFF'
+	const SEG_TEXT_OFF = 'color:#666666'
+
+	const letterRows: MorseRow[] = buildRows(MORSE_GROUP_LETTER)
+	const digitRows: MorseRow[] = buildRows(MORSE_GROUP_DIGIT)
+	const punctRows: MorseRow[] = buildRows(MORSE_GROUP_PUNCT)
+
+	let mode = ref(MODE_ENCODE)
+	let inputText = ref('')
+	let outputText = ref('')
+	let statsText = ref('')
+	let warnText = ref('')
+	let inputPlaceholder = ref('')
+	let emptyHint = ref('')
+	let playing = ref(false)
+
+	// 播放用的音序列（编码时是结果，解码时是输入）
+	let tones: MorseTone[] = []
+	let playTimer = 0
+
+	function currentDraft() {
+		return { mode: mode.value, text: inputText.value }
+	}
+
+	function updateTexts() {
+		if (mode.value == MODE_ENCODE) {
+			inputPlaceholder.value = '输入英文或数字，例如 HELLO WORLD'
+			emptyHint.value = '输入文字后自动转成摩斯码'
+		} else {
+			inputPlaceholder.value = '输入摩斯码，例如 .... . .-.. .-.. --- / .-- --- .-. .-.. -..'
+			emptyHint.value = '输入摩斯码后自动解出文字'
+		}
+	}
+
+	function stopPlay() {
+		stopMorseAudio()
+		playing.value = false
+		if (playTimer != 0) {
+			clearTimeout(playTimer)
+			playTimer = 0
+		}
+	}
+
+	function recalc() {
+		const text = inputText.value
+		if (text.trim() == '') {
+			outputText.value = ''
+			statsText.value = ''
+			warnText.value = ''
+			tones = []
+			stopPlay()
+			return
+		}
+		if (mode.value == MODE_ENCODE) {
+			const result = encodeText(text)
+			outputText.value = result.morse
+			statsText.value = result.stats.summaryText()
+			warnText.value = result.unsupported == '' ? '' : '码表里没有这些字符，已跳过：' + result.unsupported
+			tones = buildTones(result.morse)
+		} else {
+			const result = decodeMorse(text)
+			outputText.value = result.text
+			statsText.value = result.stats.summaryText()
+			warnText.value = result.unknown == '' ? '' : '这些码无法识别，已跳过：' + result.unknown
+			tones = buildTones(text)
+		}
+	}
+
+	function onInput(event: UniTextareaEvent) {
+		inputText.value = event.detail.value
+		stopPlay()
+		saveMorseDraft(currentDraft())
+		recalc()
+	}
+
+	function onPickMode(next: string) {
+		if (mode.value == next) {
+			return
+		}
+		mode.value = next
+		stopPlay()
+		updateTexts()
+		saveMorseDraft(currentDraft())
+		recalc()
+	}
+
+	function onClear() {
+		inputText.value = ''
+		stopPlay()
+		saveMorseDraft(currentDraft())
+		recalc()
+	}
+
+	// 反向：把结果搬回输入框并切换方向
+	function onSwap() {
+		if (outputText.value == '') {
+			uni.showToast({ title: '还没有结果', icon: 'none' })
+			return
+		}
+		const moved = outputText.value
+		mode.value = mode.value == MODE_ENCODE ? MODE_DECODE : MODE_ENCODE
+		inputText.value = moved
+		stopPlay()
+		updateTexts()
+		saveMorseDraft(currentDraft())
+		recalc()
+	}
+
+	function onCopy() {
+		if (outputText.value == '') {
+			uni.showToast({ title: '还没有结果', icon: 'none' })
+			return
+		}
+		uni.setClipboardData({
+			data: outputText.value,
+			success: () => {
+				uni.showToast({ title: '已复制', icon: 'none' })
+			}
+		})
+	}
+
+	// 播放 / 停止；过长时只播开头一段
+	function onTogglePlay() {
+		if (playing.value) {
+			stopPlay()
+			return
+		}
+		if (tones.length == 0) {
+			uni.showToast({ title: '没有可以播放的码', icon: 'none' })
+			return
+		}
+		const playback: MorsePlayback = playMorseTones(tones, MORSE_MAX_PLAY_MS)
+		if (playback.count == 0) {
+			return
+		}
+		playing.value = true
+		if (playback.count < playback.total) {
+			uni.showToast({ title: '内容较长，只播放前 20 秒', icon: 'none' })
+		}
+		playTimer = setTimeout(() => {
+			playing.value = false
+			playTimer = 0
+		}, playback.endMs + 300)
+	}
+
+	// 点速查表：编码模式追加字符，解码模式追加码
+	function onPickRow(row: MorseRow) {
+		if (mode.value == MODE_ENCODE) {
+			inputText.value += row.char
+		} else {
+			const current = inputText.value
+			if (current != '' && current.substring(current.length - 1, current.length) != ' ') {
+				inputText.value += ' '
+			}
+			inputText.value += row.code + ' '
+		}
+		stopPlay()
+		saveMorseDraft(currentDraft())
+		recalc()
+	}
+
+	// 恢复上次的模式与输入
+	const draft = loadMorseDraft()
+	mode.value = draft.mode
+	inputText.value = draft.text
+	updateTexts()
+	recalc()
+</script>
+
+<style>
+	.page {
+		flex: 1;
+		background-color: #F8F8F8;
+	}
+
+	.container {
+		padding: 24rpx;
+	}
+
+	.card {
+		background-color: #FFFFFF;
+		border-radius: 16rpx;
+		padding: 24rpx;
+		margin-bottom: 24rpx;
+	}
+
+	.card-head {
+		flex-direction: row;
+		align-items: center;
+		justify-content: space-between;
+	}
+
+	.card-title {
+		font-size: 30rpx;
+		font-weight: bold;
+		color: #1F2933;
+	}
+
+	.head-action {
+		font-size: 24rpx;
+		color: #007AFF;
+	}
+
+	.seg-row {
+		flex-direction: row;
+		margin-top: 16rpx;
+	}
+
+	.seg {
+		flex: 1;
+		height: 70rpx;
+		border-width: 1rpx;
+		border-style: solid;
+		border-radius: 12rpx;
+		align-items: center;
+		justify-content: center;
+		margin-right: 12rpx;
+	}
+
+	.seg-text {
+		font-size: 26rpx;
+	}
+
+	.input-area {
+		margin-top: 16rpx;
+		height: 200rpx;
+		background-color: #F7F8FA;
+		border-radius: 12rpx;
+		padding: 16rpx;
+		font-size: 28rpx;
+		color: #1F2933;
+	}
+
+	.btn-row {
+		flex-direction: row;
+		margin-top: 16rpx;
+	}
+
+	.btn {
+		flex: 1;
+		height: 74rpx;
+		border-radius: 12rpx;
+		border-width: 1rpx;
+		border-style: solid;
+		border-color: #E5E5E5;
+		align-items: center;
+		justify-content: center;
+		margin-right: 12rpx;
+	}
+
+	.btn-hover {
+		opacity: 0.7;
+	}
+
+	.btn-text {
+		font-size: 26rpx;
+	}
+
+	.hint-text {
+		margin-top: 14rpx;
+		font-size: 22rpx;
+		color: #999999;
+		line-height: 32rpx;
+	}
+
+	.result-label {
+		font-size: 24rpx;
+		color: #8A94A6;
+	}
+
+	.output-box {
+		margin-top: 10rpx;
+		background-color: #F7F8FA;
+		border-radius: 12rpx;
+		padding: 18rpx;
+	}
+
+	.output-text {
+		font-size: 30rpx;
+		color: #007AFF;
+		line-height: 44rpx;
+	}
+
+	.stat-text {
+		margin-top: 12rpx;
+		font-size: 22rpx;
+		color: #8A94A6;
+	}
+
+	.warn-text {
+		margin-top: 8rpx;
+		font-size: 22rpx;
+		color: #E54D42;
+		line-height: 32rpx;
+	}
+
+	.sub-label {
+		margin-top: 18rpx;
+		font-size: 24rpx;
+		color: #8A94A6;
+	}
+
+	.grid {
+		flex-direction: row;
+		flex-wrap: wrap;
+		margin-top: 8rpx;
+	}
+
+	.grid-item {
+		width: 120rpx;
+		height: 72rpx;
+		border-radius: 10rpx;
+		background-color: #F7F8FA;
+		align-items: center;
+		justify-content: center;
+		margin-right: 12rpx;
+		margin-bottom: 12rpx;
+	}
+
+	.grid-hover {
+		opacity: 0.7;
+	}
+
+	.grid-char {
+		font-size: 26rpx;
+		font-weight: bold;
+		color: #1F2933;
+	}
+
+	.grid-code {
+		font-size: 20rpx;
+		color: #8A94A6;
+	}
+
+	.empty-box {
+		align-items: center;
+		padding-top: 30rpx;
+		padding-bottom: 30rpx;
+	}
+
+	.empty-icon {
+		font-size: 56rpx;
+	}
+
+	.empty-text {
+		margin-top: 12rpx;
+		font-size: 26rpx;
+		color: #999999;
+	}
+</style>

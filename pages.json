@@ -73,6 +73,12 @@
 			}
 		},
 		{
+			"path": "pages/app/morse/morse",
+			"style": {
+				"navigationBarTitleText": "摩斯码"
+			}
+		},
+		{
 			"path": "pages/app/compound-interest/compound-interest",
 			"style": {
 				"navigationBarTitleText": "复利计算器"

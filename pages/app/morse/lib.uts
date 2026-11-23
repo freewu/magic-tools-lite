@@ -1,0 +1,422 @@
+// 摩斯码编码 / 解码，纯逻辑，不依赖界面。
+//
+// 采用国际电信联盟（ITU）标准码表：字母 A–Z、数字 0–9 与常用标点。
+// 时序遵循 ITU-R M.1677：点 = 1 个单位、划 = 3 个单位、字符内间隔 = 1 个单位、
+// 字符间间隔 = 3 个单位、词间间隔 = 7 个单位；20 WPM 时 1 个单位 = 60ms。
+//
+// 文字 → 摩斯：字母之间用空格，单词之间用「 / 」（也接受换行 / 逗号等当分隔）。
+// 摩斯 → 文字：空格分字符、「/」「|」或连续空格分单词，容忍 · 与 – — − 等异体符号。
+
+// 1 个单位的时长（毫秒）：20 WPM
+export const MORSE_UNIT_MS = 60
+// 播放上限（毫秒）：内容太长时只播开头，避免排一堆定时器
+export const MORSE_MAX_PLAY_MS = 20000
+
+// 码表分组，速查表按组展示
+export const MORSE_GROUP_LETTER = 'letter'
+export const MORSE_GROUP_DIGIT = 'digit'
+export const MORSE_GROUP_PUNCT = 'punct'
+
+// 一个字符与它的码
+export class MorseEntry {
+	char: string = ''
+	code: string = ''
+	group: string = MORSE_GROUP_LETTER
+
+	constructor(char: string, code: string, group: string) {
+		this.char = char
+		this.code = code
+		this.group = group
+	}
+}
+
+// ITU 标准码表
+export const MORSE_TABLE: MorseEntry[] = [
+	new MorseEntry('A', '.-', MORSE_GROUP_LETTER),
+	new MorseEntry('B', '-...', MORSE_GROUP_LETTER),
+	new MorseEntry('C', '-.-.', MORSE_GROUP_LETTER),
+	new MorseEntry('D', '-..', MORSE_GROUP_LETTER),
+	new MorseEntry('E', '.', MORSE_GROUP_LETTER),
+	new MorseEntry('F', '..-.', MORSE_GROUP_LETTER),
+	new MorseEntry('G', '--.', MORSE_GROUP_LETTER),
+	new MorseEntry('H', '....', MORSE_GROUP_LETTER),
+	new MorseEntry('I', '..', MORSE_GROUP_LETTER),
+	new MorseEntry('J', '.---', MORSE_GROUP_LETTER),
+	new MorseEntry('K', '-.-', MORSE_GROUP_LETTER),
+	new MorseEntry('L', '.-..', MORSE_GROUP_LETTER),
+	new MorseEntry('M', '--', MORSE_GROUP_LETTER),
+	new MorseEntry('N', '-.', MORSE_GROUP_LETTER),
+	new MorseEntry('O', '---', MORSE_GROUP_LETTER),
+	new MorseEntry('P', '.--.', MORSE_GROUP_LETTER),
+	new MorseEntry('Q', '--.-', MORSE_GROUP_LETTER),
+	new MorseEntry('R', '.-.', MORSE_GROUP_LETTER),
+	new MorseEntry('S', '...', MORSE_GROUP_LETTER),
+	new MorseEntry('T', '-', MORSE_GROUP_LETTER),
+	new MorseEntry('U', '..-', MORSE_GROUP_LETTER),
+	new MorseEntry('V', '...-', MORSE_GROUP_LETTER),
+	new MorseEntry('W', '.--', MORSE_GROUP_LETTER),
+	new MorseEntry('X', '-..-', MORSE_GROUP_LETTER),
+	new MorseEntry('Y', '-.--', MORSE_GROUP_LETTER),
+	new MorseEntry('Z', '--..', MORSE_GROUP_LETTER),
+	new MorseEntry('0', '-----', MORSE_GROUP_DIGIT),
+	new MorseEntry('1', '.----', MORSE_GROUP_DIGIT),
+	new MorseEntry('2', '..---', MORSE_GROUP_DIGIT),
+	new MorseEntry('3', '...--', MORSE_GROUP_DIGIT),
+	new MorseEntry('4', '....-', MORSE_GROUP_DIGIT),
+	new MorseEntry('5', '.....', MORSE_GROUP_DIGIT),
+	new MorseEntry('6', '-....', MORSE_GROUP_DIGIT),
+	new MorseEntry('7', '--...', MORSE_GROUP_DIGIT),
+	new MorseEntry('8', '---..', MORSE_GROUP_DIGIT),
+	new MorseEntry('9', '----.', MORSE_GROUP_DIGIT),
+	new MorseEntry('.', '.-.-.-', MORSE_GROUP_PUNCT),
+	new MorseEntry(',', '--..--', MORSE_GROUP_PUNCT),
+	new MorseEntry('?', '..--..', MORSE_GROUP_PUNCT),
+	new MorseEntry("'", '.----.', MORSE_GROUP_PUNCT),
+	new MorseEntry('!', '-.-.--', MORSE_GROUP_PUNCT),
+	new MorseEntry('/', '-..-.', MORSE_GROUP_PUNCT),
+	new MorseEntry('(', '-.--.', MORSE_GROUP_PUNCT),
+	new MorseEntry(')', '-.--.-', MORSE_GROUP_PUNCT),
+	new MorseEntry('&', '.-...', MORSE_GROUP_PUNCT),
+	new MorseEntry(':', '---...', MORSE_GROUP_PUNCT),
+	new MorseEntry(';', '-.-.-.', MORSE_GROUP_PUNCT),
+	new MorseEntry('=', '-...-', MORSE_GROUP_PUNCT),
+	new MorseEntry('+', '.-.-.', MORSE_GROUP_PUNCT),
+	new MorseEntry('-', '-....-', MORSE_GROUP_PUNCT),
+	new MorseEntry('_', '..--.-', MORSE_GROUP_PUNCT),
+	new MorseEntry('"', '.-..-.', MORSE_GROUP_PUNCT),
+	new MorseEntry('$', '...-..-', MORSE_GROUP_PUNCT),
+	new MorseEntry('@', '.--.-.', MORSE_GROUP_PUNCT)
+]
+
+// 字符 → 码；码表里没有时返回空字符串
+export function morseOf(char: string): string {
+	const upper = char.toUpperCase()
+	for (let i = 0; i < MORSE_TABLE.length; i++) {
+		if (MORSE_TABLE[i].char == upper) {
+			return MORSE_TABLE[i].code
+		}
+	}
+	return ''
+}
+
+// 码 → 字符；无法识别时返回空字符串
+export function charOf(code: string): string {
+	for (let i = 0; i < MORSE_TABLE.length; i++) {
+		if (MORSE_TABLE[i].code == code) {
+			return MORSE_TABLE[i].char
+		}
+	}
+	return ''
+}
+
+// 按分组取码表（速查表用）
+export function entriesOfGroup(group: string): MorseEntry[] {
+	const out: MorseEntry[] = []
+	for (let i = 0; i < MORSE_TABLE.length; i++) {
+		if (MORSE_TABLE[i].group == group) {
+			out.push(MORSE_TABLE[i])
+		}
+	}
+	return out
+}
+
+// 摩斯的计量结果：字符数、点划数、总单位数与时长
+export class MorseStats {
+	charCount: number = 0
+	elementCount: number = 0
+	unitCount: number = 0
+
+	// 预计发送时长（秒）
+	durationSeconds(): number {
+		return this.unitCount * MORSE_UNIT_MS / 1000
+	}
+
+	// 「12 个字符 · 40 点划 · 约 9.4 秒」
+	summaryText(): string {
+		return this.charCount.toString() + ' 个字符 · ' + this.elementCount.toString() + ' 点划 · 约 ' +
+			this.durationSeconds().toFixed(1) + ' 秒'
+	}
+}
+
+// 按 ITU 时序统计一段摩斯码：空格分字符、/ 分单词
+export function measureMorse(morse: string): MorseStats {
+	const stats = new MorseStats()
+	let charActive = false
+	let elementsInChar = 0
+	let wordBreakPending = false
+	// 末尾补一个分隔符，收尾最后一段
+	for (let i = 0; i <= morse.length; i++) {
+		const c = i < morse.length ? morse.substring(i, i + 1) : ' '
+		if (c == ' ' || c == '/' || c == '\n' || c == '\t') {
+			if (charActive) {
+				charActive = false
+				elementsInChar = 0
+			}
+			if (c == '/' || c == '\n') {
+				wordBreakPending = true
+			}
+			continue
+		}
+		if (!charActive) {
+			charActive = true
+			elementsInChar = 0
+			// 字符之间 3 个单位，跨词 7 个单位
+			if (stats.charCount > 0) {
+				stats.unitCount += wordBreakPending ? 7 : 3
+			}
+			wordBreakPending = false
+			stats.charCount += 1
+		}
+		if (elementsInChar > 0) {
+			stats.unitCount += 1
+		}
+		stats.elementCount += 1
+		stats.unitCount += c == '.' ? 1 : 3
+		elementsInChar += 1
+	}
+	return stats
+}
+
+// 编码结果
+export class MorseEncodeResult {
+	// 编码后的摩斯码
+	morse: string = ''
+	// 码表里没有的字符（去重后的原始字符，逗号拼接）
+	unsupported: string = ''
+	stats: MorseStats = new MorseStats()
+}
+
+// 文字 → 摩斯码。连续空白按单词分隔，不支持的字符（中文等）跳过并记录。
+export function encodeText(text: string): MorseEncodeResult {
+	const result = new MorseEncodeResult()
+	const words: string[] = []
+	const unsupported: string[] = []
+	let currentWord = ''
+	for (let i = 0; i < text.length; i++) {
+		const c = text.substring(i, i + 1)
+		if (c == ' ' || c == '\n' || c == '\t' || c == '\r') {
+			if (currentWord != '') {
+				words.push(currentWord)
+				currentWord = ''
+			}
+			continue
+		}
+		const code = morseOf(c)
+		if (code == '') {
+			let known = false
+			for (let k = 0; k < unsupported.length; k++) {
+				if (unsupported[k] == c) {
+					known = true
+					break
+				}
+			}
+			if (!known) {
+				unsupported.push(c)
+			}
+			continue
+		}
+		currentWord += c
+	}
+	if (currentWord != '') {
+		words.push(currentWord)
+	}
+
+	const parts: string[] = []
+	for (let w = 0; w < words.length; w++) {
+		const codes: string[] = []
+		for (let i = 0; i < words[w].length; i++) {
+			codes.push(morseOf(words[w].substring(i, i + 1)))
+		}
+		parts.push(codes.join(' '))
+	}
+	result.morse = parts.join(' / ')
+	result.stats = measureMorse(result.morse)
+	result.unsupported = unsupported.join(' ')
+	return result
+}
+
+// 解码结果
+export class MorseDecodeResult {
+	// 解出的文字
+	text: string = ''
+	// 无法识别的码（去重后拼接）
+	unknown: string = ''
+	stats: MorseStats = new MorseStats()
+}
+
+// 把各种异体符号规整成 . 与 -，并把分隔符统一成空格 / 斜杠
+function normalizeMorse(raw: string): string {
+	let out = ''
+	for (let i = 0; i < raw.length; i++) {
+		const c = raw.substring(i, i + 1)
+		if (c == '.' || c == '·' || c == '•' || c == '●' || c == '*') {
+			out += '.'
+		} else if (c == '-' || c == '–' || c == '—' || c == '−' || c == '―') {
+			out += '-'
+		} else if (c == '|' || c == '/' || c == '\n' || c == '\r' || c == '\t' || c == ',') {
+			out += ' / '
+		} else if (c == ' ') {
+			out += ' '
+		}
+	}
+	return out
+}
+
+// 摩斯码 → 文字。空格分字符、「/」分单词；无法识别的码跳过并记录。
+export function decodeMorse(raw: string): MorseDecodeResult {
+	const result = new MorseDecodeResult()
+	const normalized = normalizeMorse(raw)
+	result.stats = measureMorse(normalized)
+
+	const unknown: string[] = []
+	let text = ''
+	let token = ''
+	let pendingWordBreak = false
+	for (let i = 0; i <= normalized.length; i++) {
+		const c = i < normalized.length ? normalized.substring(i, i + 1) : ' '
+		if (c == ' ' || c == '/') {
+			if (token != '') {
+				const decoded = charOf(token)
+				if (decoded != '') {
+					if (pendingWordBreak && text != '') {
+						text += ' '
+					}
+					pendingWordBreak = false
+					text += decoded
+				} else {
+					let known = false
+					for (let k = 0; k < unknown.length; k++) {
+						if (unknown[k] == token) {
+							known = true
+							break
+						}
+					}
+					if (!known) {
+						unknown.push(token)
+					}
+				}
+				token = ''
+			}
+			if (c == '/') {
+				pendingWordBreak = true
+			}
+			continue
+		}
+		token += c
+	}
+	result.text = text
+	result.unknown = unknown.join(' ')
+	return result
+}
+
+// 播放用的一声音：第几个单位开始、是点还是划
+export class MorseTone {
+	// 起始时间（毫秒，从播放开始算）
+	startMs: number = 0
+	// 时长（毫秒）
+	durationMs: number = MORSE_UNIT_MS
+	// 是否是划（false 为点）
+	isDah: boolean = false
+
+	constructor(startMs: number, durationMs: number, isDah: boolean) {
+		this.startMs = startMs
+		this.durationMs = durationMs
+		this.isDah = isDah
+	}
+}
+
+// 把摩斯码拆成有发声的音（点 / 划），间隔只用于推进时间，不产生音
+export function buildTones(morse: string): MorseTone[] {
+	const tones: MorseTone[] = []
+	let time = 0
+	let charActive = false
+	let elementsInChar = 0
+	let wordBreakPending = false
+	let started = false
+	for (let i = 0; i <= morse.length; i++) {
+		const c = i < morse.length ? morse.substring(i, i + 1) : ' '
+		if (c == ' ' || c == '/' || c == '\n' || c == '\t') {
+			if (charActive) {
+				charActive = false
+				elementsInChar = 0
+			}
+			if (c == '/' || c == '\n') {
+				wordBreakPending = true
+			}
+			continue
+		}
+		if (!charActive) {
+			charActive = true
+			elementsInChar = 0
+			if (started) {
+				time += (wordBreakPending ? 7 : 3) * MORSE_UNIT_MS
+			}
+			wordBreakPending = false
+			started = true
+		}
+		if (elementsInChar > 0) {
+			time += MORSE_UNIT_MS
+		}
+		const isDah = c != '.'
+		const duration = (isDah ? 3 : 1) * MORSE_UNIT_MS
+		tones.push(new MorseTone(time, duration, isDah))
+		time += duration
+		elementsInChar += 1
+	}
+	return tones
+}
+
+// 一个字母的对照行（速查表）
+export type MorseRow = {
+	char: string
+	code: string
+}
+
+export function buildRows(group: string): MorseRow[] {
+	const rows: MorseRow[] = []
+	const entries = entriesOfGroup(group)
+	for (let i = 0; i < entries.length; i++) {
+		rows.push({ char: entries[i].char, code: entries[i].code })
+	}
+	return rows
+}
+
+// ---- 上次输入：模式与内容 ----
+
+const MORSE_MODE_KEY = 'morse-mode'
+const MORSE_TEXT_KEY = 'morse-text'
+
+// 编码模式 / 解码模式
+export const MORSE_MODE_ENCODE = 'encode'
+export const MORSE_MODE_DECODE = 'decode'
+
+export type MorseDraft = {
+	mode: string
+	text: string
+}
+
+// 默认：编码模式，空输入
+export function defaultMorseDraft(): MorseDraft {
+	return { mode: MORSE_MODE_ENCODE, text: '' }
+}
+
+export function loadMorseDraft(): MorseDraft {
+	const draft = defaultMorseDraft()
+	const mode = uni.getStorageSync(MORSE_MODE_KEY)
+	if (mode != null) {
+		const modeText = mode as string
+		if (modeText == MORSE_MODE_ENCODE || modeText == MORSE_MODE_DECODE) {
+			draft.mode = modeText
+		}
+	}
+	const text = uni.getStorageSync(MORSE_TEXT_KEY)
+	if (text != null) {
+		draft.text = text as string
+	}
+	return draft
+}
+
+export function saveMorseDraft(draft: MorseDraft) {
+	uni.setStorageSync(MORSE_MODE_KEY, draft.mode)
+	uni.setStorageSync(MORSE_TEXT_KEY, draft.text)
+}
