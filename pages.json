@@ -191,6 +191,12 @@
 			"style": {
 				"navigationBarTitleText": "保质期计算器"
 			}
+		},
+		{
+			"path": "pages/app/relationship/relationship",
+			"style": {
+				"navigationBarTitleText": "亲戚关系"
+			}
 		}
 	],
 	"globalStyle": {

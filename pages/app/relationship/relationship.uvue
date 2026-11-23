@@ -1,0 +1,437 @@
+<template>
+	<view class="page-shell">
+		<scroll-view class="page">
+			<view class="container">
+				<!-- 一步步选关系 -->
+				<view class="card">
+					<view class="card-head">
+						<text class="card-title">一步步选关系</text>
+						<text class="head-note">最多 {{ maxSteps }} 步</text>
+					</view>
+					<text class="chain-text">{{ chainText }}</text>
+					<view class="action-row" v-if="steps.length > 0">
+						<text class="action-btn" @click="onBack">↺ 退一步</text>
+						<text class="action-btn" @click="onClear">✕ 清空</text>
+					</view>
+
+					<view class="chip-wrap">
+						<view class="step-chip" v-for="(step, index) in stepList" :key="index" hover-class="chip-hover"
+							@click="onPickStep(step.code)">
+							<text class="step-text">{{ step.name }}</text>
+						</view>
+					</view>
+					<text class="hint-text">依次点选每一层关系，例如「爸爸 → 妈妈 → 哥哥」= 爸爸的妈妈的哥哥。</text>
+				</view>
+
+				<!-- 结果 -->
+				<view class="card" v-if="steps.length > 0">
+					<text class="result-label">称谓</text>
+					<text class="result-name">{{ resultName }}</text>
+					<text class="result-chain">{{ chainText }}</text>
+
+					<view class="reverse-box" v-if="resultFound">
+						<text class="reverse-label">反过来，对方称呼我为</text>
+						<text class="reverse-name">{{ reverseName }}</text>
+					</view>
+					<text class="tip-text" v-else>这个组合没有对应的称谓，换个关系试试（最多 {{ maxSteps }} 层）。</text>
+				</view>
+
+				<!-- 称谓反查 -->
+				<view class="card">
+					<view class="card-head">
+						<text class="card-title">称谓反查</text>
+						<text class="head-note">输入称谓看关系链</text>
+					</view>
+					<input class="query-input" placeholder="如 舅妈 / 堂哥 / 小舅子" :value="query"
+						@input="onQueryInput" @confirm="onQueryConfirm" />
+					<view class="chip-wrap chip-wrap-tight">
+						<view class="hot-chip" v-for="(name, index) in hotNames" :key="index" hover-class="chip-hover"
+							@click="onPickHot(name)">
+							<text class="hot-text">{{ name }}</text>
+						</view>
+					</view>
+
+					<view class="query-result" v-if="query != ''">
+						<view class="query-head" v-if="queryFound">
+							<text class="query-name">{{ queryEntryName }}</text>
+							<text class="query-link" @click="onUseQueryChain">用这条关系链 ↑</text>
+						</view>
+						<text class="query-chain" v-if="queryFound">{{ queryChainText }}</text>
+						<view class="reverse-box reverse-box-inline" v-if="queryFound">
+							<text class="reverse-label">对方称呼我为</text>
+							<text class="reverse-name">{{ queryReverseName }}</text>
+						</view>
+						<text class="tip-text" v-if="!queryFound">没收录「{{ query }}」这个称谓，试试别的叫法（如 姥姥 / 外婆）。</text>
+					</view>
+				</view>
+
+				<!-- 说明 -->
+				<view class="card">
+					<text class="card-title">说明</text>
+					<text class="tip-text">· 数据来自开源项目 mumuy/relationship（MIT），已把「最多 {{ maxSteps }} 层、每层 10 种关系」的全部组合算好内置进 App，共 {{ relationTotal }} 条，离线可用。
+· 每层可选：爸爸 / 妈妈 / 老公 / 老婆 / 儿子 / 女儿 / 哥哥 / 弟弟 / 姐姐 / 妹妹，长幼不明时会给出几个候选（如「姑表哥 / 姑表弟」）。
+· 结果按「我」是男性计算；含「老公」的组合按「我」是女性计算，所以会出现婆婆 / 儿媳这类称谓。
+· 各地叫法差别很大（姥姥 / 外婆、姑父 / 姑丈…），反查已收录常见别名，仍有出入属正常。
+· 仅供查称呼、写称呼参考，不作其他用途。</text>
+				</view>
+			</view>
+		</scroll-view>
+		<AppMenu />
+	</view>
+</template>
+
+<script setup>
+	import AppMenu from '../../../components/app-menu.uvue'
+	import { REL_STEPS, REL_MAX_STEPS, RelDraft, RelStep, chainOf, chainTextOf, loadRelDraft,
+		lookupChain, lookupName, relationCount, saveRelDraft } from './lib.uts'
+
+	const stepList: RelStep[] = REL_STEPS
+	const maxSteps = REL_MAX_STEPS
+	const hotNames: string[] = ['奶奶', '姥姥', '舅妈', '堂哥', '侄子', '姨奶奶', '小舅子', '姑父', '岳母']
+
+	// 已选关系链（每步一个编码）
+	let steps = ref<string[]>([])
+	let chainText = ref('我的')
+	// 正向结果
+	let resultName = ref('')
+	let reverseName = ref('')
+	let resultFound = ref(false)
+	// 反查
+	let query = ref('')
+	let queryFound = ref(false)
+	let queryEntryName = ref('')
+	let queryChainText = ref('')
+	let queryReverseName = ref('')
+	let queryCode = ref('')
+	// 数据总量
+	let relationTotal = ref(0)
+
+	function currentCode(): string {
+		if (steps.value.length == 0) {
+			return ''
+		}
+		return chainOf(steps.value)
+	}
+
+	function save() {
+		const draft = new RelDraft(currentCode(), query.value)
+		saveRelDraft(draft)
+	}
+
+	function recalc() {
+		chainText.value = chainTextOf(currentCode())
+		const entry = lookupChain(currentCode())
+		if (entry == null) {
+			resultFound.value = false
+			resultName.value = '—'
+			reverseName.value = ''
+			return
+		}
+		resultFound.value = true
+		resultName.value = entry.nameText()
+		reverseName.value = entry.reverseText()
+	}
+
+	function recalcQuery() {
+		const key = query.value.trim()
+		if (key == '') {
+			queryFound.value = false
+			queryEntryName.value = ''
+			queryChainText.value = ''
+			queryReverseName.value = ''
+			queryCode.value = ''
+			return
+		}
+		const entry = lookupName(key)
+		if (entry == null) {
+			queryFound.value = false
+			queryEntryName.value = ''
+			queryChainText.value = ''
+			queryReverseName.value = ''
+			queryCode.value = ''
+			return
+		}
+		queryFound.value = true
+		queryCode.value = entry.code
+		queryEntryName.value = entry.nameText()
+		queryChainText.value = chainTextOf(entry.code)
+		queryReverseName.value = entry.reverseText()
+	}
+
+	const onPickStep = (code: string) => {
+		if (steps.value.length >= maxSteps) {
+			uni.showToast({ title: '最多 ' + maxSteps + ' 步', icon: 'none' })
+			return
+		}
+		steps.value.push(code)
+		recalc()
+		save()
+	}
+
+	const onBack = () => {
+		if (steps.value.length == 0) {
+			return
+		}
+		steps.value.pop()
+		recalc()
+		save()
+	}
+
+	const onClear = () => {
+		steps.value = []
+		recalc()
+		save()
+	}
+
+	const onQueryInput = (event: UniInputEvent) => {
+		query.value = (event.detail.value as string)
+		recalcQuery()
+		save()
+	}
+
+	const onQueryConfirm = () => {
+		recalcQuery()
+		save()
+	}
+
+	const onPickHot = (name: string) => {
+		query.value = name
+		recalcQuery()
+		save()
+	}
+
+	// 反查结果反向填回关系链
+	const onUseQueryChain = () => {
+		const code = queryCode.value
+		if (code == '') {
+			return
+		}
+		const next: string[] = []
+		for (let i = 0; i < code.length; i++) {
+			next.push(code.substring(i, i + 1))
+		}
+		steps.value = next
+		recalc()
+		save()
+		uni.showToast({ title: '已填入关系链', icon: 'none' })
+	}
+
+	// 恢复上次的输入
+	const draft = loadRelDraft()
+	if (draft.code != '') {
+		const restored: string[] = []
+		for (let i = 0; i < draft.code.length; i++) {
+			restored.push(draft.code.substring(i, i + 1))
+		}
+		steps.value = restored
+	}
+	query.value = draft.query
+	relationTotal.value = relationCount()
+	recalc()
+	recalcQuery()
+</script>
+
+<style>
+	.page {
+		flex: 1;
+		background-color: #F8F8F8;
+	}
+
+	.container {
+		padding: 24rpx;
+	}
+
+	.card {
+		background-color: #FFFFFF;
+		border-radius: 16rpx;
+		padding: 24rpx;
+		margin-bottom: 24rpx;
+	}
+
+	.card-head {
+		flex-direction: row;
+		align-items: center;
+		justify-content: space-between;
+	}
+
+	.card-title {
+		font-size: 30rpx;
+		font-weight: bold;
+		color: #1F2933;
+	}
+
+	.head-note {
+		font-size: 22rpx;
+		color: #A0A8B4;
+	}
+
+	.chain-text {
+		margin-top: 16rpx;
+		font-size: 26rpx;
+		color: #5C6673;
+		line-height: 38rpx;
+	}
+
+	.action-row {
+		flex-direction: row;
+		margin-top: 12rpx;
+	}
+
+	.action-btn {
+		margin-right: 24rpx;
+		font-size: 24rpx;
+		color: #007AFF;
+	}
+
+	.chip-wrap {
+		flex-direction: row;
+		flex-wrap: wrap;
+		margin-top: 18rpx;
+	}
+
+	.chip-wrap-tight {
+		margin-top: 12rpx;
+	}
+
+	.step-chip {
+		height: 64rpx;
+		padding-left: 26rpx;
+		padding-right: 26rpx;
+		border-radius: 12rpx;
+		border-width: 1rpx;
+		border-style: solid;
+		border-color: #007AFF;
+		background-color: #EAF2FF;
+		align-items: center;
+		justify-content: center;
+		margin-right: 12rpx;
+		margin-bottom: 12rpx;
+	}
+
+	.step-text {
+		font-size: 26rpx;
+		color: #007AFF;
+	}
+
+	.chip-hover {
+		opacity: 0.75;
+	}
+
+	.hint-text {
+		margin-top: 8rpx;
+		font-size: 22rpx;
+		color: #999999;
+		line-height: 32rpx;
+	}
+
+	/* 结果 */
+	.result-label {
+		font-size: 23rpx;
+		color: #8A94A6;
+	}
+
+	.result-name {
+		margin-top: 6rpx;
+		font-size: 48rpx;
+		font-weight: bold;
+		color: #1F2933;
+	}
+
+	.result-chain {
+		margin-top: 6rpx;
+		font-size: 24rpx;
+		color: #8A94A6;
+	}
+
+	.reverse-box {
+		margin-top: 20rpx;
+		padding: 18rpx;
+		border-radius: 12rpx;
+		background-color: #F7F8FA;
+	}
+
+	.reverse-box-inline {
+		margin-top: 12rpx;
+	}
+
+	.reverse-label {
+		font-size: 22rpx;
+		color: #8A94A6;
+	}
+
+	.reverse-name {
+		margin-top: 6rpx;
+		font-size: 30rpx;
+		font-weight: bold;
+		color: #007AFF;
+	}
+
+	/* 反查 */
+	.query-input {
+		margin-top: 16rpx;
+		height: 76rpx;
+		padding-left: 20rpx;
+		border-radius: 12rpx;
+		background-color: #F7F8FA;
+		font-size: 28rpx;
+		color: #1F2933;
+	}
+
+	.hot-chip {
+		height: 56rpx;
+		padding-left: 20rpx;
+		padding-right: 20rpx;
+		border-radius: 12rpx;
+		border-width: 1rpx;
+		border-style: solid;
+		border-color: #E5E5E5;
+		background-color: #F7F8FA;
+		align-items: center;
+		justify-content: center;
+		margin-right: 12rpx;
+		margin-bottom: 12rpx;
+	}
+
+	.hot-text {
+		font-size: 23rpx;
+		color: #5C6673;
+	}
+
+	.query-result {
+		margin-top: 8rpx;
+		padding-top: 16rpx;
+		border-top-width: 1rpx;
+		border-top-style: solid;
+		border-top-color: #F0F1F3;
+	}
+
+	.query-head {
+		flex-direction: row;
+		align-items: center;
+		justify-content: space-between;
+	}
+
+	.query-name {
+		font-size: 30rpx;
+		font-weight: bold;
+		color: #1F2933;
+	}
+
+	.query-link {
+		font-size: 23rpx;
+		color: #007AFF;
+	}
+
+	.query-chain {
+		margin-top: 6rpx;
+		font-size: 24rpx;
+		color: #5C6673;
+	}
+
+	.tip-text {
+		margin-top: 12rpx;
+		font-size: 22rpx;
+		color: #8A94A6;
+		line-height: 36rpx;
+	}
+</style>
