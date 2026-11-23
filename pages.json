@@ -73,6 +73,12 @@
 			}
 		},
 		{
+			"path": "pages/app/codec/codec",
+			"style": {
+				"navigationBarTitleText": "常用编码"
+			}
+		},
+		{
 			"path": "pages/app/morse/morse",
 			"style": {
 				"navigationBarTitleText": "摩斯码"

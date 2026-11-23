@@ -1,0 +1,364 @@
+<template>
+	<view class="page-shell">
+		<scroll-view class="page">
+			<view class="container">
+				<!-- 输入 -->
+				<view class="card">
+					<view class="card-head">
+						<text class="card-title">输入</text>
+						<text class="head-action" @click="onClear">清空</text>
+					</view>
+
+					<view class="chip-wrap">
+						<view class="chip" v-for="(option, index) in options" :key="index" hover-class="chip-hover"
+							:style="option.code == codec ? CHIP_ON : CHIP_OFF" @click="onPickCodec(option.code)">
+							<text class="chip-text" :style="option.code == codec ? CHIP_TEXT_ON : CHIP_TEXT_OFF">{{ option.label }}</text>
+						</view>
+					</view>
+
+					<view class="seg-row">
+						<view class="seg" :style="encode ? SEG_ON : SEG_OFF" @click="onPickDir(true)">
+							<text class="seg-text" :style="encode ? SEG_TEXT_ON : SEG_TEXT_OFF">编码</text>
+						</view>
+						<view class="seg" :style="encode ? SEG_OFF : SEG_ON" @click="onPickDir(false)">
+							<text class="seg-text" :style="encode ? SEG_TEXT_OFF : SEG_TEXT_ON">解码</text>
+						</view>
+					</view>
+
+					<textarea class="input-area" auto-height="false" maxlength="-1" :value="inputText"
+						:placeholder="placeholder" @input="onInput" />
+				</view>
+
+				<!-- 结果 -->
+				<view class="card" v-if="outputText != '' || errorText != ''">
+					<view class="card-head">
+						<text class="result-label">{{ resultLabel }}</text>
+						<text class="head-action" v-if="outputText != ''" @click="onCopy(outputText)">复制</text>
+					</view>
+					<view class="output-box" v-if="outputText != ''">
+						<text class="output-text" selectable="true">{{ outputText }}</text>
+					</view>
+					<text class="stat-text" v-if="noteText != ''">{{ noteText }}</text>
+					<text class="warn-text" v-if="errorText != ''">{{ errorText }}</text>
+				</view>
+				<view class="card" v-else>
+					<view class="empty-box">
+						<text class="empty-icon" style="color:#C9CFD8">🔤</text>
+						<text class="empty-text">{{ emptyHint }}</text>
+					</view>
+				</view>
+
+				<!-- 全部编码 -->
+				<view class="card">
+					<text class="card-title">全部编码</text>
+					<text class="hint-text">同一段文字按所有方式编码一遍，点任意一行复制该结果。</text>
+					<view class="row" v-for="(row, index) in allRows" :key="index" hover-class="row-hover"
+						@click="onCopy(row.value)">
+						<text class="row-label">{{ row.label }}</text>
+						<text class="row-value">{{ row.short }}</text>
+					</view>
+					<view class="empty-box" v-if="allRows.length == 0">
+						<text class="empty-text">输入内容后这里会列出 7 种编码结果</text>
+					</view>
+				</view>
+
+				<!-- 说明 -->
+				<view class="card">
+					<text class="card-title">说明</text>
+					<text class="tip-text">· Base64 / URL / 十六进制 / 二进制都按 UTF-8 字节计算，一个汉字占 3 字节，emoji 占 4 字节；解码支持 URL 安全的 - _ 变体。
+· URL 编码遵循 RFC 3986（同 encodeURIComponent），非保留字符 A–Z a–z 0–9 - _ . ! ~ * ' ( ) 原样保留。
+· HTML 实体支持 &amp; &lt; &gt; &quot; &#39; 与 &amp;#xXXXX; 形式，解码也支持 &amp;nbsp; &amp;copy; 等常用命名实体。
+· ROT13 只是字母位移 13 位，编码与解码是同一个操作，中文与数字保持不变。</text>
+				</view>
+			</view>
+		</scroll-view>
+		<AppMenu />
+	</view>
+</template>
+
+<script setup>
+	import AppMenu from '../../../components/app-menu.uvue'
+	import { CODEC_OPTIONS, CodecOption, CodecRow, codecByCode, codecNote, encodeAll, loadCodecDraft,
+		runCodec, saveCodecDraft } from './lib.uts'
+
+	// 选中 / 未选中样式
+	const CHIP_ON = 'background-color:#EAF2FF;border-color:#007AFF'
+	const CHIP_OFF = 'background-color:#F7F8FA;border-color:#E5E5E5'
+	const CHIP_TEXT_ON = 'color:#007AFF'
+	const CHIP_TEXT_OFF = 'color:#666666'
+	const SEG_ON = 'background-color:#EAF2FF;border-color:#007AFF'
+	const SEG_OFF = 'background-color:#F7F8FA;border-color:#E5E5E5'
+	const SEG_TEXT_ON = 'color:#007AFF'
+	const SEG_TEXT_OFF = 'color:#666666'
+
+	const options: CodecOption[] = CODEC_OPTIONS
+
+	let codec = ref('base64')
+	let encode = ref(true)
+	let inputText = ref('')
+	let outputText = ref('')
+	let errorText = ref('')
+	let noteText = ref('')
+	let resultLabel = ref('')
+	let placeholder = ref('')
+	let emptyHint = ref('')
+	let allRows = ref<CodecRow[]>([])
+
+	function updateLabels() {
+		const option = codecByCode(codec.value)
+		resultLabel.value = option.label + (encode.value ? ' 编码结果' : ' 解码结果')
+		if (encode.value) {
+			placeholder.value = '输入要编码的文字，例如 Hello 你好'
+			emptyHint.value = '选择编码方式并输入内容后自动计算'
+		} else {
+			placeholder.value = '粘贴要解码的内容，例如 ' + option.sample
+			emptyHint.value = '粘贴 ' + option.label + ' 内容后自动解码'
+		}
+	}
+
+	function currentDraft() {
+		return { codec: codec.value, encode: encode.value, text: inputText.value }
+	}
+
+	function recalc() {
+		const text = inputText.value
+		const result = runCodec(codec.value, text, encode.value)
+		outputText.value = result.text
+		errorText.value = result.error
+		noteText.value = codecNote(codec.value, text, encode.value, result)
+		allRows.value = encodeAll(text)
+	}
+
+	function onInput(event: UniTextareaEvent) {
+		inputText.value = event.detail.value
+		saveCodecDraft(currentDraft())
+		recalc()
+	}
+
+	function onPickCodec(next: string) {
+		if (codec.value == next) {
+			return
+		}
+		codec.value = next
+		updateLabels()
+		saveCodecDraft(currentDraft())
+		recalc()
+	}
+
+	function onPickDir(next: boolean) {
+		if (encode.value == next) {
+			return
+		}
+		encode.value = next
+		updateLabels()
+		saveCodecDraft(currentDraft())
+		recalc()
+	}
+
+	function onClear() {
+		inputText.value = ''
+		saveCodecDraft(currentDraft())
+		recalc()
+	}
+
+	function onCopy(value: string) {
+		if (value == '') {
+			uni.showToast({ title: '没有可复制的内容', icon: 'none' })
+			return
+		}
+		uni.setClipboardData({
+			data: value,
+			success: () => {
+				uni.showToast({ title: '已复制', icon: 'none' })
+			}
+		})
+	}
+
+	// 恢复上次的选择与输入
+	const draft = loadCodecDraft()
+	codec.value = draft.codec
+	encode.value = draft.encode
+	inputText.value = draft.text
+	updateLabels()
+	recalc()
+</script>
+
+<style>
+	.page {
+		flex: 1;
+		background-color: #F8F8F8;
+	}
+
+	.container {
+		padding: 24rpx;
+	}
+
+	.card {
+		background-color: #FFFFFF;
+		border-radius: 16rpx;
+		padding: 24rpx;
+		margin-bottom: 24rpx;
+	}
+
+	.card-head {
+		flex-direction: row;
+		align-items: center;
+		justify-content: space-between;
+	}
+
+	.card-title {
+		font-size: 30rpx;
+		font-weight: bold;
+		color: #1F2933;
+	}
+
+	.head-action {
+		font-size: 24rpx;
+		color: #007AFF;
+	}
+
+	.chip-wrap {
+		flex-direction: row;
+		flex-wrap: wrap;
+		margin-top: 12rpx;
+	}
+
+	.chip {
+		height: 62rpx;
+		padding-left: 22rpx;
+		padding-right: 22rpx;
+		border-radius: 12rpx;
+		border-width: 1rpx;
+		border-style: solid;
+		align-items: center;
+		justify-content: center;
+		margin-right: 12rpx;
+		margin-bottom: 12rpx;
+	}
+
+	.chip-hover {
+		opacity: 0.7;
+	}
+
+	.chip-text {
+		font-size: 24rpx;
+	}
+
+	.seg-row {
+		flex-direction: row;
+		margin-top: 6rpx;
+	}
+
+	.seg {
+		flex: 1;
+		height: 68rpx;
+		border-width: 1rpx;
+		border-style: solid;
+		border-radius: 12rpx;
+		align-items: center;
+		justify-content: center;
+		margin-right: 12rpx;
+	}
+
+	.seg-text {
+		font-size: 26rpx;
+	}
+
+	.input-area {
+		margin-top: 16rpx;
+		height: 200rpx;
+		background-color: #F7F8FA;
+		border-radius: 12rpx;
+		padding: 16rpx;
+		font-size: 28rpx;
+		color: #1F2933;
+	}
+
+	.result-label {
+		font-size: 26rpx;
+		font-weight: bold;
+		color: #1F2933;
+	}
+
+	.output-box {
+		margin-top: 12rpx;
+		background-color: #F7F8FA;
+		border-radius: 12rpx;
+		padding: 18rpx;
+	}
+
+	.output-text {
+		font-size: 28rpx;
+		color: #007AFF;
+		line-height: 42rpx;
+	}
+
+	.stat-text {
+		margin-top: 12rpx;
+		font-size: 22rpx;
+		color: #8A94A6;
+	}
+
+	.warn-text {
+		margin-top: 8rpx;
+		font-size: 23rpx;
+		color: #E54D42;
+		line-height: 34rpx;
+	}
+
+	.hint-text {
+		margin-top: 10rpx;
+		font-size: 22rpx;
+		color: #999999;
+		line-height: 32rpx;
+	}
+
+	.row {
+		flex-direction: row;
+		align-items: center;
+		padding-top: 16rpx;
+		padding-bottom: 16rpx;
+		border-bottom-width: 1rpx;
+		border-bottom-style: solid;
+		border-bottom-color: #F0F1F3;
+	}
+
+	.row-hover {
+		background-color: #F7F8FA;
+	}
+
+	.row-label {
+		width: 150rpx;
+		font-size: 24rpx;
+		color: #8A94A6;
+	}
+
+	.row-value {
+		flex: 1;
+		font-size: 24rpx;
+		color: #1F2933;
+	}
+
+	.tip-text {
+		margin-top: 12rpx;
+		font-size: 22rpx;
+		color: #8A94A6;
+		line-height: 34rpx;
+	}
+
+	.empty-box {
+		align-items: center;
+		padding-top: 30rpx;
+		padding-bottom: 20rpx;
+	}
+
+	.empty-icon {
+		font-size: 56rpx;
+	}
+
+	.empty-text {
+		margin-top: 12rpx;
+		font-size: 25rpx;
+		color: #999999;
+	}
+</style>
