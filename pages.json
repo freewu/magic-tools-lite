@@ -203,6 +203,12 @@
 			"style": {
 				"navigationBarTitleText": "月相日历"
 			}
+		},
+		{
+			"path": "pages/app/vram/vram",
+			"style": {
+				"navigationBarTitleText": "大模型显存"
+			}
 		}
 	],
 	"globalStyle": {

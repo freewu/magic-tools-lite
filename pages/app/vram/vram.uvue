@@ -1,0 +1,638 @@
+<template>
+	<view class="page-shell">
+		<scroll-view class="page">
+			<view class="container">
+				<!-- 场景与模型 -->
+				<view class="card">
+					<text class="card-title">场景</text>
+					<view class="seg-row">
+						<view class="seg-chip" v-for="(mode, index) in modeNames" :key="index" hover-class="chip-hover"
+							:style="modeIndex == index ? CHIP_ON : CHIP_OFF" @click="onPickMode(index)">
+							<text class="seg-text" :style="modeIndex == index ? CHIP_TEXT_ON : CHIP_TEXT_OFF">{{ mode }}</text>
+						</view>
+					</view>
+
+					<text class="field-label field-gap">模型预设（点一下带入层数 / KV 头数 / 单头维度）</text>
+					<view class="chip-wrap">
+						<view class="preset-chip" v-for="(preset, index) in presets" :key="index" hover-class="chip-hover"
+							:style="isPresetActive(preset) ? CHIP_ON : CHIP_OFF" @click="onPickPreset(preset)">
+							<text class="preset-text" :style="isPresetActive(preset) ? CHIP_TEXT_ON : CHIP_TEXT_OFF">{{ preset.name }}</text>
+						</view>
+					</view>
+
+					<view class="input-grid">
+						<view class="input-cell">
+							<text class="input-label">参数量 (B)</text>
+							<input class="num-input" type="digit" maxlength="6" :value="paramsText" @input="onParamsInput" />
+						</view>
+						<view class="input-cell">
+							<text class="input-label">层数</text>
+							<input class="num-input" type="number" maxlength="4" :value="layersText" @input="onLayersInput" />
+						</view>
+						<view class="input-cell">
+							<text class="input-label">KV 头数</text>
+							<input class="num-input" type="number" maxlength="4" :value="kvHeadsText" @input="onKvHeadsInput" />
+						</view>
+						<view class="input-cell">
+							<text class="input-label">单头维度</text>
+							<input class="num-input" type="number" maxlength="4" :value="headDimText" @input="onHeadDimInput" />
+						</view>
+					</view>
+				</view>
+
+				<!-- 精度与规模 -->
+				<view class="card">
+					<text class="card-title">精度与规模</text>
+
+					<text class="field-label field-gap">权重精度</text>
+					<view class="chip-wrap">
+						<view class="preset-chip" v-for="(precision, index) in weightPrecisions" :key="index" hover-class="chip-hover"
+							:style="weightIndex == index ? CHIP_ON : CHIP_OFF" @click="onPickWeight(index)">
+							<text class="preset-text" :style="weightIndex == index ? CHIP_TEXT_ON : CHIP_TEXT_OFF">{{ precision.label }}</text>
+						</view>
+					</view>
+
+					<text class="field-label field-gap">KV Cache 精度</text>
+					<view class="chip-wrap">
+						<view class="preset-chip" v-for="(precision, index) in kvPrecisions" :key="index" hover-class="chip-hover"
+							:style="kvIndex == index ? CHIP_ON : CHIP_OFF" @click="onPickKv(index)">
+							<text class="preset-text" :style="kvIndex == index ? CHIP_TEXT_ON : CHIP_TEXT_OFF">{{ precision.label }}</text>
+						</view>
+					</view>
+
+					<text class="field-label field-gap">上下文长度</text>
+					<view class="chip-wrap">
+						<view class="preset-chip" v-for="(item, index) in contextOptions" :key="index" hover-class="chip-hover"
+							:style="contextLength == item ? CHIP_ON : CHIP_OFF" @click="onPickContext(item)">
+							<text class="preset-text" :style="contextLength == item ? CHIP_TEXT_ON : CHIP_TEXT_OFF">{{ contextTexts[index] }}</text>
+						</view>
+					</view>
+
+					<view class="input-grid">
+						<view class="input-cell">
+							<text class="input-label">并发序列数</text>
+							<input class="num-input" type="number" maxlength="3" :value="batchText" @input="onBatchInput" />
+						</view>
+						<view class="input-cell">
+							<text class="input-label">激活 / 框架开销 %</text>
+							<input class="num-input" type="digit" maxlength="4" :value="overheadText" @input="onOverheadInput" />
+						</view>
+						<view class="input-cell">
+							<text class="input-label">预留余量 %</text>
+							<input class="num-input" type="digit" maxlength="4" :value="reserveText" @input="onReserveInput" />
+						</view>
+						<view class="input-cell" v-if="modeIndex == 1">
+							<text class="input-label">激活占权重 %</text>
+							<input class="num-input" type="digit" maxlength="4" :value="activationText" @input="onActivationInput" />
+						</view>
+					</view>
+
+					<text class="field-label field-gap">张量并行 TP（多卡切分权重与 KV）</text>
+					<view class="chip-wrap">
+						<view class="preset-chip" v-for="(tp, index) in tpOptions" :key="index" hover-class="chip-hover"
+							:style="tpIndex == index ? CHIP_ON : CHIP_OFF" @click="onPickTp(index)">
+							<text class="preset-text" :style="tpIndex == index ? CHIP_TEXT_ON : CHIP_TEXT_OFF">{{ tp }} 卡</text>
+						</view>
+					</view>
+				</view>
+
+				<!-- 结果 -->
+				<view class="card" v-if="hasResult">
+					<view class="result-head">
+						<view class="result-left">
+							<text class="result-label">预计总显存</text>
+							<text class="result-total">{{ totalText }}</text>
+							<text class="result-sub">{{ perCardText }}</text>
+						</view>
+						<view class="status-box" :style="'background-color:' + fitBg">
+							<text class="status-text" :style="'color:' + fitColor">{{ fitText }}</text>
+						</view>
+					</view>
+
+					<view class="metric-row" v-for="(label, index) in detailLabels" :key="index">
+						<text class="metric-label">{{ label }}</text>
+						<text class="metric-value">{{ detailValues[index] }}</text>
+					</view>
+
+					<text class="field-label field-gap">单卡显存档位（按总量估算需要几张）</text>
+					<view class="chip-wrap">
+						<view class="card-chip" v-for="(fit, index) in cardFits" :key="index">
+							<text class="card-chip-text" :style="fit.fits ? CARD_OK : CARD_NEED">{{ fit.text() }}</text>
+						</view>
+					</view>
+
+					<text class="hint-text">{{ batchHint }}</text>
+				</view>
+
+				<!-- 输入有问题 -->
+				<view class="card" v-else>
+					<view class="empty-box">
+						<text class="empty-icon" style="color:#C9CFD8">🖥️</text>
+						<text class="empty-text">{{ errorText }}</text>
+					</view>
+				</view>
+
+				<!-- 公式 -->
+				<view class="card">
+					<text class="card-title">公式</text>
+					<text class="formula-line">推理显存 = 权重 + KV Cache + 激活 / 框架开销 + 预留余量</text>
+					<text class="formula-line">权重 (GB) = 参数量 (B) × 每参数字节</text>
+					<text class="formula-line">KV (GB) = 2 × 层数 × KV 头数 × 单头维度 × 上下文长度 × KV 字节 × 并发 ÷ 1e9</text>
+					<text class="formula-line">训练显存 = 权重 + 梯度 + 优化器 + 激活 + KV + 开销 + 预留</text>
+					<text class="formula-line">单卡 (GB) = 总显存 ÷ TP</text>
+					<text class="tip-text">· 权重精度每参数字节：FP32 4 / BF16 2 / FP8 或 INT8 1 / INT4 0.5（量化还要带上元数据，实测略大）。
+· KV Cache 里 2 表示 Key 与 Value 各一份；GQA 模型的 KV 头数远小于注意力头数，这一项能省很多。
+· 训练按 AdamW 混合精度：梯度与权重同精度，优化器存主权重 + 一阶矩 + 二阶矩共 12 字节 / 参数，
+  所以 BF16 全参训练约 16 字节 / 参数（≈ 8 倍 BF16 权重），激活另按比例估。
+· 激活开销随 batch × 序列长度增长很快，这里按权重比例粗估，实际请留足余量（经验值 10% ~ 20%）。
+· 单位按厂商标称 1e9 字节算，操作系统看到的 GiB 会小约 7%；显存卡位按整卡整除向上取整，多卡还需通信与镜像开销。</text>
+				</view>
+			</view>
+		</scroll-view>
+		<AppMenu />
+	</view>
+</template>
+
+<script setup>
+	import AppMenu from '../../../components/app-menu.uvue'
+	import { CardFit, KV_PRECISIONS, MODEL_PRESETS, MODE_INFER, MODE_TRAIN, ModelPreset, Precision, VramDraft,
+		VramInput, WEIGHT_PRECISIONS, cardFitsOf, computeVram, contextText, fmtGB, fmtPct, loadVramDraft, maxBatchOf,
+		parseIntegerText, parseNumberText, saveVramDraft } from './lib.uts'
+
+	const CHIP_ON = 'background-color:#EAF2FF;border-color:#007AFF'
+	const CHIP_OFF = 'background-color:#F7F8FA;border-color:#E5E5E5'
+	const CHIP_TEXT_ON = 'color:#007AFF'
+	const CHIP_TEXT_OFF = 'color:#5C6673'
+	const CARD_OK = 'color:#1F9D55'
+	const CARD_NEED = 'color:#8A94A6'
+
+	const modeNames: string[] = ['推理显存', '训练显存']
+	const presets: ModelPreset[] = MODEL_PRESETS
+	const weightPrecisions: Precision[] = WEIGHT_PRECISIONS
+	const kvPrecisions: Precision[] = KV_PRECISIONS
+	const contextOptions: number[] = [2048, 8192, 32768, 131072, 1048576]
+	const contextTexts: string[] = ['2K', '8K', '32K', '128K', '1M']
+	const tpOptions: number[] = [1, 2, 4, 8]
+
+	// 恢复上次输入
+	const saved = loadVramDraft()
+	const savedTp = parseIntegerText(saved.tpText)
+	const tpIndexInit = savedTp == 2 ? 1 : (savedTp == 4 ? 2 : (savedTp == 8 ? 3 : 0))
+
+	// 场景
+	let modeIndex = ref(saved.modeText == '1' ? 1 : 0)
+	// 模型结构
+	let paramsText = ref(saved.paramsText)
+	let layersText = ref(saved.layersText)
+	let kvHeadsText = ref(saved.kvHeadsText)
+	let headDimText = ref(saved.headDimText)
+	let presetName = ref('')
+	// 精度与规模
+	let weightIndex = ref(saved.weightPrecision)
+	let kvIndex = ref(saved.kvPrecision)
+	let contextLength = ref(parseIntegerText(saved.contextText) > 0 ? parseIntegerText(saved.contextText) : 8192)
+	let batchText = ref(saved.batchText)
+	let tpIndex = ref(tpIndexInit)
+	let overheadText = ref('8')
+	let reserveText = ref('10')
+	let activationText = ref('20')
+	// 结果
+	let hasResult = ref(false)
+	let errorText = ref('请输入正的参数量、层数、KV 头数与单头维度')
+	let totalText = ref('')
+	let perCardText = ref('')
+	let fitText = ref('')
+	let fitColor = ref('#1F9D55')
+	let fitBg = ref('#E7F7EE')
+	let detailLabels = ref<string[]>([])
+	let detailValues = ref<string[]>([])
+	let cardFits = ref<CardFit[]>([])
+	let batchHint = ref('')
+
+	function isPresetActive(preset: ModelPreset): boolean {
+		return presetName.value == preset.name
+	}
+
+	// 读输入框里的数字（非法返回 -1）
+	function numberOr(text: string, fallback: number): number {
+		const value = parseNumberText(text)
+		return value < 0 ? fallback : value
+	}
+
+	function integerOr(text: string, fallback: number): number {
+		const value = parseIntegerText(text)
+		return value < 0 ? fallback : value
+	}
+
+	function currentInput(): VramInput {
+		const input = new VramInput()
+		input.mode = modeIndex.value == 1 ? MODE_TRAIN : MODE_INFER
+		input.paramsB = numberOr(paramsText.value, 0)
+		input.layers = integerOr(layersText.value, 0)
+		input.kvHeads = integerOr(kvHeadsText.value, 0)
+		input.headDim = integerOr(headDimText.value, 0)
+		input.weightPrecision = weightIndex.value
+		input.kvPrecision = kvIndex.value
+		input.contextLength = contextLength.value
+		input.batch = integerOr(batchText.value, 1)
+		input.tp = tpOptions[tpIndex.value]
+		input.overheadPct = numberOr(overheadText.value, 0)
+		input.reservePct = numberOr(reserveText.value, 0)
+		input.activationPct = numberOr(activationText.value, 0)
+		return input
+	}
+
+	function currentDraft(): VramDraft {
+		const draft = new VramDraft()
+		draft.modeText = modeIndex.value == 1 ? '1' : '0'
+		draft.paramsText = paramsText.value
+		draft.weightPrecision = weightIndex.value
+		draft.layersText = layersText.value
+		draft.kvHeadsText = kvHeadsText.value
+		draft.headDimText = headDimText.value
+		draft.contextText = contextLength.value.toString()
+		draft.kvPrecision = kvIndex.value
+		draft.batchText = batchText.value
+		draft.tpText = tpOptions[tpIndex.value].toString()
+		return draft
+	}
+
+	function recalc() {
+		saveVramDraft(currentDraft())
+		const input = currentInput()
+		const valid = input.paramsB > 0 && input.layers > 0 && input.kvHeads > 0 && input.headDim > 0 &&
+			input.contextLength > 0 && input.batch > 0
+		if (!valid) {
+			hasResult.value = false
+			errorText.value = '请输入正的参数量、层数、KV 头数与单头维度'
+			return
+		}
+		hasResult.value = true
+		const result = computeVram(input)
+		totalText.value = fmtGB(result.totalGB)
+		perCardText.value = input.tp > 1
+			? 'TP ' + input.tp.toString() + ' 卡 · 单卡约 ' + fmtGB(result.perCardGB)
+			: '单卡运行'
+		// 明细
+		const labels: string[] = []
+		const values: string[] = []
+		labels.push('权重显存')
+		values.push(fmtGB(result.weightGB) + ' · ' + fmtPct(result.weightGB, result.totalGB))
+		labels.push('KV Cache')
+		values.push(fmtGB(result.kvGB) + ' · ' + fmtPct(result.kvGB, result.totalGB))
+		if (input.mode == MODE_TRAIN) {
+			labels.push('梯度')
+			values.push(fmtGB(result.gradGB) + ' · ' + fmtPct(result.gradGB, result.totalGB))
+			labels.push('优化器状态 (AdamW)')
+			values.push(fmtGB(result.optimizerGB) + ' · ' + fmtPct(result.optimizerGB, result.totalGB))
+			labels.push('激活（按权重 ' + input.activationPct.toString() + '% 估）')
+			values.push(fmtGB(result.activationGB) + ' · ' + fmtPct(result.activationGB, result.totalGB))
+		}
+		labels.push('激活 / 框架开销 (' + input.overheadPct.toString() + '%)')
+		values.push(fmtGB(result.overheadGB) + ' · ' + fmtPct(result.overheadGB, result.totalGB))
+		labels.push('预留余量 (' + input.reservePct.toString() + '%)')
+		values.push(fmtGB(result.reserveGB) + ' · ' + fmtPct(result.reserveGB, result.totalGB))
+		detailLabels.value = labels
+		detailValues.value = values
+
+		// 单卡适配结论
+		cardFits.value = cardFitsOf(result.totalGB)
+		if (input.tp > 1) {
+			const perCard = result.perCardGB
+			fitText.value = '单卡需 ' + fmtGB(perCard)
+			fitColor.value = perCard <= 80 ? '#1F9D55' : '#D97706'
+			fitBg.value = perCard <= 80 ? '#E7F7EE' : '#FEF3E2'
+		} else if (result.totalGB <= 24) {
+			fitText.value = '消费级单卡可行'
+			fitColor.value = '#1F9D55'
+			fitBg.value = '#E7F7EE'
+		} else if (result.totalGB <= 80) {
+			fitText.value = '需大显存卡'
+			fitColor.value = '#D97706'
+			fitBg.value = '#FEF3E2'
+		} else {
+			fitText.value = '需多卡切分'
+			fitColor.value = '#D93025'
+			fitBg.value = '#FDECEC'
+		}
+
+		// 单张 80 GB 卡在当前设置下最多能跑几个并发
+		const single = currentInput()
+		single.tp = 1
+		const maxBatch = maxBatchOf(single, 80)
+		if (maxBatch <= 0) {
+			batchHint.value = '当前设置单张 80 GB 卡放不下，需要减精度、缩上下文或上多卡。'
+		} else {
+			batchHint.value = '参考：单张 80 GB 卡、上下文 ' + contextText(input.contextLength) + ' 时，最多约 ' +
+				maxBatch.toString() + ' 路并发（含 ' + input.overheadPct.toString() + '% 开销与 ' +
+				input.reservePct.toString() + '% 预留）。'
+		}
+	}
+
+	// ---------------- 交互
+
+	const onPickMode = (index: number) => {
+		modeIndex.value = index
+		recalc()
+	}
+
+	const onPickPreset = (preset: ModelPreset) => {
+		presetName.value = preset.name
+		paramsText.value = (Math.round(preset.paramsB * 10) / 10).toString()
+		layersText.value = preset.layers.toString()
+		kvHeadsText.value = preset.kvHeads.toString()
+		headDimText.value = preset.headDim.toString()
+		recalc()
+	}
+
+	const onParamsInput = (event: UniInputEvent) => {
+		paramsText.value = event.detail.value
+		presetName.value = ''
+		recalc()
+	}
+
+	const onLayersInput = (event: UniInputEvent) => {
+		layersText.value = event.detail.value
+		presetName.value = ''
+		recalc()
+	}
+
+	const onKvHeadsInput = (event: UniInputEvent) => {
+		kvHeadsText.value = event.detail.value
+		presetName.value = ''
+		recalc()
+	}
+
+	const onHeadDimInput = (event: UniInputEvent) => {
+		headDimText.value = event.detail.value
+		presetName.value = ''
+		recalc()
+	}
+
+	const onPickWeight = (index: number) => {
+		weightIndex.value = index
+		recalc()
+	}
+
+	const onPickKv = (index: number) => {
+		kvIndex.value = index
+		recalc()
+	}
+
+	const onPickContext = (length: number) => {
+		contextLength.value = length
+		recalc()
+	}
+
+	const onBatchInput = (event: UniInputEvent) => {
+		batchText.value = event.detail.value
+		recalc()
+	}
+
+	const onPickTp = (index: number) => {
+		tpIndex.value = index
+		recalc()
+	}
+
+	const onOverheadInput = (event: UniInputEvent) => {
+		overheadText.value = event.detail.value
+		recalc()
+	}
+
+	const onReserveInput = (event: UniInputEvent) => {
+		reserveText.value = event.detail.value
+		recalc()
+	}
+
+	const onActivationInput = (event: UniInputEvent) => {
+		activationText.value = event.detail.value
+		recalc()
+	}
+
+	recalc()
+</script>
+
+<style>
+	.page {
+		flex: 1;
+		background-color: #F8F8F8;
+	}
+
+	.container {
+		padding: 24rpx;
+	}
+
+	.card {
+		background-color: #FFFFFF;
+		border-radius: 16rpx;
+		padding: 24rpx;
+		margin-bottom: 24rpx;
+	}
+
+	.card-title {
+		font-size: 30rpx;
+		font-weight: bold;
+		color: #1F2933;
+	}
+
+	.field-label {
+		font-size: 24rpx;
+		color: #8A94A6;
+	}
+
+	.field-gap {
+		margin-top: 20rpx;
+	}
+
+	.seg-row {
+		flex-direction: row;
+		margin-top: 16rpx;
+	}
+
+	.seg-chip {
+		flex: 1;
+		align-items: center;
+		padding-top: 16rpx;
+		padding-bottom: 16rpx;
+		margin-right: 12rpx;
+		border-radius: 12rpx;
+		border-width: 1rpx;
+		border-style: solid;
+		border-color: #E5E5E5;
+	}
+
+	.seg-text {
+		font-size: 26rpx;
+	}
+
+	.chip-wrap {
+		flex-direction: row;
+		flex-wrap: wrap;
+		margin-top: 10rpx;
+	}
+
+	.preset-chip {
+		padding-top: 10rpx;
+		padding-bottom: 10rpx;
+		padding-left: 20rpx;
+		padding-right: 20rpx;
+		margin-right: 12rpx;
+		margin-bottom: 12rpx;
+		border-radius: 24rpx;
+		border-width: 1rpx;
+		border-style: solid;
+		border-color: #E5E5E5;
+	}
+
+	.preset-text {
+		font-size: 24rpx;
+	}
+
+	.chip-hover {
+		opacity: 0.7;
+	}
+
+	.input-grid {
+		flex-direction: row;
+		flex-wrap: wrap;
+		margin-top: 12rpx;
+	}
+
+	.input-cell {
+		width: 50%;
+		margin-top: 12rpx;
+		padding-right: 8rpx;
+	}
+
+	.input-label {
+		font-size: 22rpx;
+		color: #8A94A6;
+	}
+
+	.num-input {
+		height: 68rpx;
+		margin-top: 6rpx;
+		padding-left: 16rpx;
+		padding-right: 16rpx;
+		font-size: 26rpx;
+		color: #1F2933;
+		background-color: #F7F8FA;
+		border-radius: 10rpx;
+	}
+
+	.result-head {
+		flex-direction: row;
+		align-items: center;
+		justify-content: space-between;
+	}
+
+	.result-left {
+		flex: 1;
+	}
+
+	.result-label {
+		font-size: 24rpx;
+		color: #8A94A6;
+	}
+
+	.result-total {
+		margin-top: 4rpx;
+		font-size: 52rpx;
+		font-weight: bold;
+		color: #007AFF;
+	}
+
+	.result-sub {
+		margin-top: 2rpx;
+		font-size: 22rpx;
+		color: #8A94A6;
+	}
+
+	.status-box {
+		padding-top: 10rpx;
+		padding-bottom: 10rpx;
+		padding-left: 18rpx;
+		padding-right: 18rpx;
+		border-radius: 10rpx;
+		margin-left: 16rpx;
+	}
+
+	.status-text {
+		font-size: 22rpx;
+		font-weight: bold;
+	}
+
+	.metric-row {
+		flex-direction: row;
+		align-items: center;
+		justify-content: space-between;
+		margin-top: 16rpx;
+		padding-top: 16rpx;
+		border-top-width: 1rpx;
+		border-top-style: solid;
+		border-top-color: #F0F1F3;
+	}
+
+	.metric-label {
+		font-size: 24rpx;
+		color: #5C6673;
+	}
+
+	.metric-value {
+		font-size: 24rpx;
+		color: #1F2933;
+	}
+
+	.card-chip {
+		padding-top: 10rpx;
+		padding-bottom: 10rpx;
+		padding-left: 18rpx;
+		padding-right: 18rpx;
+		margin-right: 12rpx;
+		margin-bottom: 12rpx;
+		border-radius: 10rpx;
+		background-color: #F7F8FA;
+	}
+
+	.card-chip-text {
+		font-size: 24rpx;
+	}
+
+	.hint-text {
+		margin-top: 12rpx;
+		font-size: 22rpx;
+		color: #8A94A6;
+		line-height: 32rpx;
+	}
+
+	.empty-box {
+		padding-top: 40rpx;
+		padding-bottom: 40rpx;
+		align-items: center;
+	}
+
+	.empty-icon {
+		font-size: 64rpx;
+	}
+
+	.empty-text {
+		margin-top: 16rpx;
+		font-size: 26rpx;
+		color: #8A94A6;
+		text-align: center;
+	}
+
+	.formula-line {
+		margin-top: 14rpx;
+		font-size: 24rpx;
+		color: #1F2933;
+		line-height: 36rpx;
+	}
+
+	.tip-text {
+		margin-top: 16rpx;
+		font-size: 22rpx;
+		color: #8A94A6;
+		line-height: 36rpx;
+	}
+</style>

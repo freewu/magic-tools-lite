@@ -1,0 +1,410 @@
+// 大模型显存估算。纯逻辑，不依赖界面。
+//
+// 推理：总显存 = 权重 + KV Cache + 激活 / 框架开销 + 预留余量
+//   · 权重 GB = 参数量(B) × 每参数字节数（FP32 4 / BF16 2 / INT8 1 / INT4 0.5）
+//   · KV GB = 2 × 层数 × KV 头数 × head 维度 × 上下文长度 × KV 精度字节 × 并发 / 1e9
+//   · 激活与框架开销、预留余量按比例叠加（CUDA 上下文、显存碎片、临时张量）
+// 训练：总显存 = 权重 + 梯度 + 优化器状态 + 激活 + KV + 开销 + 预留
+//   · 梯度与权重同精度，优化器按 AdamW FP32（主权重 4 + 一阶 4 + 二阶 4 = 12 字节 / 参数）
+//   · BF16 + AdamW 全参训练 ≈ 16 字节 / 参数（不含激活），即约 8 倍 BF16 权重
+// 多卡：权重与 KV 都按张量并行 TP 均分，单卡 ≈ 总量 / TP。
+// 单位统一用 1e9 字节（厂商标称 GB），实际 GiB 会小 7% 左右。
+
+export class Precision {
+	key: string = ''
+	label: string = ''
+	bytes: number = 0
+
+	constructor(key: string, label: string, bytes: number) {
+		this.key = key
+		this.label = label
+		this.bytes = bytes
+	}
+}
+
+// 权重量化精度
+export const WEIGHT_PRECISIONS: Precision[] = [
+	new Precision('fp32', 'FP32', 4),
+	new Precision('bf16', 'BF16 / FP16', 2),
+	new Precision('int8', 'FP8 / INT8', 1),
+	new Precision('int4', 'INT4', 0.5)
+]
+
+// KV Cache 精度
+export const KV_PRECISIONS: Precision[] = [
+	new Precision('bf16', 'BF16', 2),
+	new Precision('fp8', 'FP8', 1)
+]
+
+// 注意力结构预设（层数 / KV 头数 / 单头维度），KV 头数已按 GQA 填好
+export class ModelPreset {
+	name: string = ''
+	paramsB: number = 7
+	layers: number = 28
+	kvHeads: number = 4
+	headDim: number = 128
+
+	constructor(name: string, paramsB: number, layers: number, kvHeads: number, headDim: number) {
+		this.name = name
+		this.paramsB = paramsB
+		this.layers = layers
+		this.kvHeads = kvHeads
+		this.headDim = headDim
+	}
+}
+
+export const MODEL_PRESETS: ModelPreset[] = [
+	new ModelPreset('Llama 3.2 1B', 1.2, 16, 8, 64),
+	new ModelPreset('Llama 3.2 3B', 3, 28, 8, 128),
+	new ModelPreset('Llama 3.1 8B', 8, 32, 8, 128),
+	new ModelPreset('Qwen2.5 7B', 7, 28, 4, 128),
+	new ModelPreset('Qwen3 8B', 8, 36, 8, 128),
+	new ModelPreset('GLM-4 9B', 9, 40, 4, 128),
+	new ModelPreset('Gemma 2 27B', 27, 46, 16, 128),
+	new ModelPreset('Qwen2.5 32B', 32, 64, 8, 128),
+	new ModelPreset('Llama 3.1 70B', 70, 80, 8, 128),
+	new ModelPreset('Qwen2.5 72B', 72, 80, 8, 128)
+]
+
+// ---------------------------------------------------------------- 输入
+
+export const MODE_INFER = 0
+export const MODE_TRAIN = 1
+
+export class VramInput {
+	// 0 推理 / 1 训练
+	mode: number = MODE_INFER
+	paramsB: number = 7
+	weightPrecision: number = 1
+	layers: number = 28
+	kvHeads: number = 4
+	headDim: number = 128
+	contextLength: number = 8192
+	kvPrecision: number = 0
+	// 并发序列数
+	batch: number = 1
+	// 激活 / 框架开销（占 权重 + KV + 训练项 的比例，%）
+	overheadPct: number = 8
+	// 预留余量（%）
+	reservePct: number = 10
+	// 训练时的激活开销（占权重的比例，%）
+	activationPct: number = 20
+	// 张量并行卡数
+	tp: number = 1
+}
+
+// ---------------------------------------------------------------- 结果
+
+export class VramResult {
+	// 各分项（GB）
+	weightGB: number = 0
+	kvGB: number = 0
+	gradGB: number = 0
+	optimizerGB: number = 0
+	activationGB: number = 0
+	overheadGB: number = 0
+	reserveGB: number = 0
+	totalGB: number = 0
+	// 单卡（按 TP 均分）
+	perCardGB: number = 0
+	// 训练总字节 / 参数，方便核对
+	trainBytesPerParam: number = 0
+}
+
+export function fmtGB(value: number): string {
+	if (value < 0) {
+		return '0 GB'
+	}
+	if (value >= 100) {
+		return (Math.round(value * 10) / 10).toFixed(1) + ' GB'
+	}
+	if (value >= 10) {
+		return (Math.round(value * 10) / 10).toFixed(1) + ' GB'
+	}
+	return (Math.round(value * 100) / 100).toFixed(2) + ' GB'
+}
+
+export function fmtPct(part: number, total: number): string {
+	if (total <= 0) {
+		return '0%'
+	}
+	return (Math.round(part / total * 1000) / 10).toFixed(1) + '%'
+}
+
+export function computeVram(input: VramInput): VramResult {
+	const result = new VramResult()
+	const weightBytes = WEIGHT_PRECISIONS[input.weightPrecision].bytes
+	const kvBytes = KV_PRECISIONS[input.kvPrecision].bytes
+
+	// 权重：参数量(B) × 每参数字节
+	result.weightGB = input.paramsB * weightBytes
+
+	// KV Cache：2 × L × Hkv × Dhead × S × 字节 × 并发
+	const kvBytesTotal = 2 * input.layers * input.kvHeads * input.headDim * input.contextLength * kvBytes *
+		input.batch
+	result.kvGB = kvBytesTotal / 1000000000
+
+	let base = result.weightGB + result.kvGB
+	if (input.mode == MODE_TRAIN) {
+		// 梯度与权重同精度
+		result.gradGB = input.paramsB * weightBytes
+		// AdamW：主权重 FP32 + 一阶矩 + 二阶矩，共 12 字节 / 参数
+		result.optimizerGB = input.paramsB * 12
+		// 激活按权重的比例粗估（随 batch、序列长度增长，差异很大）
+		result.activationGB = result.weightGB * input.activationPct / 100
+		result.trainBytesPerParam = weightBytes * 2 + 12
+		base = base + result.gradGB + result.optimizerGB + result.activationGB
+	}
+
+	result.overheadGB = base * input.overheadPct / 100
+	result.reserveGB = (base + result.overheadGB) * input.reservePct / 100
+	result.totalGB = base + result.overheadGB + result.reserveGB
+	const tp = input.tp >= 1 ? input.tp : 1
+	result.perCardGB = result.totalGB / tp
+	return result
+}
+
+// 按单卡显存档位估算需要的卡数（向上取整，至少 1 张）
+export function cardsNeeded(totalGB: number, cardGB: number): number {
+	if (cardGB <= 0) {
+		return 1
+	}
+	const count = Math.ceil(totalGB / cardGB * 100 / 100)
+	return count < 1 ? 1 : count
+}
+
+// 推荐在给定可用显存下，能放下的最佳并发数（KV Cache 线性增长，二分查找）
+export function maxBatchOf(input: VramInput, availableGB: number): number {
+	let low = 1
+	let high = 512
+	if (computeVramOfBatch(input, 1) > availableGB) {
+		return 0
+	}
+	while (low < high) {
+		const mid = Math.floor((low + high + 1) / 2)
+		if (computeVramOfBatch(input, mid) <= availableGB) {
+			low = mid
+		} else {
+			high = mid - 1
+		}
+	}
+	return low
+}
+
+function computeVramOfBatch(input: VramInput, batch: number): number {
+	const copy = new VramInput()
+	copy.mode = input.mode
+	copy.paramsB = input.paramsB
+	copy.weightPrecision = input.weightPrecision
+	copy.layers = input.layers
+	copy.kvHeads = input.kvHeads
+	copy.headDim = input.headDim
+	copy.contextLength = input.contextLength
+	copy.kvPrecision = input.kvPrecision
+	copy.batch = batch
+	copy.overheadPct = input.overheadPct
+	copy.reservePct = input.reservePct
+	copy.activationPct = input.activationPct
+	copy.tp = input.tp
+	return computeVram(copy).totalGB
+}
+
+// ---------------------------------------------------------------- 数字解析
+
+// 解析正数（允许小数），非法返回 -1
+export function parseNumberText(text: string): number {
+	const s = text.trim()
+	if (s.length == 0 || s.length > 12) {
+		return -1
+	}
+	let dotCount = 0
+	let digits = 0
+	for (let i = 0; i < s.length; i++) {
+		const c = s.charCodeAt(i)
+		if (c == 46) {
+			// 小数点
+			dotCount++
+			if (dotCount > 1) {
+				return -1
+			}
+		} else if (c >= 48 && c <= 57) {
+			digits++
+		} else {
+			return -1
+		}
+	}
+	if (digits == 0) {
+		return -1
+	}
+	const value = parseFloat(s)
+	if (value < 0 || value > 1000000000) {
+		return -1
+	}
+	return value
+}
+
+// 解析正整数（层数、头数、上下文、并发、卡数），非法返回 -1
+export function parseIntegerText(text: string): number {
+	const s = text.trim()
+	if (s.length == 0 || s.length > 9) {
+		return -1
+	}
+	for (let i = 0; i < s.length; i++) {
+		const c = s.charCodeAt(i)
+		if (c < 48 || c > 57) {
+			return -1
+		}
+	}
+	const value = parseInt(s)
+	if (value <= 0 || value > 1000000000) {
+		return -1
+	}
+	return value
+}
+
+// 上下文长度 → 「128K」这种文案
+export function contextText(length: number): string {
+	if (length >= 1048576) {
+		return (Math.round(length / 1048576 * 10) / 10).toString() + 'M'
+	}
+	if (length >= 1024) {
+		return Math.round(length / 1024).toString() + 'K'
+	}
+	return length.toString()
+}
+
+// 参数量 → 「70B」这种文案
+export function paramsText(paramsB: number): string {
+	return (Math.round(paramsB * 10) / 10).toString() + 'B'
+}
+
+// 显存档位推荐
+export class CardFit {
+	cardGB: number = 0
+	cards: number = 0
+	fits: boolean = false
+
+	constructor(cardGB: number, cards: number, fits: boolean) {
+		this.cardGB = cardGB
+		this.cards = cards
+		this.fits = fits
+	}
+
+	text(): string {
+		return this.cards.toString() + ' × ' + this.cardGB.toString() + ' GB'
+	}
+}
+
+export function cardFitsOf(totalGB: number): CardFit[] {
+	const sizes: number[] = [24, 48, 80, 141]
+	const list: CardFit[] = []
+	for (let i = 0; i < sizes.length; i++) {
+		const size = sizes[i]
+		const count = cardsNeeded(totalGB, size)
+		list.push(new CardFit(size, count, count == 1))
+	}
+	return list
+}
+
+// ---------------------------------------------------------------- 记住上次输入
+
+const VRAM_MODE_KEY = 'vram-mode'
+const VRAM_PARAMS_KEY = 'vram-params'
+const VRAM_WEIGHT_KEY = 'vram-weight-precision'
+const VRAM_LAYERS_KEY = 'vram-layers'
+const VRAM_KV_HEADS_KEY = 'vram-kv-heads'
+const VRAM_HEAD_DIM_KEY = 'vram-head-dim'
+const VRAM_CONTEXT_KEY = 'vram-context'
+const VRAM_KV_PRECISION_KEY = 'vram-kv-precision'
+const VRAM_BATCH_KEY = 'vram-batch'
+const VRAM_TP_KEY = 'vram-tp'
+
+export class VramDraft {
+	modeText: string = ''
+	paramsText: string = ''
+	weightPrecision: number = 1
+	layersText: string = ''
+	kvHeadsText: string = ''
+	headDimText: string = ''
+	contextText: string = '8192'
+	kvPrecision: number = 0
+	batchText: string = '1'
+	tpText: string = '1'
+
+	constructor() {}
+}
+
+export function defaultVramDraft(): VramDraft {
+	const draft = new VramDraft()
+	draft.paramsText = '7'
+	draft.layersText = '28'
+	draft.kvHeadsText = '4'
+	draft.headDimText = '128'
+	return draft
+}
+
+// 本机缓存读出来可能是 null 或空字符串，都当作「没存过」
+function savedText(key: string): string {
+	const value = uni.getStorageSync(key)
+	if (value == null) {
+		return ''
+	}
+	return value as string
+}
+
+export function loadVramDraft(): VramDraft {
+	const draft = defaultVramDraft()
+	if (savedText(VRAM_MODE_KEY) == '1') {
+		draft.modeText = '1'
+	}
+	const params = savedText(VRAM_PARAMS_KEY)
+	if (params != '') {
+		draft.paramsText = params
+	}
+	const weight = parseIntegerText(savedText(VRAM_WEIGHT_KEY))
+	if (weight >= 0 && weight < WEIGHT_PRECISIONS.length) {
+		draft.weightPrecision = weight
+	}
+	const layers = savedText(VRAM_LAYERS_KEY)
+	if (layers != '') {
+		draft.layersText = layers
+	}
+	const kvHeads = savedText(VRAM_KV_HEADS_KEY)
+	if (kvHeads != '') {
+		draft.kvHeadsText = kvHeads
+	}
+	const headDim = savedText(VRAM_HEAD_DIM_KEY)
+	if (headDim != '') {
+		draft.headDimText = headDim
+	}
+	const context = savedText(VRAM_CONTEXT_KEY)
+	if (context != '') {
+		draft.contextText = context
+	}
+	const kvPrecision = parseIntegerText(savedText(VRAM_KV_PRECISION_KEY))
+	if (kvPrecision >= 0 && kvPrecision < KV_PRECISIONS.length) {
+		draft.kvPrecision = kvPrecision
+	}
+	const batch = savedText(VRAM_BATCH_KEY)
+	if (batch != '') {
+		draft.batchText = batch
+	}
+	const tp = savedText(VRAM_TP_KEY)
+	if (tp != '') {
+		draft.tpText = tp
+	}
+	return draft
+}
+
+export function saveVramDraft(draft: VramDraft) {
+	uni.setStorageSync(VRAM_MODE_KEY, draft.modeText)
+	uni.setStorageSync(VRAM_PARAMS_KEY, draft.paramsText)
+	uni.setStorageSync(VRAM_WEIGHT_KEY, draft.weightPrecision.toString())
+	uni.setStorageSync(VRAM_LAYERS_KEY, draft.layersText)
+	uni.setStorageSync(VRAM_KV_HEADS_KEY, draft.kvHeadsText)
+	uni.setStorageSync(VRAM_HEAD_DIM_KEY, draft.headDimText)
+	uni.setStorageSync(VRAM_CONTEXT_KEY, draft.contextText)
+	uni.setStorageSync(VRAM_KV_PRECISION_KEY, draft.kvPrecision.toString())
+	uni.setStorageSync(VRAM_BATCH_KEY, draft.batchText)
+	uni.setStorageSync(VRAM_TP_KEY, draft.tpText)
+}
