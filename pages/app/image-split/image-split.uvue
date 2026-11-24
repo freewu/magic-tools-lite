@@ -1,0 +1,1020 @@
+<template>
+	<view class="page-shell">
+		<scroll-view class="page">
+			<view class="container">
+				<!-- 原图 -->
+				<view class="card">
+					<view class="card-head">
+						<text class="card-title">原图</text>
+						<text class="head-action" v-if="sourcePath != ''" @click="onRemove">移除</text>
+					</view>
+
+					<view class="picker" v-if="sourcePath == ''" @click="onPickImage">
+						<text class="picker-icon">🖼️</text>
+						<text class="picker-title">点这里选择一张图片</text>
+						<text class="picker-hint">在本地处理，不会上传</text>
+					</view>
+
+					<view class="preview-wrap" v-else>
+						<image :src="sourcePath" mode="widthFix" class="preview-img" />
+						<view class="grid-line-v" v-for="(item, index) in vLineStyles" :key="'v' + index" :style="item" />
+						<view class="grid-line-h" v-for="(item, index) in hLineStyles" :key="'h' + index" :style="item" />
+						<view class="grid-index-box" v-for="(item, index) in labelStyles" :key="'l' + index" :style="item.style()">
+							<text class="grid-index">{{ item.text }}</text>
+						</view>
+					</view>
+
+					<text class="stat-text">{{ imageText }}</text>
+					<text class="error-text" v-if="errorText != ''">{{ errorText }}</text>
+
+					<view class="btn-row">
+						<view class="btn btn-primary" @click="onPickImage">
+							<text class="btn-text btn-text-primary">{{ sourcePath == '' ? '选择图片' : '换一张' }}</text>
+						</view>
+						<view class="btn" @click="onUseSample">
+							<text class="btn-text">用示例图片</text>
+						</view>
+					</view>
+				</view>
+
+				<!-- 分割设置 -->
+				<view class="card">
+					<view class="card-head">
+						<text class="card-title">分割设置</text>
+						<text class="card-sub">{{ planText }}</text>
+					</view>
+
+					<text class="label">分成几份</text>
+					<view class="chip-row">
+						<view class="chip" :class="{ 'chip-on': count == item }" v-for="(item, index) in countOptions" :key="index"
+							@click="onPickCount(item)">
+							<text class="chip-text" :class="{ 'chip-text-on': count == item }">{{ item }} 份</text>
+						</view>
+					</view>
+
+					<text class="label">分割方向</text>
+					<view class="chip-row">
+						<view class="chip" :class="{ 'chip-on': layout == index }" v-for="(item, index) in layoutOptions" :key="index"
+							@click="onPickLayout(index)">
+							<text class="chip-text" :class="{ 'chip-text-on': layout == index }">{{ item.name }}</text>
+						</view>
+					</view>
+
+					<text class="label">预览分割线（{{ gap }} px，0 为无缝）</text>
+					<view class="chip-row">
+						<view class="chip" :class="{ 'chip-on': gap == item }" v-for="(item, index) in gapOptions" :key="index"
+							@click="onPickGap(item)">
+							<text class="chip-text" :class="{ 'chip-text-on': gap == item }">{{ item }}</text>
+						</view>
+					</view>
+
+					<text class="label">每块输出宽度（0 = 保持原尺寸）</text>
+					<view class="input-row">
+						<input class="input" type="number" v-model="outWidthText" placeholder="0" @blur="onWidthBlur" />
+						<text class="input-unit">px</text>
+					</view>
+
+					<text class="label">输出格式</text>
+					<view class="chip-row">
+						<view class="chip" :class="{ 'chip-on': format == index }" v-for="(item, index) in formatNames" :key="index"
+							@click="onPickFormat(index)">
+							<text class="chip-text" :class="{ 'chip-text-on': format == index }">{{ item }}</text>
+						</view>
+					</view>
+
+					<text class="label">文件名前缀</text>
+					<view class="input-row">
+						<input class="input" v-model="prefix" placeholder="image" @blur="onPrefixBlur" />
+					</view>
+
+					<text class="label">编号方式</text>
+					<view class="chip-row">
+						<view class="chip" :class="{ 'chip-on': numberMode == index }" v-for="(item, index) in numberNames" :key="index"
+							@click="onPickNumber(index)">
+							<text class="chip-text" :class="{ 'chip-text-on': numberMode == index }">{{ item }}</text>
+						</view>
+					</view>
+
+					<text class="hint">{{ nameHint }}</text>
+
+					<view class="btn-row">
+						<view class="btn btn-primary" @click="onGenerate">
+							<text class="btn-text btn-text-primary">{{ generating ? '正在生成…' : '✂️ 生成切片' }}</text>
+						</view>
+					</view>
+				</view>
+
+				<!-- 切片结果 -->
+				<view class="card" v-if="pieces.length > 0">
+					<view class="card-head">
+						<text class="card-title">切片结果</text>
+						<text class="head-action" @click="onSaveAll">保存全部</text>
+					</view>
+					<text class="stat-text">{{ resultText }}</text>
+
+					<view class="piece" v-for="(item, index) in pieces" :key="index">
+						<image :src="item.path" mode="aspectFit" class="piece-img" />
+						<view class="piece-info">
+							<text class="piece-name">{{ item.name }}</text>
+							<text class="piece-size">{{ item.sizeText() }}</text>
+						</view>
+						<view class="piece-btn" @click="onSaveOne(item)">
+							<text class="piece-btn-text">保存</text>
+						</view>
+					</view>
+				</view>
+
+				<!-- 说明 -->
+				<view class="card">
+					<text class="card-title">说明</text>
+					<text class="note">· 切图完全在本地完成，图片不会上传到任何服务器。</text>
+					<text class="note">· 宽高除不尽时，余下的像素按四舍五入分给前几块，每块最多相差 1 像素；按顺序拼回去与原图完全一致。</text>
+					<text class="note">· PNG 无损、支持透明背景；JPEG 体积更小，质量固定 0.92。</text>
+					<text class="note">· 每块输出宽度留 0 表示保持原分辨率，填数字则等比缩放。</text>
+				</view>
+			</view>
+		</scroll-view>
+		<AppMenu />
+		<!-- 切片用画布（App 端必需，Web 端走 DOM canvas 不依赖它） -->
+		<canvas id="is-canvas" class="hidden-canvas" />
+	</view>
+</template>
+
+<script setup>
+	import AppMenu from '../../../components/app-menu.uvue'
+	import {
+		SPLIT_COUNTS,
+		SplitLayout,
+		layoutsOf,
+		SplitRect,
+		splitRects,
+		Piece,
+		OverlayLine,
+		OverlayLabel,
+		verticalLinesOf,
+		horizontalLinesOf,
+		labelsOf,
+		NUMBER_SEQUENTIAL,
+		NUMBER_ROW_COL,
+		NUMBER_NAMES,
+		FORMAT_PNG,
+		FORMAT_JPEG,
+		FORMAT_NAMES,
+		FORMAT_EXTS,
+		GAP_OPTIONS,
+		sanitizePrefix,
+		pieceName,
+		outputSizeOf,
+		sizeTextOf,
+		ImageSplitDraft,
+		loadImageSplitDraft,
+		saveImageSplitDraft
+	} from './lib.uts'
+
+	const SAMPLE_PATH = '/static/sample-split.png'
+	const CANVAS_ID = 'is-canvas'
+	const JPEG_QUALITY = 0.92
+
+	let sourcePath = ref('')
+	let imageWidth = ref(0)
+	let imageHeight = ref(0)
+
+	let count = ref(3)
+	let countOptions: number[] = SPLIT_COUNTS
+	let layout = ref(0)
+	let layoutOptions = ref<SplitLayout[]>(layoutsOf(3))
+	let gap = ref(2)
+	let gapOptions: number[] = GAP_OPTIONS
+	let outWidth = ref(0)
+	let outWidthText = ref('0')
+	let format = ref(FORMAT_PNG)
+	let numberMode = ref(NUMBER_SEQUENTIAL)
+	let prefix = ref('image')
+
+	let pieces = ref<Piece[]>([])
+	let generating = ref(false)
+	let errorText = ref('')
+
+	let vLineStyles = ref<string[]>([])
+	let hLineStyles = ref<string[]>([])
+	let labelStyles = ref<OverlayLabel[]>([])
+
+	let canvasCtx: CanvasRenderingContext2D | null = null
+	let ctxRetryTimer = 0
+	let ctxRetryCount = 0
+
+	let formatNames: string[] = FORMAT_NAMES
+	let numberNames: string[] = NUMBER_NAMES
+
+	// ------------------------------------------------------------ 文案
+
+	const imageText = computed((): string => {
+		if (sourcePath.value == '') {
+			return '还没有选图片'
+		}
+		if (imageWidth.value <= 0 || imageHeight.value <= 0) {
+			return '正在读取图片尺寸…'
+		}
+		return '原图 ' + sizeTextOf(imageWidth.value, imageHeight.value)
+	})
+
+	const planText = computed((): string => {
+		if (count.value <= 1) {
+			return ''
+		}
+		return layoutOptions.value[layout.value].name + ' · ' + count.value.toString() + ' 份'
+	})
+
+	// 按 3 张列举前几个输出文件名，让用户直接看到编号规则
+	const nameHint = computed((): string => {
+		const total = count.value
+		const ext = FORMAT_EXTS[format.value]
+		const safe = sanitizePrefix(prefix.value)
+		if (total <= 1) {
+			return '输出：' + safe + '.' + ext
+		}
+		if (numberMode.value == NUMBER_ROW_COL) {
+			const layoutItem = layoutOptions.value[layout.value]
+			let tail = ''
+			if (layoutItem.cols >= 2) {
+				tail = ' … ' + safe + '_r' + layoutItem.rows.toString() + 'c' + layoutItem.cols.toString() + '.' + ext
+			} else {
+				tail = ' … ' + safe + '_r' + layoutItem.rows.toString() + 'c1.' + ext
+			}
+			return '输出：' + safe + '_r1c1.' + ext + tail
+		}
+		const totalText = total > 9 ? '01' : '1'
+		return '输出：' + safe + '_' + totalText + '.' + ext + ' … ' + safe + '_' + sanitizeIndex(total, total) + '.' + ext
+	})
+
+	const resultText = computed((): string => {
+		if (pieces.value.length == 0) {
+			return ''
+		}
+		let total = 0
+		for (let i = 0; i < pieces.value.length; i++) {
+			total += pieces.value[i].width * pieces.value[i].height
+		}
+		return pieces.value.length.toString() + ' 块 · 合计 ' + total.toString() + ' 像素 · ' +
+			FORMAT_NAMES[format.value]
+	})
+
+	function sanitizeIndex(index: number, total: number): string {
+		if (total > 9 && index < 10) {
+			return '0' + index.toString()
+		}
+		return index.toString()
+	}
+
+	// ------------------------------------------------------------ 预览
+
+	function refreshPreview() {
+		const rects = splitRects(imageWidth.value, imageHeight.value, layoutOptions.value[layout.value].rows,
+			layoutOptions.value[layout.value].cols)
+		const gapRpx = gap.value * 2
+		const vLines = verticalLinesOf(rects, imageWidth.value, layoutOptions.value[layout.value].rows,
+			layoutOptions.value[layout.value].cols)
+		const hLines = horizontalLinesOf(rects, imageHeight.value, layoutOptions.value[layout.value].rows,
+			layoutOptions.value[layout.value].cols)
+		const vStyles: string[] = []
+		for (let i = 0; i < vLines.length; i++) {
+			vStyles.push(vLines[i].verticalStyle(gapRpx))
+		}
+		const hStyles: string[] = []
+		for (let i = 0; i < hLines.length; i++) {
+			hStyles.push(hLines[i].horizontalStyle(gapRpx))
+		}
+		vLineStyles.value = vStyles
+		hLineStyles.value = hStyles
+		labelStyles.value = labelsOf(rects, imageWidth.value, imageHeight.value, numberMode.value, count.value)
+	}
+
+	// ------------------------------------------------------------ 选图
+
+	function onPickImage() {
+		// #ifdef WEB
+		// Web 端没有 uni.chooseImage（web 运行时未提供），自己造一个隐藏的 file input
+		pickOnWeb()
+		// #endif
+		// #ifndef WEB
+		uni.chooseImage({
+			count: 1,
+			success: (res) => {
+				const paths = res.tempFilePaths
+				if (paths.length == 0) {
+					return
+				}
+				applyImage(paths[0])
+			},
+			fail: () => {
+				errorText.value = '没有选中图片'
+			}
+		})
+		// #endif
+	}
+
+	// #ifdef WEB
+	function pickOnWeb() {
+		const doc = globalThis.document
+		const input = doc.createElement('input')
+		input.type = 'file'
+		input.accept = 'image/*'
+		input.onchange = () => {
+			const files = input.files
+			if (files == null || files.length == 0) {
+				return
+			}
+			// 用 blob URL 交给 <image> 与 canvas，省掉 base64 大字符串
+			const url = globalThis.URL.createObjectURL(files[0])
+			applyImage(url)
+		}
+		input.click()
+	}
+	// #endif
+
+	function onUseSample() {
+		applyImage(SAMPLE_PATH)
+	}
+
+	function onRemove() {
+		sourcePath.value = ''
+		imageWidth.value = 0
+		imageHeight.value = 0
+		pieces.value = []
+		refreshPreview()
+	}
+
+	function applyImage(path: string) {
+		pieces.value = []
+		errorText.value = ''
+		sourcePath.value = path
+		// #ifdef WEB
+		loadSizeOnWeb(path)
+		// #endif
+		// #ifndef WEB
+		loadSizeOnApp(path)
+		// #endif
+	}
+
+	// #ifdef WEB
+	// Web 端用 DOM 图片取尺寸：drawImage 也复用它，避免依赖 canvasToTempFilePath
+	function loadSizeOnWeb(path: string) {
+		const doc = globalThis.document
+		const img = doc.createElement('img')
+		img.onload = () => {
+			imageWidth.value = img.naturalWidth
+			imageHeight.value = img.naturalHeight
+			refreshPreview()
+		}
+		img.onerror = () => {
+			errorText.value = '图片读取失败，换一张试试'
+			imageWidth.value = 0
+			imageHeight.value = 0
+		}
+		img.src = path
+	}
+	// #endif
+
+	// #ifndef WEB
+	function loadSizeOnApp(path: string) {
+		uni.getImageInfo({
+			src: path,
+			success: (res) => {
+				imageWidth.value = res.width
+				imageHeight.value = res.height
+				refreshPreview()
+			},
+			fail: () => {
+				errorText.value = '图片读取失败，换一张试试'
+			}
+		})
+	}
+	// #endif
+
+	// ------------------------------------------------------------ 设置项
+
+	function applyDraft(draft: ImageSplitDraft) {
+		count.value = draft.count
+		layoutOptions.value = layoutsOf(draft.count)
+		layout.value = draft.layout
+		gap.value = draft.gap
+		outWidth.value = draft.outWidth
+		outWidthText.value = draft.outWidth.toString()
+		format.value = draft.format
+		numberMode.value = draft.numberMode
+		prefix.value = draft.prefix
+	}
+
+	function saveDraft() {
+		const draft = new ImageSplitDraft()
+		draft.count = count.value
+		draft.layout = layout.value
+		draft.gap = gap.value
+		draft.outWidth = outWidth.value
+		draft.format = format.value
+		draft.numberMode = numberMode.value
+		draft.prefix = prefix.value
+		saveImageSplitDraft(draft)
+	}
+
+	function onPickCount(value: number) {
+		count.value = value
+		layoutOptions.value = layoutsOf(value)
+		layout.value = 0
+		pieces.value = []
+		refreshPreview()
+		saveDraft()
+	}
+
+	function onPickLayout(index: number) {
+		layout.value = index
+		pieces.value = []
+		refreshPreview()
+		saveDraft()
+	}
+
+	function onPickGap(value: number) {
+		gap.value = value
+		refreshPreview()
+		saveDraft()
+	}
+
+	function onPickFormat(index: number) {
+		format.value = index
+		pieces.value = []
+		saveDraft()
+	}
+
+	function onPickNumber(index: number) {
+		numberMode.value = index
+		pieces.value = []
+		refreshPreview()
+		saveDraft()
+	}
+
+	function onWidthBlur() {
+		const text = outWidthText.value.trim()
+		let value = 0
+		if (text != '' && isDigits(text)) {
+			value = parseInt(text)
+		}
+		if (value < 0) {
+			value = 0
+		}
+		if (value > 20000) {
+			value = 20000
+		}
+		outWidth.value = value
+		outWidthText.value = value.toString()
+		pieces.value = []
+		saveDraft()
+	}
+
+	function onPrefixBlur() {
+		prefix.value = sanitizePrefix(prefix.value)
+		pieces.value = []
+		saveDraft()
+	}
+
+	function isDigits(text: string): boolean {
+		for (let i = 0; i < text.length; i++) {
+			if (!'0123456789'.includes(text.substring(i, i + 1))) {
+				return false
+			}
+		}
+		return text.length > 0
+	}
+
+	// ------------------------------------------------------------ 生成切片
+
+	function onGenerate() {
+		if (generating.value) {
+			return
+		}
+		if (sourcePath.value == '') {
+			errorText.value = '先选一张图片吧'
+			return
+		}
+		if (imageWidth.value <= 0 || imageHeight.value <= 0) {
+			errorText.value = '还没读到图片尺寸，稍等一下再试'
+			return
+		}
+		const layoutItem = layoutOptions.value[layout.value]
+		const rects = splitRects(imageWidth.value, imageHeight.value, layoutItem.rows, layoutItem.cols)
+		if (rects.length == 0) {
+			errorText.value = '这张图太小了，切不动'
+			return
+		}
+		const ext = FORMAT_EXTS[format.value]
+		const fileType = format.value == FORMAT_JPEG ? 'jpg' : 'png'
+
+		generating.value = true
+		errorText.value = ''
+		pieces.value = []
+
+		// #ifdef WEB
+		sliceOnWeb(rects, ext, fileType)
+		// #endif
+		// #ifndef WEB
+		sliceOnApp(rects, ext, fileType)
+		// #endif
+	}
+
+	// #ifdef WEB
+	function sliceOnWeb(rects: SplitRect[], ext: string, fileType: string) {
+		const doc = globalThis.document
+		const img = doc.createElement('img')
+		img.onload = () => {
+			const list: Piece[] = []
+			for (let i = 0; i < rects.length; i++) {
+				const rect = rects[i]
+				const out = outputSizeOf(rect, outWidth.value)
+				const canvasEl = doc.createElement('canvas')
+				canvasEl.width = out.width
+				canvasEl.height = out.height
+				const ctx = canvasEl.getContext('2d')
+				if (ctx == null) {
+					errorText.value = '浏览器不支持 canvas，换个浏览器试试'
+					generating.value = false
+					return
+				}
+				if (fileType == 'jpg') {
+					// JPEG 没有透明通道，先铺白底，避免透明区域变黑
+					ctx.fillStyle = '#FFFFFF'
+					ctx.fillRect(0, 0, out.width, out.height)
+				}
+				ctx.drawImage(img, rect.x, rect.y, rect.width, rect.height, 0, 0, out.width, out.height)
+				let url = ''
+				if (fileType == 'jpg') {
+					url = canvasEl.toDataURL('image/jpeg', JPEG_QUALITY)
+				} else {
+					url = canvasEl.toDataURL('image/png')
+				}
+				list.push(new Piece(rect.index, pieceName(prefix.value, rect, rects.length, numberMode.value, ext),
+					out.width, out.height, url))
+			}
+			pieces.value = list
+			generating.value = false
+		}
+		img.onerror = () => {
+			errorText.value = '图片加载失败，重新选一次图片'
+			generating.value = false
+		}
+		img.src = sourcePath.value
+	}
+	// #endif
+
+	// #ifndef WEB
+	// App 端：借一张隐藏 canvas 逐块裁剪，再用 canvasToTempFilePath 导出临时文件
+	function sliceOnApp(rects: SplitRect[], ext: string, fileType: string) {
+		if (canvasCtx == null) {
+			requestCanvasCtx(() => {
+				sliceOnApp(rects, ext, fileType)
+			})
+			return
+		}
+		const ctx = canvasCtx!
+		const list: Piece[] = []
+		sliceAppStep(ctx, rects, 0, list, ext, fileType)
+	}
+
+	function sliceAppStep(ctx: CanvasRenderingContext2D, rects: SplitRect[], index: number, list: Piece[],
+		ext: string, fileType: string) {
+		if (index >= rects.length) {
+			pieces.value = list
+			generating.value = false
+			return
+		}
+		const rect = rects[index]
+		const out = outputSizeOf(rect, outWidth.value)
+		const canvas = ctx.canvas
+		canvas.width = out.width
+		canvas.height = out.height
+		if (fileType == 'jpg') {
+			ctx.fillStyle = '#FFFFFF'
+			ctx.fillRect(0, 0, out.width, out.height)
+		}
+		// uts 的 drawImage 参数顺序：目标在前，源在后
+		ctx.drawImage(sourcePath.value, 0, 0, out.width, out.height, rect.x, rect.y, rect.width, rect.height)
+		uni.canvasToTempFilePath({
+			x: 0,
+			y: 0,
+			width: out.width,
+			height: out.height,
+			destWidth: out.width,
+			destHeight: out.height,
+			canvasId: CANVAS_ID,
+			fileType: fileType,
+			quality: JPEG_QUALITY,
+			success: (res) => {
+				list.push(new Piece(rect.index, pieceName(prefix.value, rect, rects.length, numberMode.value, ext),
+					out.width, out.height, res.tempFilePath))
+				sliceAppStep(ctx, rects, index + 1, list, ext, fileType)
+			},
+			fail: () => {
+				errorText.value = '导出第 ' + (index + 1).toString() + ' 块失败了，试试 PNG 格式'
+				pieces.value = list
+				generating.value = false
+			}
+		})
+	}
+
+	// 取 2d 上下文：canvas 还没挂载好时 success 不回调，重试几次
+	function requestCanvasCtx(onReady: () => void) {
+		if (canvasCtx != null) {
+			onReady()
+			return
+		}
+		if (ctxRetryCount >= 20) {
+			errorText.value = '画布初始化失败，返回重进这一页再试'
+			generating.value = false
+			ctxRetryCount = 0
+			return
+		}
+		uni.createCanvasContextAsync({
+			id: CANVAS_ID,
+			component: getCurrentInstance()!.proxy,
+			success: (context: CanvasContext) => {
+				const ctx = context.getContext('2d')
+				if (ctx == null) {
+					scheduleCtxRetry(onReady)
+					return
+				}
+				canvasCtx = ctx
+				ctxRetryCount = 0
+				if (ctxRetryTimer != 0) {
+					clearTimeout(ctxRetryTimer)
+					ctxRetryTimer = 0
+				}
+				onReady()
+			},
+			fail: () => {
+				scheduleCtxRetry(onReady)
+			}
+		})
+	}
+
+	function scheduleCtxRetry(onReady: () => void) {
+		if (ctxRetryTimer != 0) {
+			return
+		}
+		ctxRetryCount = ctxRetryCount + 1
+		ctxRetryTimer = setTimeout(() => {
+			ctxRetryTimer = 0
+			requestCanvasCtx(onReady)
+		}, 100)
+	}
+	// #endif
+
+	// ------------------------------------------------------------ 保存
+
+	function onSaveOne(piece: Piece) {
+		savePiece(piece)
+	}
+
+	function onSaveAll() {
+		if (pieces.value.length == 0) {
+			return
+		}
+		for (let i = 0; i < pieces.value.length; i++) {
+			savePiece(pieces.value[i])
+		}
+	}
+
+	// #ifdef WEB
+	// 网页端没有相册，直接触发浏览器下载
+	function savePiece(piece: Piece) {
+		const doc = globalThis.document
+		const link = doc.createElement('a')
+		link.href = piece.path
+		link.download = piece.name
+		link.click()
+		uni.showToast({
+			title: '已开始下载 ' + piece.name,
+			icon: 'none'
+		})
+	}
+	// #endif
+
+	// #ifndef WEB
+	function savePiece(piece: Piece) {
+		uni.saveImageToPhotosAlbum({
+			filePath: piece.path,
+			success: () => {
+				uni.showToast({
+					title: '已保存到相册',
+					icon: 'none'
+				})
+			},
+			fail: () => {
+				uni.showToast({
+					title: '保存失败，检查相册权限',
+					icon: 'none'
+				})
+			}
+		})
+	}
+	// #endif
+
+	// ------------------------------------------------------------ 生命周期
+
+	onMounted(() => {
+		applyDraft(loadImageSplitDraft())
+		refreshPreview()
+		// #ifndef WEB
+		requestCanvasCtx(() => {})
+		// #endif
+	})
+</script>
+
+<style>
+	.page {
+		flex: 1;
+		background-color: #F8F8F8;
+	}
+
+	.container {
+		padding: 24rpx;
+	}
+
+	.card {
+		background-color: #FFFFFF;
+		border-radius: 16rpx;
+		padding: 24rpx;
+		margin-bottom: 24rpx;
+	}
+
+	.card-head {
+		flex-direction: row;
+		align-items: center;
+		justify-content: space-between;
+		margin-bottom: 16rpx;
+	}
+
+	.card-title {
+		font-size: 30rpx;
+		font-weight: bold;
+		color: #1F2933;
+	}
+
+	.card-sub {
+		font-size: 22rpx;
+		color: #8A94A6;
+	}
+
+	.head-action {
+		font-size: 24rpx;
+		color: #007AFF;
+	}
+
+	.picker {
+		align-items: center;
+		padding-top: 40rpx;
+		padding-bottom: 40rpx;
+		border-width: 2rpx;
+		border-style: dashed;
+		border-color: #C7D0DB;
+		border-radius: 12rpx;
+		background-color: #FBFCFE;
+	}
+
+	.picker-icon {
+		font-size: 56rpx;
+		color: #8A94A6;
+	}
+
+	.picker-title {
+		font-size: 28rpx;
+		color: #1F2933;
+		margin-top: 12rpx;
+	}
+
+	.picker-hint {
+		font-size: 22rpx;
+		color: #8A94A6;
+		margin-top: 8rpx;
+	}
+
+	.preview-wrap {
+		position: relative;
+		border-radius: 12rpx;
+		overflow: hidden;
+		background-color: #F2F4F7;
+	}
+
+	.preview-img {
+		width: 100%;
+		display: block;
+	}
+
+	.grid-line-v {
+		position: absolute;
+		top: 0;
+		bottom: 0;
+		background-color: #FFFFFF;
+		opacity: 0.9;
+	}
+
+	.grid-line-h {
+		position: absolute;
+		left: 0;
+		right: 0;
+		background-color: #FFFFFF;
+		opacity: 0.9;
+	}
+
+	.grid-index-box {
+		position: absolute;
+		width: 48rpx;
+		height: 32rpx;
+		margin-left: -24rpx;
+		margin-top: -16rpx;
+		align-items: center;
+		justify-content: center;
+		border-radius: 6rpx;
+		background-color: rgba(31, 41, 51, 0.55);
+	}
+
+	.grid-index {
+		font-size: 20rpx;
+		color: #FFFFFF;
+	}
+
+	.error-text {
+		font-size: 24rpx;
+		color: #D93025;
+		margin-top: 12rpx;
+	}
+
+	.stat-text {
+		font-size: 24rpx;
+		color: #8A94A6;
+		margin-top: 16rpx;
+	}
+
+	.label {
+		font-size: 26rpx;
+		color: #5C6673;
+		margin-top: 20rpx;
+		margin-bottom: 12rpx;
+	}
+
+	.hint {
+		font-size: 22rpx;
+		color: #8A94A6;
+		margin-top: 16rpx;
+	}
+
+	.chip-row {
+		flex-direction: row;
+		flex-wrap: wrap;
+	}
+
+	.chip {
+		padding-left: 22rpx;
+		padding-right: 22rpx;
+		padding-top: 12rpx;
+		padding-bottom: 12rpx;
+		margin-right: 12rpx;
+		margin-bottom: 12rpx;
+		border-radius: 10rpx;
+		border-width: 2rpx;
+		border-style: solid;
+		border-color: #E3E8EF;
+		background-color: #FFFFFF;
+	}
+
+	.chip-on {
+		background-color: #EAF2FF;
+		border-color: #007AFF;
+	}
+
+	.chip-text {
+		font-size: 24rpx;
+		color: #5C6673;
+	}
+
+	.chip-text-on {
+		color: #007AFF;
+		font-weight: bold;
+	}
+
+	.input-row {
+		flex-direction: row;
+		align-items: center;
+	}
+
+	.input {
+		flex: 1;
+		height: 72rpx;
+		padding-left: 20rpx;
+		padding-right: 20rpx;
+		font-size: 26rpx;
+		color: #1F2933;
+		background-color: #F5F7FA;
+		border-radius: 10rpx;
+	}
+
+	.input-unit {
+		font-size: 24rpx;
+		color: #8A94A6;
+		margin-left: 12rpx;
+	}
+
+	.btn-row {
+		flex-direction: row;
+		margin-top: 24rpx;
+	}
+
+	.btn {
+		flex: 1;
+		height: 84rpx;
+		align-items: center;
+		justify-content: center;
+		border-radius: 12rpx;
+		border-width: 2rpx;
+		border-style: solid;
+		border-color: #E3E8EF;
+		background-color: #FFFFFF;
+		margin-right: 12rpx;
+	}
+
+	.btn-primary {
+		background-color: #007AFF;
+		border-color: #007AFF;
+	}
+
+	.btn-text {
+		font-size: 28rpx;
+		color: #5C6673;
+	}
+
+	.btn-text-primary {
+		color: #FFFFFF;
+		font-weight: bold;
+	}
+
+	.piece {
+		flex-direction: row;
+		align-items: center;
+		padding-top: 16rpx;
+		padding-bottom: 16rpx;
+		border-bottom-width: 1rpx;
+		border-bottom-style: solid;
+		border-bottom-color: #EEF1F5;
+	}
+
+	.piece-img {
+		width: 120rpx;
+		height: 120rpx;
+		border-radius: 8rpx;
+		background-color: #F2F4F7;
+	}
+
+	.piece-info {
+		flex: 1;
+		margin-left: 16rpx;
+	}
+
+	.piece-name {
+		font-size: 26rpx;
+		color: #1F2933;
+	}
+
+	.piece-size {
+		font-size: 22rpx;
+		color: #8A94A6;
+		margin-top: 6rpx;
+	}
+
+	.piece-btn {
+		padding-left: 24rpx;
+		padding-right: 24rpx;
+		padding-top: 12rpx;
+		padding-bottom: 12rpx;
+		border-radius: 10rpx;
+		border-width: 2rpx;
+		border-style: solid;
+		border-color: #007AFF;
+	}
+
+	.piece-btn-text {
+		font-size: 24rpx;
+		color: #007AFF;
+	}
+
+	.note {
+		font-size: 23rpx;
+		color: #5C6673;
+		line-height: 38rpx;
+		margin-top: 10rpx;
+	}
+
+	.hidden-canvas {
+		position: absolute;
+		left: -9999px;
+		top: -9999px;
+		width: 10px;
+		height: 10px;
+	}
+</style>

@@ -85,6 +85,12 @@
 			}
 		},
 		{
+			"path": "pages/app/image-split/image-split",
+			"style": {
+				"navigationBarTitleText": "图片分割"
+			}
+		},
+		{
 			"path": "pages/app/compound-interest/compound-interest",
 			"style": {
 				"navigationBarTitleText": "复利计算器"

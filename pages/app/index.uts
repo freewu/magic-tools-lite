@@ -47,5 +47,6 @@ export const appList: AppItem[] = [
 	{ name: '亲戚关系', icon: '👨‍👩‍👧', path: 'relationship/relationship', query: '' },
 	{ name: '月相日历', icon: '🌙', path: 'moon-phase/moon-phase', query: '' },
 	{ name: '大模型显存', icon: '🖥️', path: 'vram/vram', query: '' },
-	{ name: '二维码生成', icon: '🔳', path: 'qrcode/qrcode', query: '' }
+	{ name: '二维码生成', icon: '🔳', path: 'qrcode/qrcode', query: '' },
+	{ name: '图片分割', icon: '🧩', path: 'image-split/image-split', query: '' }
 ]
