@@ -1,0 +1,452 @@
+<template>
+	<view class="page-shell">
+		<scroll-view class="page">
+			<view class="container">
+				<!-- 输入 -->
+				<view class="card">
+					<view class="card-head">
+						<text class="card-title">输入</text>
+						<text class="head-action" @click="onClear">清空</text>
+					</view>
+
+					<view class="seg-row">
+						<view class="seg" :style="mode == MODE_TO_ROMAN ? SEG_ON : SEG_OFF" @click="onPickMode(MODE_TO_ROMAN)">
+							<text class="seg-text" :style="mode == MODE_TO_ROMAN ? SEG_TEXT_ON : SEG_TEXT_OFF">数字 → 罗马</text>
+						</view>
+						<view class="seg" :style="mode == MODE_TO_ARABIC ? SEG_ON : SEG_OFF" @click="onPickMode(MODE_TO_ARABIC)">
+							<text class="seg-text" :style="mode == MODE_TO_ARABIC ? SEG_TEXT_ON : SEG_TEXT_OFF">罗马 → 数字</text>
+						</view>
+					</view>
+
+					<textarea class="input-area" auto-height="false" maxlength="-1" :value="inputText"
+						:placeholder="inputPlaceholder" @input="onInput" />
+
+					<view class="btn-row">
+						<view class="btn" hover-class="btn-hover" @click="onCopy">
+							<text class="btn-text" style="color:#007AFF">复制结果</text>
+						</view>
+						<view class="btn" hover-class="btn-hover" @click="onSwap">
+							<text class="btn-text" :style="outputText != '' ? 'color:#007AFF' : 'color:#C0C6CF'">反向</text>
+						</view>
+						<view class="btn" hover-class="btn-hover" @click="onRandom">
+							<text class="btn-text" style="color:#007AFF">随机一个</text>
+						</view>
+					</view>
+					<text class="hint-text">支持 1 - 3999（I - MMMCMXCIX）。罗马数字大小写均可，但必须是标准写法（IIII、IC、VX 会被判为非法）。「反向」把结果填回输入框并切换方向。</text>
+				</view>
+
+				<!-- 结果 -->
+				<view class="card" v-if="outputText != ''">
+					<view class="card-head">
+						<text class="result-label">{{ resultLabel }}</text>
+						<text class="head-action" @click="onCopy">复制</text>
+					</view>
+					<view class="output-box">
+						<text class="output-text" selectable="true">{{ outputText }}</text>
+					</view>
+					<text class="stat-text" v-if="detailText != ''">{{ detailText }}</text>
+				</view>
+				<view class="card" v-else>
+					<view class="empty-box">
+						<text class="empty-icon" style="color:#C9CFD8">🏛️</text>
+						<text class="empty-text">{{ emptyHint }}</text>
+					</view>
+					<text class="warn-text" v-if="warnText != ''">{{ warnText }}</text>
+				</view>
+
+				<!-- 速查表 -->
+				<view class="card">
+					<text class="card-title">基本符号（7 个）</text>
+					<view class="grid">
+						<view class="grid-item" v-for="(row, ri) in symbols" :key="ri">
+							<text class="grid-char">{{ row.symbol }}</text>
+							<text class="grid-code">{{ row.value }}</text>
+						</view>
+					</view>
+
+					<text class="card-title">减法组合（6 种）</text>
+					<view class="grid">
+						<view class="grid-item" v-for="(row, pi) in pairs" :key="pi">
+							<text class="grid-char">{{ row.pair }}</text>
+							<text class="grid-code">{{ row.value }}</text>
+						</view>
+					</view>
+
+					<text class="card-title">常见示例（点按填入）</text>
+					<view class="row" v-for="(row, ei) in examples" :key="ei" hover-class="row-hover"
+						@click="onPickExample(row)">
+						<text class="row-value">{{ row.arabic }}</text>
+						<text class="row-arrow">=</text>
+						<text class="row-value">{{ row.roman }}</text>
+					</view>
+				</view>
+
+				<!-- 说明 -->
+				<view class="card">
+					<text class="card-title">说明</text>
+					<text class="tip-text">· 大数在左、小数在右表示相加（XII = 12）；小数写在大数左侧表示相减（IV = 4），标准写法只允许 IV / IX / XL / XC / CD / CM 六种组合。
+· 同一符号最多连续出现三次（III = 3，XXX = 30，CCC = 300，MMM = 3000）；V（5）、L（50）、D（500）永不重复。
+· 只能对「紧随其后的大数」做减法，所以 IIII（4）、IC（99）、VX（5）都是非标准写法，应写作 IV、XCIX、V。
+· 罗马数字没有 0 和负数，不加上划线（乘 1000 记法）时最大只能表示 3999（MMMCMXCIX），因此本工具支持 1 - 3999 的双向转换。
+· 转换按 1000 → 900 → 500 → 400 → 100 → 90 → 50 → 40 → 10 → 9 → 5 → 4 → 1 的顺序贪心拆解，结果即唯一的标准写法。</text>
+				</view>
+			</view>
+		</scroll-view>
+		<AppMenu />
+	</view>
+</template>
+
+<script setup>
+	import AppMenu from '../../../components/app-menu.uvue'
+	import { ROMAN_MODE_TO_ARABIC, ROMAN_MODE_TO_ROMAN, ROMAN_MAX, ROMAN_MIN, ROMAN_SYMBOLS, ROMAN_PAIRS,
+		ROMAN_EXAMPLES, RomanExample, RomanPair, RomanResult, RomanSymbol, arabicToRoman, loadRomanDraft,
+		randomValue, romanOf, romanToArabic, saveRomanDraft } from './lib.uts'
+
+	const MODE_TO_ROMAN = ROMAN_MODE_TO_ROMAN
+	const MODE_TO_ARABIC = ROMAN_MODE_TO_ARABIC
+
+	// 选中 / 未选中的内联样式（沿用其余工具页的蓝色主题）
+	const SEG_ON = 'background-color:#EAF2FF;border-color:#007AFF'
+	const SEG_OFF = 'background-color:#F7F8FA;border-color:#E5E5E5'
+	const SEG_TEXT_ON = 'color:#007AFF'
+	const SEG_TEXT_OFF = 'color:#666666'
+
+	const symbols: RomanSymbol[] = ROMAN_SYMBOLS
+	const pairs: RomanPair[] = ROMAN_PAIRS
+	const examples: RomanExample[] = ROMAN_EXAMPLES
+
+	let mode = ref(MODE_TO_ROMAN)
+	let inputText = ref('')
+	let outputText = ref('')
+	let detailText = ref('')
+	let warnText = ref('')
+	let resultLabel = ref('')
+	let inputPlaceholder = ref('')
+	let emptyHint = ref('')
+
+	function currentDraft() {
+		return { mode: mode.value, text: inputText.value }
+	}
+
+	function updateTexts() {
+		if (mode.value == MODE_TO_ROMAN) {
+			resultLabel.value = '罗马数字'
+			inputPlaceholder.value = '输入阿拉伯数字，例如 ' + ROMAN_MAX.toString()
+			emptyHint.value = '输入 ' + ROMAN_MIN.toString() + ' - ' + ROMAN_MAX.toString() + ' 之间的整数后自动转成罗马数字'
+		} else {
+			resultLabel.value = '阿拉伯数字'
+			inputPlaceholder.value = '输入罗马数字，例如 MMMCMXCIX'
+			emptyHint.value = '输入罗马数字（I - MMMCMXCIX）后自动转成阿拉伯数字'
+		}
+	}
+
+	function recalc() {
+		const text = inputText.value
+		if (text.trim() == '') {
+			outputText.value = ''
+			detailText.value = ''
+			warnText.value = ''
+			return
+		}
+		let result: RomanResult
+		if (mode.value == MODE_TO_ROMAN) {
+			result = arabicToRoman(text)
+		} else {
+			result = romanToArabic(text)
+		}
+		if (!result.ok) {
+			outputText.value = ''
+			detailText.value = ''
+			warnText.value = result.error
+			return
+		}
+		outputText.value = result.text
+		warnText.value = ''
+		if (mode.value == MODE_TO_ROMAN) {
+			detailText.value = result.value.toString() + ' = ' + result.detail + '，共 ' + result.text.length.toString() + ' 个符号'
+		} else {
+			detailText.value = '拆分：' + result.detail
+		}
+	}
+
+	function onInput(event: UniTextareaEvent) {
+		inputText.value = event.detail.value
+		saveRomanDraft(currentDraft())
+		recalc()
+	}
+
+	function onPickMode(next: string) {
+		if (mode.value == next) {
+			return
+		}
+		mode.value = next
+		// 切换方向时保留输入，方便对照两个方向的差异
+		updateTexts()
+		saveRomanDraft(currentDraft())
+		recalc()
+	}
+
+	function onClear() {
+		inputText.value = ''
+		saveRomanDraft(currentDraft())
+		recalc()
+	}
+
+	// 反向：把结果搬回输入框并切换方向
+	function onSwap() {
+		if (outputText.value == '') {
+			uni.showToast({ title: '还没有结果', icon: 'none' })
+			return
+		}
+		const moved = outputText.value
+		mode.value = mode.value == MODE_TO_ROMAN ? MODE_TO_ARABIC : MODE_TO_ROMAN
+		inputText.value = moved
+		updateTexts()
+		saveRomanDraft(currentDraft())
+		recalc()
+	}
+
+	// 随机一个数值，按当前方向放进输入框
+	function onRandom() {
+		const value = randomValue()
+		inputText.value = mode.value == MODE_TO_ROMAN ? value.toString() : romanOf(value)
+		saveRomanDraft(currentDraft())
+		recalc()
+	}
+
+	// 点示例：把对应一侧的内容填入输入框
+	function onPickExample(row: RomanExample) {
+		inputText.value = mode.value == MODE_TO_ROMAN ? row.arabic : row.roman
+		saveRomanDraft(currentDraft())
+		recalc()
+	}
+
+	function onCopy() {
+		if (outputText.value == '') {
+			uni.showToast({ title: '还没有结果', icon: 'none' })
+			return
+		}
+		uni.setClipboardData({
+			data: outputText.value,
+			success: () => {
+				uni.showToast({ title: '已复制', icon: 'none' })
+			}
+		})
+	}
+
+	// 恢复上次的模式与输入
+	const draft = loadRomanDraft()
+	mode.value = draft.mode
+	inputText.value = draft.text
+	updateTexts()
+	recalc()
+</script>
+
+<style>
+	.page {
+		flex: 1;
+		background-color: #F8F8F8;
+	}
+
+	.container {
+		padding: 24rpx;
+	}
+
+	.card {
+		background-color: #FFFFFF;
+		border-radius: 16rpx;
+		padding: 24rpx;
+		margin-bottom: 24rpx;
+	}
+
+	.card-head {
+		flex-direction: row;
+		align-items: center;
+		justify-content: space-between;
+	}
+
+	.card-title {
+		font-size: 30rpx;
+		font-weight: bold;
+		color: #1F2933;
+		margin-top: 6rpx;
+		margin-bottom: 6rpx;
+	}
+
+	.head-action {
+		font-size: 24rpx;
+		color: #007AFF;
+	}
+
+	.seg-row {
+		flex-direction: row;
+		margin-top: 16rpx;
+	}
+
+	.seg {
+		flex: 1;
+		height: 70rpx;
+		border-width: 1rpx;
+		border-style: solid;
+		border-radius: 12rpx;
+		align-items: center;
+		justify-content: center;
+		margin-right: 12rpx;
+	}
+
+	.seg-text {
+		font-size: 26rpx;
+	}
+
+	.input-area {
+		margin-top: 16rpx;
+		height: 200rpx;
+		background-color: #F7F8FA;
+		border-radius: 12rpx;
+		padding: 16rpx;
+		font-size: 28rpx;
+		color: #1F2933;
+	}
+
+	.btn-row {
+		flex-direction: row;
+		margin-top: 16rpx;
+	}
+
+	.btn {
+		flex: 1;
+		height: 74rpx;
+		border-radius: 12rpx;
+		border-width: 1rpx;
+		border-style: solid;
+		border-color: #E5E5E5;
+		align-items: center;
+		justify-content: center;
+		margin-right: 12rpx;
+	}
+
+	.btn-hover {
+		opacity: 0.7;
+	}
+
+	.btn-text {
+		font-size: 26rpx;
+	}
+
+	.hint-text {
+		margin-top: 14rpx;
+		font-size: 22rpx;
+		color: #999999;
+		line-height: 32rpx;
+	}
+
+	.result-label {
+		font-size: 24rpx;
+		color: #8A94A6;
+	}
+
+	.output-box {
+		margin-top: 10rpx;
+		background-color: #F7F8FA;
+		border-radius: 12rpx;
+		padding: 18rpx;
+	}
+
+	.output-text {
+		font-size: 34rpx;
+		font-weight: bold;
+		color: #007AFF;
+		line-height: 48rpx;
+	}
+
+	.stat-text {
+		margin-top: 12rpx;
+		font-size: 22rpx;
+		color: #8A94A6;
+		line-height: 32rpx;
+	}
+
+	.warn-text {
+		margin-top: 8rpx;
+		font-size: 22rpx;
+		color: #E54D42;
+		line-height: 32rpx;
+	}
+
+	.grid {
+		flex-direction: row;
+		flex-wrap: wrap;
+		margin-top: 8rpx;
+	}
+
+	.grid-item {
+		width: 120rpx;
+		height: 84rpx;
+		border-radius: 10rpx;
+		background-color: #F7F8FA;
+		align-items: center;
+		justify-content: center;
+		margin-right: 12rpx;
+		margin-bottom: 12rpx;
+	}
+
+	.grid-char {
+		font-size: 28rpx;
+		font-weight: bold;
+		color: #1F2933;
+	}
+
+	.grid-code {
+		font-size: 20rpx;
+		color: #8A94A6;
+	}
+
+	.row {
+		flex-direction: row;
+		align-items: center;
+		padding-top: 16rpx;
+		padding-bottom: 16rpx;
+		border-bottom-width: 1rpx;
+		border-bottom-style: solid;
+		border-bottom-color: #F0F1F3;
+	}
+
+	.row-hover {
+		background-color: #F7F8FA;
+	}
+
+	.row-value {
+		width: 240rpx;
+		font-size: 26rpx;
+		color: #1F2933;
+	}
+
+	.row-arrow {
+		width: 40rpx;
+		font-size: 26rpx;
+		color: #8A94A6;
+	}
+
+	.tip-text {
+		margin-top: 12rpx;
+		font-size: 22rpx;
+		color: #8A94A6;
+		line-height: 34rpx;
+	}
+
+	.empty-box {
+		align-items: center;
+		padding-top: 30rpx;
+		padding-bottom: 30rpx;
+	}
+
+	.empty-icon {
+		font-size: 56rpx;
+	}
+
+	.empty-text {
+		margin-top: 12rpx;
+		font-size: 26rpx;
+		color: #999999;
+	}
+</style>

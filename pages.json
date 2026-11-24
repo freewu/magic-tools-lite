@@ -215,6 +215,12 @@
 			"style": {
 				"navigationBarTitleText": "大模型显存"
 			}
+		},
+		{
+			"path": "pages/app/roman-numeral/roman-numeral",
+			"style": {
+				"navigationBarTitleText": "罗马数字"
+			}
 		}
 	],
 	"globalStyle": {
