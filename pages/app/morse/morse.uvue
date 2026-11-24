@@ -21,6 +21,14 @@
 					<textarea class="input-area" auto-height="false" maxlength="-1" :value="inputText"
 						:placeholder="inputPlaceholder" @input="onInput" />
 
+					<text class="sub-label">输出编码写法</text>
+					<view class="chip-row">
+						<view class="chip" v-for="(name, si) in styleNames" :key="si" hover-class="chip-hover"
+							:style="styleIndex == si ? SEG_ON : SEG_OFF" @click="onPickStyle(si)">
+							<text class="chip-text" :style="styleIndex == si ? SEG_TEXT_ON : SEG_TEXT_OFF">{{ name }}</text>
+						</view>
+					</view>
+
 					<view class="btn-row">
 						<view class="btn" hover-class="btn-hover" @click="onCopy">
 							<text class="btn-text" style="color:#007AFF">复制结果</text>
@@ -32,7 +40,8 @@
 							<text class="btn-text" style="color:#007AFF">反向</text>
 						</view>
 					</view>
-					<text class="hint-text">「反向」把结果填回输入框并切换编码 / 解码方向。播放按 20 WPM（1 个单位 = 60ms）。</text>
+					<text class="hint-text">「反向」把结果填回输入框并切换编码 / 解码方向。播放按 20 WPM（1 个单位 = 60ms）。
+切换「输出编码写法」只改结果的显示方式：标准「. -」、短长「· −」、数字「1 0」；解码时三种写法都能自动识别。</text>
 				</view>
 
 				<!-- 结果 -->
@@ -61,7 +70,7 @@
 						<view class="grid-item" v-for="(row, ri) in letterRows" :key="ri" hover-class="grid-hover"
 							@click="onPickRow(row)">
 							<text class="grid-char">{{ row.char }}</text>
-							<text class="grid-code">{{ row.code }}</text>
+							<text class="grid-code">{{ styledCode(row.code) }}</text>
 						</view>
 					</view>
 					<text class="sub-label">数字</text>
@@ -69,7 +78,7 @@
 						<view class="grid-item" v-for="(row, ri) in digitRows" :key="ri" hover-class="grid-hover"
 							@click="onPickRow(row)">
 							<text class="grid-char">{{ row.char }}</text>
-							<text class="grid-code">{{ row.code }}</text>
+							<text class="grid-code">{{ styledCode(row.code) }}</text>
 						</view>
 					</view>
 					<text class="sub-label">标点</text>
@@ -77,7 +86,7 @@
 						<view class="grid-item" v-for="(row, ri) in punctRows" :key="ri" hover-class="grid-hover"
 							@click="onPickRow(row)">
 							<text class="grid-char">{{ row.char }}</text>
-							<text class="grid-code">{{ row.code }}</text>
+							<text class="grid-code">{{ styledCode(row.code) }}</text>
 						</view>
 					</view>
 					<text class="hint-text">码表为 ITU 标准：点 = 1 个单位、划 = 3 个单位，字符内间隔 1、字符间 3、词间 7 个单位。不支持中文、日文等非拉丁字符，需要时请先转写成拼音或英文。</text>
@@ -91,8 +100,8 @@
 <script setup>
 	import AppMenu from '../../../components/app-menu.uvue'
 	import { MORSE_GROUP_DIGIT, MORSE_GROUP_LETTER, MORSE_GROUP_PUNCT, MORSE_MAX_PLAY_MS, MORSE_MODE_DECODE,
-		MORSE_MODE_ENCODE, MorseTone, MorseRow, buildRows, buildTones, decodeMorse, encodeText, loadMorseDraft,
-		saveMorseDraft } from './lib.uts'
+		MORSE_MODE_ENCODE, MORSE_STYLE_NAMES, MorseTone, MorseRow, buildRows, buildTones, decodeMorse, encodeText,
+		loadMorseDraft, saveMorseDraft, styleOfCode } from './lib.uts'
 	import { MorsePlayback, playMorseTones, stopMorseAudio } from './audio.uts'
 
 	const MODE_ENCODE = MORSE_MODE_ENCODE
@@ -103,6 +112,8 @@
 	const SEG_OFF = 'background-color:#F7F8FA;border-color:#E5E5E5'
 	const SEG_TEXT_ON = 'color:#007AFF'
 	const SEG_TEXT_OFF = 'color:#666666'
+
+	const styleNames: string[] = MORSE_STYLE_NAMES
 
 	const letterRows: MorseRow[] = buildRows(MORSE_GROUP_LETTER)
 	const digitRows: MorseRow[] = buildRows(MORSE_GROUP_DIGIT)
@@ -116,13 +127,19 @@
 	let inputPlaceholder = ref('')
 	let emptyHint = ref('')
 	let playing = ref(false)
+	let styleIndex = ref(0)
+
+	// 速查表按当前写法显示
+	function styledCode(code: string): string {
+		return styleOfCode(code, styleIndex.value)
+	}
 
 	// 播放用的音序列（编码时是结果，解码时是输入）
 	let tones: MorseTone[] = []
 	let playTimer = 0
 
 	function currentDraft() {
-		return { mode: mode.value, text: inputText.value }
+		return { mode: mode.value, text: inputText.value, style: styleIndex.value }
 	}
 
 	function updateTexts() {
@@ -155,16 +172,22 @@
 			return
 		}
 		if (mode.value == MODE_ENCODE) {
-			const result = encodeText(text)
+			const result = encodeText(text, styleIndex.value)
 			outputText.value = result.morse
 			statsText.value = result.stats.summaryText()
 			warnText.value = result.unsupported == '' ? '' : '码表里没有这些字符，已跳过：' + result.unsupported
-			tones = buildTones(result.morse)
+			tones = buildTones(result.plain)
 		} else {
 			const result = decodeMorse(text)
 			outputText.value = result.text
 			statsText.value = result.stats.summaryText()
-			warnText.value = result.unknown == '' ? '' : '这些码无法识别，已跳过：' + result.unknown
+			if (result.unknown != '') {
+				warnText.value = '这些码无法识别，已跳过：' + result.unknown
+			} else if (result.junk != '') {
+				warnText.value = '这些字符不是摩斯码，已忽略：' + result.junk
+			} else {
+				warnText.value = ''
+			}
 			tones = buildTones(text)
 		}
 	}
@@ -183,6 +206,16 @@
 		mode.value = next
 		stopPlay()
 		updateTexts()
+		saveMorseDraft(currentDraft())
+		recalc()
+	}
+
+	function onPickStyle(next: number) {
+		if (styleIndex.value == next) {
+			return
+		}
+		styleIndex.value = next
+		stopPlay()
 		saveMorseDraft(currentDraft())
 		recalc()
 	}
@@ -255,7 +288,7 @@
 			if (current != '' && current.substring(current.length - 1, current.length) != ' ') {
 				inputText.value += ' '
 			}
-			inputText.value += row.code + ' '
+			inputText.value += styledCode(row.code) + ' '
 		}
 		stopPlay()
 		saveMorseDraft(currentDraft())
@@ -266,6 +299,7 @@
 	const draft = loadMorseDraft()
 	mode.value = draft.mode
 	inputText.value = draft.text
+	styleIndex.value = draft.style
 	updateTexts()
 	recalc()
 </script>
@@ -332,6 +366,33 @@
 		padding: 16rpx;
 		font-size: 28rpx;
 		color: #1F2933;
+	}
+
+	.chip-row {
+		flex-direction: row;
+		flex-wrap: wrap;
+		margin-top: 8rpx;
+	}
+
+	.chip {
+		padding-top: 10rpx;
+		padding-bottom: 10rpx;
+		padding-left: 22rpx;
+		padding-right: 22rpx;
+		margin-right: 12rpx;
+		margin-bottom: 12rpx;
+		border-radius: 24rpx;
+		border-width: 1rpx;
+		border-style: solid;
+		border-color: #E5E5E5;
+	}
+
+	.chip-text {
+		font-size: 24rpx;
+	}
+
+	.chip-hover {
+		opacity: 0.7;
 	}
 
 	.btn-row {

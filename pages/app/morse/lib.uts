@@ -12,6 +12,32 @@ export const MORSE_UNIT_MS = 60
 // 播放上限（毫秒）：内容太长时只播开头，避免排一堆定时器
 export const MORSE_MAX_PLAY_MS = 20000
 
+// 点划的常见写法（输出可选，解码时都会自动识别）
+//   标准：. 与 -；短长：· 与 −；数字：1 与 0（常用于硬件 / 程序里的二进制编码）
+export const MORSE_STYLE_STANDARD = 0
+export const MORSE_STYLE_DOT_DASH = 1
+export const MORSE_STYLE_BINARY = 2
+export const MORSE_STYLE_NAMES: string[] = ['标准 . -', '短长 · −', '数字 1 0']
+
+// 把内部码（. -）转成指定写法的显示串
+export function styleOfCode(code: string, style: number): string {
+	if (style == MORSE_STYLE_STANDARD) {
+		return code
+	}
+	let out = ''
+	for (let i = 0; i < code.length; i++) {
+		const c = code.substring(i, i + 1)
+		if (c == '.') {
+			out += style == MORSE_STYLE_DOT_DASH ? '·' : '1'
+		} else if (c == '-') {
+			out += style == MORSE_STYLE_DOT_DASH ? '−' : '0'
+		} else {
+			out += c
+		}
+	}
+	return out
+}
+
 // 码表分组，速查表按组展示
 export const MORSE_GROUP_LETTER = 'letter'
 export const MORSE_GROUP_DIGIT = 'digit'
@@ -179,15 +205,18 @@ export function measureMorse(morse: string): MorseStats {
 
 // 编码结果
 export class MorseEncodeResult {
-	// 编码后的摩斯码
+	// 编码后的摩斯码（按所选写法）
 	morse: string = ''
+	// 内部写法（. -），播放与统计用
+	plain: string = ''
 	// 码表里没有的字符（去重后的原始字符，逗号拼接）
 	unsupported: string = ''
 	stats: MorseStats = new MorseStats()
 }
 
 // 文字 → 摩斯码。连续空白按单词分隔，不支持的字符（中文等）跳过并记录。
-export function encodeText(text: string): MorseEncodeResult {
+// style 只影响输出写法，统计与播放始终按 . - 计算。
+export function encodeText(text: string, style: number = MORSE_STYLE_STANDARD): MorseEncodeResult {
 	const result = new MorseEncodeResult()
 	const words: string[] = []
 	const unsupported: string[] = []
@@ -229,9 +258,10 @@ export function encodeText(text: string): MorseEncodeResult {
 		}
 		parts.push(codes.join(' '))
 	}
-	result.morse = parts.join(' / ')
-	result.stats = measureMorse(result.morse)
+	result.plain = parts.join(' / ')
+	result.stats = measureMorse(result.plain)
 	result.unsupported = unsupported.join(' ')
+	result.morse = styleOfCode(result.plain, style)
 	return result
 }
 
@@ -241,39 +271,69 @@ export class MorseDecodeResult {
 	text: string = ''
 	// 无法识别的码（去重后拼接）
 	unknown: string = ''
+	// 不是摩斯码、被忽略的字符（汉字、emoji 等）
+	junk: string = ''
 	stats: MorseStats = new MorseStats()
 }
 
+// 规整结果：规整后的码串 + 不是摩斯码、被忽略的字符
+class MorseNormalized {
+	text: string = ''
+	junk: string = ''
+
+	constructor() {}
+}
+
 // 把各种异体符号规整成 . 与 -，并把分隔符统一成空格 / 斜杠
-function normalizeMorse(raw: string): string {
+function normalizeMorse(raw: string): MorseNormalized {
+	const result = new MorseNormalized()
+	const junk: string[] = []
 	let out = ''
 	for (let i = 0; i < raw.length; i++) {
 		const c = raw.substring(i, i + 1)
-		if (c == '.' || c == '·' || c == '•' || c == '●' || c == '*') {
+		if (c == '.' || c == '·' || c == '•' || c == '●' || c == '*' || c == '１' || c == '1') {
 			out += '.'
-		} else if (c == '-' || c == '–' || c == '—' || c == '−' || c == '―') {
+		} else if (c == '-' || c == '–' || c == '—' || c == '−' || c == '―' || c == '－' || c == 'ー' ||
+			c == '_' || c == '＿' || c == '０' || c == '0') {
 			out += '-'
-		} else if (c == '|' || c == '/' || c == '\n' || c == '\r' || c == '\t' || c == ',') {
+		} else if (c == '|' || c == '/' || c == '｜' || c == '／' || c == '\\' || c == '\n' || c == '\r' ||
+			c == '\t' || c == ',') {
 			out += ' / '
 		} else if (c == ' ') {
 			out += ' '
+		} else if (c.trim() != '') {
+			// 汉字、emoji 这类不是摩斯码的字符，记下来提示用户
+			let known = false
+			for (let k = 0; k < junk.length; k++) {
+				if (junk[k] == c) {
+					known = true
+					break
+				}
+			}
+			if (!known) {
+				junk.push(c)
+			}
 		}
 	}
-	return out
+	result.text = out
+	result.junk = junk.join(' ')
+	return result
 }
 
 // 摩斯码 → 文字。空格分字符、「/」分单词；无法识别的码跳过并记录。
 export function decodeMorse(raw: string): MorseDecodeResult {
 	const result = new MorseDecodeResult()
 	const normalized = normalizeMorse(raw)
-	result.stats = measureMorse(normalized)
+	result.junk = normalized.junk
+	result.stats = measureMorse(normalized.text)
 
 	const unknown: string[] = []
 	let text = ''
 	let token = ''
 	let pendingWordBreak = false
-	for (let i = 0; i <= normalized.length; i++) {
-		const c = i < normalized.length ? normalized.substring(i, i + 1) : ' '
+	const source = normalized.text
+	for (let i = 0; i <= source.length; i++) {
+		const c = i < source.length ? source.substring(i, i + 1) : ' '
 		if (c == ' ' || c == '/') {
 			if (token != '') {
 				const decoded = charOf(token)
@@ -385,6 +445,7 @@ export function buildRows(group: string): MorseRow[] {
 
 const MORSE_MODE_KEY = 'morse-mode'
 const MORSE_TEXT_KEY = 'morse-text'
+const MORSE_STYLE_KEY = 'morse-style'
 
 // 编码模式 / 解码模式
 export const MORSE_MODE_ENCODE = 'encode'
@@ -393,11 +454,20 @@ export const MORSE_MODE_DECODE = 'decode'
 export type MorseDraft = {
 	mode: string
 	text: string
+	style: number
 }
 
-// 默认：编码模式，空输入
+// 默认：编码模式，空输入，标准写法
 export function defaultMorseDraft(): MorseDraft {
-	return { mode: MORSE_MODE_ENCODE, text: '' }
+	return { mode: MORSE_MODE_ENCODE, text: '', style: MORSE_STYLE_STANDARD }
+}
+
+function savedTextOf(key: string): string {
+	const value = uni.getStorageSync(key)
+	if (value == null) {
+		return ''
+	}
+	return value as string
 }
 
 export function loadMorseDraft(): MorseDraft {
@@ -409,9 +479,13 @@ export function loadMorseDraft(): MorseDraft {
 			draft.mode = modeText
 		}
 	}
-	const text = uni.getStorageSync(MORSE_TEXT_KEY)
-	if (text != null) {
-		draft.text = text as string
+	draft.text = savedTextOf(MORSE_TEXT_KEY)
+	const style = savedTextOf(MORSE_STYLE_KEY)
+	if (style != '') {
+		const styleValue = parseInt(style)
+		if (styleValue >= 0 && styleValue < MORSE_STYLE_NAMES.length) {
+			draft.style = styleValue
+		}
 	}
 	return draft
 }
@@ -419,4 +493,5 @@ export function loadMorseDraft(): MorseDraft {
 export function saveMorseDraft(draft: MorseDraft) {
 	uni.setStorageSync(MORSE_MODE_KEY, draft.mode)
 	uni.setStorageSync(MORSE_TEXT_KEY, draft.text)
+	uni.setStorageSync(MORSE_STYLE_KEY, draft.style.toString())
 }
