@@ -231,7 +231,7 @@
 	}
 
 	.month-title {
-		font-size: 24rpx;
+		font-size: 12px;
 		font-weight: bold;
 		color: #333333;
 	}
@@ -247,7 +247,7 @@
 	}
 
 	.block-title {
-		font-size: 20rpx;
+		font-size: 10px;
 		font-weight: bold;
 		color: #333333;
 		margin-top: 12rpx;
@@ -265,7 +265,7 @@
 	}
 
 	.week-text {
-		font-size: 18rpx;
+		font-size: 9px;
 		color: #999999;
 	}
 
@@ -288,12 +288,12 @@
 	}
 
 	.day-num {
-		font-size: 20rpx;
+		font-size: 10px;
 	}
 
 	/* 休 / 班 / 工：比日号小很多，只作角标 */
 	.day-mark {
-		font-size: 10rpx;
+		font-size: 6px;
 		margin-top: 1rpx;
 	}
 
@@ -301,6 +301,8 @@
 		flex-direction: row;
 		align-items: center;
 		margin-top: 12rpx;
+		/* 底部图例（示例）整体淡一点 */
+		opacity: 0.9;
 	}
 
 	.legend-item {
@@ -339,7 +341,7 @@
 
 	.legend-text {
 		margin-left: 8rpx;
-		font-size: 18rpx;
+		font-size: 9px;
 		color: #999999;
 	}
 
