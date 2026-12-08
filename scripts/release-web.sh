@@ -22,6 +22,15 @@ NOTES=""
 say() { printf '%s\n' "$*"; }
 die() { printf '错误：%s\n' "$*" >&2; exit 1; }
 
+# gh 不读 git 的 http.proxy：未设置代理环境变量时沿用 git 的代理（如 Clash），否则直连 github.com 会超时
+if [[ -z "${HTTPS_PROXY:-}${https_proxy:-}${HTTP_PROXY:-}${http_proxy:-}" ]]; then
+	git_proxy=$(git config --get http.proxy 2>/dev/null || true)
+	if [[ -n "${git_proxy:-}" ]]; then
+		export HTTPS_PROXY="$git_proxy" HTTP_PROXY="$git_proxy"
+		say "提示：沿用 git 的代理 $git_proxy"
+	fi
+fi
+
 while [[ $# -gt 0 ]]; do
 	case "$1" in
 		--pack-only) PACK_ONLY=1; shift ;;
