@@ -3,7 +3,7 @@
 		<view class="container">
 			<view class="card">
 				<text class="card-title">应用说明</text>
-				<text class="card-text">Magic Tools Lite 是一个常用工具应用合集，目前包含人民币大写、BMI 计算、世界时间、2027 放假查询等小工具。</text>
+				<text class="card-text">Magic Tools Lite 是一个常用工具应用合集，目前收录 34 个工具：人民币大写、BMI 计算、世界时间、2027 放假、单位换算、个人所得税、摩斯码、二维码生成、图片分割…… 全部本地计算，不联网、不登录、无广告。</text>
 				<text class="card-text">本应用由 uni-app x 构建，可运行在 HarmonyOS、Android、iOS 以及 Web 平台。</text>
 				<text class="card-text">有想法或发现 bug，欢迎联系作者 freewu@github 反馈。</text>
 			</view>

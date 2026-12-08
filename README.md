@@ -1,6 +1,9 @@
 # magic-tools-lite（uni-app x）
 
-一个基于 **uni-app x** 开发的常用工具应用合集，原生渲染，支持 **HarmonyOS / Android / iOS / Web** 等平台。
+一个基于 **uni-app x** 开发的常用工具应用合集，**34 个工具**全部本地计算（不联网、不登录、无广告），原生渲染，支持 **HarmonyOS / Android / iOS / Web** 等平台。
+
+- 🌐 Web 在线版：<https://freewu.github.io/magic-tools-lite/>
+- 📦 Web 离线包：见 [Releases](https://github.com/freewu/magic-tools-lite/releases) 里的 `magic-tools-lite-web-<版本>.zip`（解压到任意静态目录即可运行）
 
 > uni-app x 是 uni-app 的下一代跨端引擎，使用 `.uvue` / `.uts`（Vue3 组合式 API + UTS 语言）编写，页面由各平台原生组件渲染。
 > 本项目已从旧的 uni-app（Vue2 + uview-ui）架构迁移而来，不再依赖 uview-ui 与 uni_modules。
@@ -39,6 +42,7 @@
 - 月相日历（按月看 8 种月相：新月 / 峨眉月 / 上弦月 / 盈凸月 / 满月 / 亏凸月 / 下弦月 / 残月，月历格带月相 emoji、今天高亮，点某天看月龄 / 照明度 / 下次朔望时刻；朔望用 Meeus 第 49 章公式推算，误差约 2 分钟，记住上次浏览的月份）
 - 大模型显存（推理 / 训练两套公式：权重 + KV Cache + 激活框架开销 + 预留余量，训练再加梯度 / AdamW 优化器状态 / 激活；支持 10 个模型预设、FP32 / BF16 / FP8 / INT4 权重精度、KV 精度、上下文与并发、张量并行 TP 均分、单卡显存档位与最大并发估算，记住上次输入）
 - 二维码生成（纯本地字节模式编码，四档纠错与自动掩码；内置网址 / 邮箱 / WIFI 示例）
+- 罗马数字（1–3999 双向转换、速查表与规则说明）
 
 ## 项目结构
 
@@ -84,10 +88,12 @@
 │       ├── relationship      # 亲戚关系（lib.uts + rel-data.uts：关系链 ⇄ 称谓查表，数据由 mumuy/relationship 生成）
 │       ├── moon-phase        # 月相日历（lib.uts：Meeus 朔望公式 / 月龄与照明度 / 月历网格）
 │       ├── vram              # 大模型显存（lib.uts：权重 / KV Cache / 训练各项显存与多卡均分估算）
-│       └── image-split       # 图片分割（lib.uts：份数 / 方向展开、像素矩形切分与余数分配、输出命名 / 缩放、预览分割线与序号、记住设置）
+│       ├── image-split       # 图片分割（lib.uts：份数 / 方向展开、像素矩形切分与余数分配、输出命名 / 缩放、预览分割线与序号、记住设置）
+│       └── roman-numeral     # 罗马数字（lib.uts：1–3999 双向转换与校验、速查表数据）
 ├── common              # 公共模块（format.uts：数字 / 金额格式化）
-├── components          # 公共组件（app-menu.uvue：工具页底部菜单，复制 tabBar 四项）
-├── scripts            # justfile 配套脚本（路径转换 to-posix / to-win / 图标生成 gen-pin-icons.py / 转盘音效生成 gen-wheel-audio.py / HBuilderX 定位与就绪 / 安装 apk·ipa / 项目自检）
+├── components          # 公共组件（app-menu.uvue：工具页底部菜单，复制 tabBar 三项）
+├── scripts            # justfile 配套脚本（路径转换 to-posix / to-win / 图标生成 gen-pin-icons.py / 音效生成 gen-wheel-audio.py·gen-morse-audio.py / 亲戚数据生成 gen-relationship-data.mjs / HBuilderX 定位与就绪 / 安装 apk·ipa / 发版 release-web.sh / 项目自检 check.mjs）
+├── .github            # GitHub Actions：pages.yml（Release 的 Web zip → GitHub Pages 部署）+ release-notes（各版本发布说明）
 └── static             # 图片与音频资源（tabBar 图标 8 张 + 置顶图钉 2 张 + 示例图片 sample-split.png + audio/tick.wav·win.wav，后两者分别由 gen-pin-icons.py / gen-wheel-audio.py 生成）
 ```
 
@@ -205,6 +211,21 @@ just doctor          # 同时输出该检查结果
 - 使用 Vue3 组合式 API，`ref` / `computed` 与页面生命周期（`onLoad`/`onShow` 等）无需 import
 - 每个 `<text>` 需显式设置 `color`；组件数据通过 `:value` + `@change` / `@input`（`UniPickerChangeEvent` / `UniInputEvent`）绑定
 - 剪贴板写入使用 `uni.setClipboardData`（HarmonyOS 上读取剪贴板属敏感权限，写入无碍）
+
+## 更新记录
+
+按时间倒序（完整列表见应用内「关于 → 更新记录」或 `pages/about/data.uts`）：
+
+- **2026.12.08**：Web 在线版上线（GitHub Pages）；发版自动化 —— 改版本号即发 GitHub Release（Web zip）并由 Actions 自动部署；广告模块暂时隐藏
+- **2026.11.25**：新增「罗马数字」「图片分割」
+- **2026.11.24**：新增大模型显存 / 月相日历 / 亲戚关系；摩斯码支持三种写法
+- **2026.11.23**：新增常用编码 / 摩斯码 / 生肖年龄 / 保质期计算器
+- **2026.11.22**：新增计时器；个税、房贷、复利、退休年龄、退休金、时薪、抽奖转盘重做
+- **2026.11.07 ~ 11.06**：单位换算 8 件套、基础代谢、时薪计算、二维码生成上线；应用商店置顶、世界时钟城市管理、BMI 与放假日历改版
+- **2026.11.05**：justfile 统一管理运行 / 打包 / 自检 / 提交命令
+- **2026.09.09**：新增个税 / 房贷 / 复利等 15 个应用
+- **2026.09.05**：重构为 uni-app x 架构，新增 HarmonyOS 平台
+- **2023.11.08**：最初版本（人民币大写 / 世界时钟 / BMI 计算器，uni-app + uview-ui）
 
 ## License
 

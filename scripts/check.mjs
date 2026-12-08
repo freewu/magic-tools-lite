@@ -155,7 +155,8 @@ for (const file of sourceFiles) {
 	const template = analyzeTemplate(file)
 	// 组件没有整页滚动的要求，只校验页面
 	if (rel(file).startsWith('components')) continue
-	const root = template.trim().split('\n')[0].trim()
+	// 跳过模板开头的注释（注释不是根节点）
+	const root = template.trim().replace(/^(<!--[\s\S]*?-->\s*)+/, '').split('\n')[0].trim()
 	// 页面根节点：scroll-view 本身，或包裹 flex 布局的外壳 view（内部仍是 scroll-view）
 	if (!root.startsWith('<scroll-view') && !(root.startsWith('<view') && /<scroll-view\b/.test(template))) {
 		warn(`${rel(file)}：页面模板缺少 <scroll-view> 根节点（项目约定整页滚动）`)
