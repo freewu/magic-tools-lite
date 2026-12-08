@@ -3,7 +3,8 @@
 #
 # 用法：bash scripts/release-web.sh [选项]
 #   --pack-only       只把 unpackage/dist/build/web 打成 zip，不创建 Release
-#   --notes "文本"    自定义 Release 说明（默认自动生成）
+#   --notes "文本"    自定义 Release 说明（默认：.github/release-notes/<tag>.md，没有则按 README 的「功能」小节自动生成）
+#   --notes-file 文件  从文件读取 Release 说明
 #   -h, --help        查看帮助
 #
 # 前置：产物由 just publish-web 生成（just release-web 会自动执行）；创建 Release 需要本机 gh 已 gh auth login。
@@ -18,6 +19,7 @@ OUT_DIR="unpackage/release"
 
 PACK_ONLY=0
 NOTES=""
+NOTES_FILE=""
 
 say() { printf '%s\n' "$*"; }
 die() { printf '错误：%s\n' "$*" >&2; exit 1; }
@@ -35,7 +37,8 @@ while [[ $# -gt 0 ]]; do
 	case "$1" in
 		--pack-only) PACK_ONLY=1; shift ;;
 		--notes) NOTES="${2:-}"; shift 2 ;;
-		-h | --help) sed -n '2,9p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+		--notes-file) NOTES_FILE="${2:-}"; shift 2 ;;
+		-h | --help) sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
 		*) die "未知参数：$1（--help 查看用法）" ;;
 	esac
 done
@@ -96,12 +99,33 @@ repo=$(gh repo view --json nameWithOwner -q .nameWithOwner)
 owner=${repo%%/*}
 pages_url="https://${owner}.github.io/${repo##*/}/"
 
-if [[ -z "$NOTES" ]]; then
-	NOTES="Web 版 ${version_name}（versionCode ${version_code:-—}）。
+# Release 说明优先级：--notes > --notes-file > .github/release-notes/<tag>.md > 按 README「功能」小节自动生成
+if [[ -n "$NOTES_FILE" ]]; then
+	[[ -f "$NOTES_FILE" ]] || die "找不到说明文件：$NOTES_FILE"
+	NOTES=$(cat "$NOTES_FILE")
+elif [[ -z "$NOTES" ]] && [[ -f ".github/release-notes/${tag}.md" ]]; then
+	NOTES=$(cat ".github/release-notes/${tag}.md")
+	say "Release 说明：.github/release-notes/${tag}.md"
+elif [[ -z "$NOTES" ]]; then
+	features=$(awk '/^## 功能/{f=1;next} /^## /{f=0} f' README.md | sed '/^$/d')
+	NOTES="$(cat <<EOF
+uni-app x 跨端「常用工具」合集，全部本地计算：不联网、不登录、无广告。
 
-- 产物：\`${zip_name}\`，解压后用任意静态服务器打开 \`index.html\` 即可（hash 路由 + 相对路径，放在任意子目录都能运行）
-- 在线版：${pages_url}（本 Release 发布后由 GitHub Actions 自动部署）
-- 手机 / 电脑浏览器均可直接访问"
+- 在线版：${pages_url}
+- Web 离线包：\`${zip_name}\`（解压后用任意静态服务器打开 index.html 即可，hash 路由 + 相对路径，放子目录也能跑）
+- 平台：Web / Android / iOS / HarmonyOS
+
+## 功能一览
+
+${features}
+
+## 技术说明
+
+- uni-app x 架构（.uvue / .uts，Vue3 组合式 API，原生渲染），不依赖 uview-ui / uni_modules
+- 计算与数据全部内置，无网络请求、无广告 SDK；设置项与输入记忆存本地
+EOF
+)"
+	say "Release 说明：按 README「功能」小节自动生成"
 fi
 
 gh release create "$tag" "$zip_path#${zip_name}" --title "${tag}（Web）" --notes "$NOTES"

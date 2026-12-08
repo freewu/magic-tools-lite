@@ -13,12 +13,6 @@
 			}
 		},
 		{
-			"path": "pages/ad/ad",
-			"style": {
-				"navigationBarTitleText": "广告"
-			}
-		},
-		{
 			"path": "pages/about/about",
 			"style": {
 				"navigationBarTitleText": "关于"
@@ -241,12 +235,6 @@
 				"iconPath": "static/app-deactive.png",
 				"selectedIconPath": "static/app-active.png",
 				"text": "应用"
-			},
-			{
-				"pagePath": "pages/ad/ad",
-				"iconPath": "static/ad-deactive.png",
-				"selectedIconPath": "static/ad-active.png",
-				"text": "广告"
 			},
 			{
 				"pagePath": "pages/settings/settings",

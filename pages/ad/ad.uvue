@@ -1,4 +1,6 @@
 <template>
+	<!-- 广告页：暂时隐藏（已从 pages.json 与 tabBar / components/app-menu 移除）。
+	     恢复方式：在 pages.json 的 pages 里重新注册 pages/ad/ad，并在 tabBar 与 components/app-menu 加回入口。 -->
 	<scroll-view class="page">
 		<view class="container">
 			<view class="card">

@@ -19,6 +19,7 @@
   2. 打包为 `unpackage/release/magic-tools-lite-web-<version>.zip`（不带外层目录，解压即可用）；
   3. 校验工作区已推送（tag 必须指向远程已有提交）→ 打并推送 tag `v<version>`；
   4. `gh release create v<version>` 上传 zip 作为 Release 产物（本机需已 `gh auth login`）。
+- Release 说明优先级：`--notes` > `--notes-file` > `.github/release-notes/v<version>.md` > 按 README 的「功能」小节自动生成。功能有增减时，顺手更新 `.github/release-notes/v<version>.md`（参考 `v1.0.0.md` 的分组写法）。
 - Release 发布后，`.github/workflows/pages.yml` 自动触发：下载 Release 里的 web zip → 解压（补 `.nojekyll`）→ 部署到 GitHub Pages，在线地址 `https://<owner>.github.io/magic-tools-lite/`。也可在 Actions 页面手动 `workflow_dispatch` 并指定 tag 重新部署。
 - 仓库设置（已完成）：Pages 的 Source = 「GitHub Actions」；`github-pages` 环境的部署分支策略已放开（`deployment_branch_policy=null`）——若被收紧成「仅保护分支」，release tag 会报 `Tag "vX.Y.Z" is not allowed to deploy to github-pages`。
 - 只出 zip 不发布：`just pack-web`。发版失败要重来：`git tag -d v<version> && git push origin :refs/tags/v<version>` 后再执行。

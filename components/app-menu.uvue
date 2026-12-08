@@ -1,13 +1,9 @@
 <template>
-	<!-- 工具页底部菜单：复制首页 tabBar 的四项，方便在任意应用内直接切换 -->
+	<!-- 工具页底部菜单：复制首页 tabBar 的三项，方便在任意应用内直接切换（广告页已隐藏，不列入菜单） -->
 	<view class="app-menu">
 		<view class="menu-cell" hover-class="menu-cell-hover" @click="open('/pages/appstore/appstore')">
 			<image class="menu-icon" src="/static/app-deactive.png" mode="aspectFit" />
 			<text class="menu-label">应用</text>
-		</view>
-		<view class="menu-cell" hover-class="menu-cell-hover" @click="open('/pages/ad/ad')">
-			<image class="menu-icon" src="/static/ad-deactive.png" mode="aspectFit" />
-			<text class="menu-label">广告</text>
 		</view>
 		<view class="menu-cell" hover-class="menu-cell-hover" @click="open('/pages/settings/settings')">
 			<image class="menu-icon" src="/static/setting-deactive.png" mode="aspectFit" />
