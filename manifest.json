@@ -6,5 +6,11 @@
 	"versionCode": "100",
 	"uni-app-x": {
 		"flex-direction": "column"
+	},
+	"web": {
+		"router": {
+			"mode": "hash",
+			"base": "./"
+		}
 	}
 }

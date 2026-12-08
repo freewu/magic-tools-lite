@@ -113,6 +113,8 @@ just run-ios         # 运行到 iOS
 # 通用形式：just launch web|app-android|app-harmony|app-ios [-- 额外参数]
 
 just publish-web     # 发行 Web（unpackage/dist/build/web）
+just pack-web        # 只把 Web 产物打成 zip（unpackage/release/magic-tools-lite-web-<版本>.zip）
+just release-web     # 发行 Web + 发 GitHub Release（触发 Action 自动部署到 GitHub Pages）
 just publish-wgt app-android  # 制作 wgt 资源包（可用于 app-ios / app-harmony）
 just pack android --android.packagename com.example.app --android.androidpacktype 1  # 云打包（需先配 appid）
 just pack-harmony    # HarmonyOS 本地打包
@@ -137,6 +139,14 @@ just commit "feat: xxx"  # git add -A + commit + push
 ```
 
 > `just` 的 `launch`/`run-*` 默认以纯 CLI 模式运行，会自动启动 HBuilderX；需要 IDE 界面接管时加 `--ui true`。
+
+### Web 在线版与发版（GitHub Release → Pages）
+
+- 在线体验：<https://freewu.github.io/magic-tools-lite/>（Web 版，手机/电脑浏览器均可）
+- 发版流程：改 `manifest.json` 的 `versionName` / `versionCode`（同步 `pages/about/data.uts` 更新记录）→ 提交推送 → `just release-web`。
+  - 脚本会发行 Web、打成 `magic-tools-lite-web-<版本>.zip`、打 tag `v<版本>` 并创建 GitHub Release（上传 zip）；
+  - Release 发布后 `.github/workflows/pages.yml` 自动把该 zip 解压部署到 GitHub Pages（首次需在仓库 Settings → Pages 把 Source 设为「GitHub Actions」）。
+- Web 产物使用 `web.router.base: "./"`（hash 路由 + 相对路径），zip 解压到任意目录 / 任意子路径都能直接运行。
 
 ### 首次云打包：先获取 AppID
 

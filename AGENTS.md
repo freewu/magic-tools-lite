@@ -11,6 +11,19 @@
 - 除非用户明确要求暂停或拆分，任务完成节点以「已提交并推送」为准。
 - 若 push 失败（网络 / 凭据问题），保留本地提交并明确告知用户，不要静默跳过。
 
+## 版本号与 Web 发布（GitHub Release + Pages）
+- 版本号唯一来源：`manifest.json` 的 `versionName`；`versionCode` 按约定同步（主×100 + 次×10 + 修订，如 1.0.0 → 100、1.2.3 → 123）。
+- **修改版本号时必须同步完成**：`pages/about/data.uts` 的更新记录（新增日期 + 条目）→ 提交推送 → 执行 `just release-web`。
+- `just release-web` 一次做完：
+  1. `publish-web` 用 HBuilderX 发行 Web 到 `unpackage/dist/build/web`；
+  2. 打包为 `unpackage/release/magic-tools-lite-web-<version>.zip`（不带外层目录，解压即可用）；
+  3. 校验工作区已推送（tag 必须指向远程已有提交）→ 打并推送 tag `v<version>`；
+  4. `gh release create v<version>` 上传 zip 作为 Release 产物（本机需已 `gh auth login`）。
+- Release 发布后，`.github/workflows/pages.yml` 自动触发：下载 Release 里的 web zip → 解压（补 `.nojekyll`）→ 部署到 GitHub Pages，在线地址 `https://<owner>.github.io/magic-tools-lite/`。也可在 Actions 页面手动 `workflow_dispatch` 并指定 tag 重新部署。
+- 仓库一次性设置：Settings → Pages → Build and deployment → Source 选「GitHub Actions」。
+- 只出 zip 不发布：`just pack-web`。发版失败要重来：`git tag -d v<version> && git push origin :refs/tags/v<version>` 后再执行。
+- Web 相对路径由 `manifest.json` 的 `web.router.base: "./"`（hash 路由）保证，别改成绝对路径——否则 Pages 子路径下 `assets/` 与 `/static/` 资源会 404（`just check` 会提醒）。
+
 ## 项目概况
 - magic-tools-lite：uni-app x 架构（`.uvue` / `.uts`，Vue3 组合式 API，原生渲染），支持 HarmonyOS / Android / iOS / Web。
 - 不再依赖 uview-ui 与 uni_modules。

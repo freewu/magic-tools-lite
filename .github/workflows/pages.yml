@@ -1,0 +1,100 @@
+name: Deploy Web to GitHub Pages
+
+# Release 发布后，自动把 Release 里的 Web zip 部署到 GitHub Pages。
+# 也可在 Actions 页面手动触发（workflow_dispatch），指定 tag 重新部署。
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag（留空则使用最新 Release）'
+        required: false
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: 准备 Web 产物
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.fetch.outputs.tag }}
+      asset: ${{ steps.fetch.outputs.asset }}
+    steps:
+      - name: 找到 Release 里的 Web zip
+        id: fetch
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          EVENT_TAG: ${{ github.event.release.tag_name }}
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          tag="${EVENT_TAG:-${INPUT_TAG:-}}"
+          if [ -z "$tag" ]; then
+            tag=$(gh api "repos/${REPO}/releases/latest" --jq .tag_name)
+          fi
+          echo "Release: $tag"
+          asset=$(gh api "repos/${REPO}/releases/tags/${tag}" \
+            --jq '[.assets[].name] | map(select(endswith(".zip"))) | first')
+          if [ -z "$asset" ] || [ "$asset" = "null" ]; then
+            echo "::error::Release ${tag} 里没有 .zip 产物，请用 just release-web 重新发布"
+            exit 1
+          fi
+          echo "产物: $asset"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "asset=$asset" >> "$GITHUB_OUTPUT"
+
+      - name: 下载并解压
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          TAG: ${{ steps.fetch.outputs.tag }}
+          ASSET: ${{ steps.fetch.outputs.asset }}
+        run: |
+          set -euo pipefail
+          mkdir -p dist site
+          gh release download "$TAG" --repo "$REPO" --pattern "$ASSET" --dir dist
+          unzip -q -o dist/*.zip -d site
+          # 兼容 zip 内再套一层目录的情况
+          if [ ! -f site/index.html ]; then
+            inner=$(dirname "$(find site -maxdepth 3 -name index.html | head -n 1)")
+            if [ -z "$inner" ] || [ "$inner" = "." ]; then
+              echo "::error::zip 里找不到 index.html"
+              exit 1
+            fi
+            tmp=$(mktemp -d)
+            cp -a "$inner"/. "$tmp"/
+            rm -rf site
+            mkdir site
+            cp -a "$tmp"/. site/
+            rm -rf "$tmp"
+          fi
+          # 不要 Jekyll 处理（assets 里有 _plugin-vue_export-helper.*.js 这类下划线文件名）
+          touch site/.nojekyll
+          echo "站点根目录文件数：$(find site -type f | wc -l)"
+          ls -1 site | head -n 20
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  deploy:
+    name: 部署到 GitHub Pages
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

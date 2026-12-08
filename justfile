@@ -130,6 +130,16 @@ install-ios file="" deviceId="": _ready
 publish-web: _ready
 	@"{{ hbx }}" publish web --project "{{ project_win }}"
 
+# 只把 Web 产物打成 zip（unpackage/release/magic-tools-lite-web-<版本>.zip），不发布
+[group('发行 / 打包')]
+pack-web: _ready publish-web
+	@bash scripts/release-web.sh --pack-only
+
+# 发行 Web 并发布 GitHub Release（版本号取 manifest.json；Release 发布后自动部署到 GitHub Pages）
+[group('发行 / 打包')]
+release-web *args: _ready publish-web
+	@set -- {{ args }}; [ "${1:-}" = "--" ] && shift; bash scripts/release-web.sh "$@"
+
 # 制作 wgt 资源包（默认 app-android，可选 app-ios / app-harmony）
 [group('发行 / 打包')]
 publish-wgt platform="app-android": _ready
@@ -166,7 +176,7 @@ _check-appid:
 check:
 	@node scripts/check.mjs
 
-# 清理构建产物（unpackage）
+# 清理构建产物（unpackage，含 release 里的 zip）
 [group('维护')]
 clean:
 	rm -rf unpackage

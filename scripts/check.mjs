@@ -41,6 +41,25 @@ if (manifest) {
 	if (!manifest.appid) {
 		warn('manifest.json 的 appid 为空：云打包前需在 HBuilderX 的 manifest.json → 基础配置 里点「重新获取」（需登录 DCloud 账号）')
 	}
+	// 版本号约定：versionCode = 主×100 + 次×10 + 修订（1.0.0 → 100，1.2.3 → 123）
+	const versionName = manifest.versionName
+	const versionCode = manifest.versionCode
+	if (typeof versionName !== 'string' || !/^\d+\.\d+\.\d+$/.test(versionName)) {
+		error(`manifest.json 的 versionName 应为「主.次.修订」三段的数字，当前：${JSON.stringify(versionName)}`)
+	} else if (versionCode === undefined || versionCode === null || versionCode === '') {
+		error('manifest.json 的 versionCode 缺失')
+	} else {
+		const [major, minor, patch] = versionName.split('.').map(Number)
+		const expect = major * 100 + minor * 10 + patch
+		if (String(versionCode) !== String(expect)) {
+			warn(`versionCode（${versionCode}）与 versionName（${versionName}）不匹配：按约定应为 ${expect}（主×100 + 次×10 + 修订）`)
+		}
+	}
+	// Web 产物用相对路径（./），才能部署到 GitHub Pages 的子路径
+	const webBase = manifest.web?.router?.base
+	if (webBase !== './') {
+		warn(`manifest.json 的 web.router.base 为 ${JSON.stringify(webBase)}：Web 版按约定应为 "./"（相对路径），否则部署到 GitHub Pages 子路径会 404`)
+	}
 }
 
 // 2. pages.json：路由与页面文件、tabBar 图标
