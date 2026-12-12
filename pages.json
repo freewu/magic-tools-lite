@@ -215,6 +215,12 @@
 			"style": {
 				"navigationBarTitleText": "罗马数字"
 			}
+		},
+		{
+			"path": "pages/app/time-convert/time-convert",
+			"style": {
+				"navigationBarTitleText": "时间转换"
+			}
 		}
 	],
 	"globalStyle": {

@@ -10,6 +10,15 @@ export type UpdateLogItem = {
 export const updateLogs: UpdateLogItem[] = [
 	{
 		date: '2026.12.12',
+		title: '新增',
+		content: [
+			'时间转换：10 / 13 / 16 位时间戳与日期字符串互转，输出 ISO 8601 / RFC 2822 / UTC / 本地时间等 10 种格式',
+			'同步换算 GPS / 北斗 / 伽利略的周 + 周内秒、格洛纳斯 UTC+3 时间与儒略日 JD / MJD',
+			'12 个快捷时间（当前、上周 / 下周、上月初 / 月末等）一键填入，点任意结果行复制，记住上次输入'
+		]
+	},
+	{
+		date: '2026.12.12',
 		title: '优化',
 		content: [
 			'应用商店：顶部新增搜索栏，可按应用名或页面路径（如 bmi、convert）过滤，忽略大小写与空格',

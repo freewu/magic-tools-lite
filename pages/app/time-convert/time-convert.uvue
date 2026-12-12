@@ -1,0 +1,348 @@
+<template>
+	<view class="page-shell">
+		<scroll-view class="page">
+			<view class="container">
+				<!-- 输入 -->
+				<view class="card">
+					<view class="card-head">
+						<text class="card-title">输入时间</text>
+						<text class="head-action" @click="onClear">清空</text>
+					</view>
+
+					<view class="chip-wrap">
+						<view class="chip" v-for="(item, index) in quickItems" :key="index" hover-class="chip-hover"
+							@click="onPickQuick(index)">
+							<text class="chip-text">{{ item.label }}</text>
+						</view>
+					</view>
+
+					<textarea class="input-area" auto-height="false" maxlength="-1" :value="inputText"
+						:placeholder="placeholder" @input="onInput" />
+
+					<text class="hint-text">支持 10 位时间戳（秒）、13 位时间戳（毫秒）、2024-01-02 03:04:05、2024-01-02T03:04:05Z、2024/1/2 3:4:5 等写法；点任意结果行即可复制。</text>
+					<text class="warn-text" v-if="errorText != ''">{{ errorText }}</text>
+				</view>
+
+				<!-- 大字结果 -->
+				<view class="card" v-if="mainText != ''">
+					<view class="hero-box">
+						<text class="hero-time">{{ mainText }}</text>
+						<text class="hero-sub">{{ subText }}</text>
+						<text class="hero-mode">已识别为 {{ modeText }}</text>
+					</view>
+				</view>
+
+				<!-- 常用格式 -->
+				<view class="card" v-if="formatRows.length > 0">
+					<view class="card-head">
+						<text class="card-title">常用格式</text>
+						<text class="head-action" @click="onCopy(mainText)">复制本地时间</text>
+					</view>
+					<view class="row" v-for="(row, index) in formatRows" :key="index" hover-class="row-hover"
+						@click="onCopy(row.value)">
+						<text class="row-label">{{ row.label }}</text>
+						<text class="row-value">{{ row.value }}</text>
+					</view>
+				</view>
+
+				<!-- 卫星导航时间 -->
+				<view class="card" v-if="navRows.length > 0">
+					<text class="card-title">卫星导航时间</text>
+					<text class="hint-text">GPS / 北斗 / 伽利略都按「周 + 周内秒」计数（不含闰秒），已按闰秒表统一到 TAI 口径。</text>
+					<view class="row" v-for="(row, index) in navRows" :key="index" hover-class="row-hover"
+						@click="onCopy(row.value)">
+						<text class="row-label">{{ row.label }}</text>
+						<text class="row-value">{{ row.value }}</text>
+					</view>
+				</view>
+
+				<!-- 天文 / 其他系统 -->
+				<view class="card" v-if="astroRows.length > 0">
+					<text class="card-title">天文 / 其他系统</text>
+					<view class="row" v-for="(row, index) in astroRows" :key="index" hover-class="row-hover"
+						@click="onCopy(row.value)">
+						<text class="row-label">{{ row.label }}</text>
+						<text class="row-value">{{ row.value }}</text>
+					</view>
+				</view>
+
+				<!-- 空状态 -->
+				<view class="card" v-if="inputText == ''">
+					<view class="empty-box">
+						<text class="empty-icon" style="color:#C9CFD8">⏱️</text>
+						<text class="empty-text">输入时间戳或日期字符串，或点上面的快捷时间</text>
+					</view>
+				</view>
+
+				<!-- 说明 -->
+				<view class="card">
+					<text class="card-title">说明</text>
+					<text class="tip-text">· 不带时区的写法（含 10 / 13 位时间戳）按本机时区理解；带 Z 或 ±HH:MM 的写法按该时区换算。
+· 时间戳支持 10 位（秒）、13 位（毫秒）、16 位（微秒）；13 位是毫秒，也是 JavaScript / Java 默认的毫秒时间戳。
+· GPS 历元 1980-01-06，北斗历元 2006-01-01；伽利略历元为 GPS 第 1024 周（1999-08-22），周数与 GPS 对齐。
+· 格洛纳斯时间与 UTC 同步闰秒，这里展示其 UTC+3 的墙上时间；儒略日 JD 以公元前 4713-01-01 正午为起点。</text>
+				</view>
+			</view>
+		</scroll-view>
+		<AppMenu />
+	</view>
+</template>
+
+<script setup>
+	import AppMenu from '../../../components/app-menu.uvue'
+	import {
+		QuickItem,
+		TimeReport,
+		TimeRow,
+		buildQuickItems,
+		buildReport,
+		formatLocalDateTime,
+		loadDraft,
+		saveDraft
+	} from './lib.uts'
+
+	const placeholder = '输入 10 位时间戳 / 13 位时间戳 / 2024-01-02 03:04:05 / 2024-01-02T03:04:05Z'
+
+	// 快捷时间（点一下填进输入框）
+	let quickItems = ref<QuickItem[]>([])
+
+	let inputText = ref('')
+	let errorText = ref('')
+	let modeText = ref('')
+	let mainText = ref('')
+	let subText = ref('')
+	let formatRows = ref<TimeRow[]>([])
+	let navRows = ref<TimeRow[]>([])
+	let astroRows = ref<TimeRow[]>([])
+
+	// 重新解析输入（nowMs 每次取最新，用于「距今」与快捷时间）
+	function recalc() {
+		const report: TimeReport = buildReport(inputText.value, new Date().getTime())
+		errorText.value = report.error
+		modeText.value = report.mode
+		mainText.value = report.mainText
+		subText.value = report.subText
+		formatRows.value = report.formatRows
+		navRows.value = report.navRows
+		astroRows.value = report.astroRows
+	}
+
+	// 快捷时间每次都按「此刻」重算，避免页面停留久了仍是旧值
+	function refreshQuick() {
+		quickItems.value = buildQuickItems(new Date().getTime())
+	}
+
+	function onInput(event: UniTextareaEvent) {
+		inputText.value = event.detail.value
+		saveDraft(inputText.value)
+		recalc()
+	}
+
+	function onClear() {
+		inputText.value = ''
+		saveDraft('')
+		recalc()
+	}
+
+	function onPickQuick(index: number) {
+		refreshQuick()
+		if (index < 0 || index >= quickItems.value.length) {
+			return
+		}
+		inputText.value = quickItems.value[index].value
+		saveDraft(inputText.value)
+		recalc()
+	}
+
+	function onCopy(value: string) {
+		if (value == '') {
+			uni.showToast({ title: '没有可复制的内容', icon: 'none' })
+			return
+		}
+		uni.setClipboardData({
+			data: value,
+			success: () => {
+				uni.showToast({ title: '已复制', icon: 'none' })
+			}
+		})
+	}
+
+	// 首次进入：回填上次输入，没有就用当前时间
+	refreshQuick()
+	const draft = loadDraft()
+	inputText.value = draft != '' ? draft : formatLocalDateTime(new Date().getTime())
+	recalc()
+
+	onShow(() => {
+		refreshQuick()
+		recalc()
+	})
+</script>
+
+<style>
+	.page {
+		flex: 1;
+		background-color: #F8F8F8;
+	}
+
+	.container {
+		padding: 24rpx;
+	}
+
+	.card {
+		background-color: #FFFFFF;
+		border-radius: 16rpx;
+		padding: 24rpx;
+		margin-bottom: 24rpx;
+	}
+
+	.card-head {
+		flex-direction: row;
+		align-items: center;
+		justify-content: space-between;
+	}
+
+	.card-title {
+		font-size: 30rpx;
+		font-weight: bold;
+		color: #1F2933;
+	}
+
+	.head-action {
+		font-size: 24rpx;
+		color: #007AFF;
+	}
+
+	.chip-wrap {
+		flex-direction: row;
+		flex-wrap: wrap;
+		margin-top: 12rpx;
+	}
+
+	.chip {
+		height: 62rpx;
+		padding-left: 20rpx;
+		padding-right: 20rpx;
+		border-radius: 12rpx;
+		border-width: 1rpx;
+		border-style: solid;
+		border-color: #E5E5E5;
+		background-color: #F7F8FA;
+		align-items: center;
+		justify-content: center;
+		margin-right: 12rpx;
+		margin-bottom: 12rpx;
+	}
+
+	.chip-hover {
+		opacity: 0.7;
+	}
+
+	.chip-text {
+		font-size: 24rpx;
+		color: #333333;
+	}
+
+	.input-area {
+		margin-top: 8rpx;
+		height: 150rpx;
+		background-color: #F7F8FA;
+		border-radius: 12rpx;
+		padding: 16rpx;
+		font-size: 28rpx;
+		color: #1F2933;
+	}
+
+	.hint-text {
+		margin-top: 10rpx;
+		font-size: 22rpx;
+		color: #999999;
+		line-height: 32rpx;
+	}
+
+	.tip-text {
+		margin-top: 12rpx;
+		font-size: 22rpx;
+		color: #999999;
+		line-height: 34rpx;
+	}
+
+	.warn-text {
+		margin-top: 8rpx;
+		font-size: 23rpx;
+		color: #E54D42;
+		line-height: 34rpx;
+	}
+
+	/* ---------------- 大字结果 ---------------- */
+
+	.hero-box {
+		align-items: center;
+		padding-top: 8rpx;
+		padding-bottom: 8rpx;
+	}
+
+	.hero-time {
+		font-size: 40rpx;
+		font-weight: bold;
+		color: #007AFF;
+	}
+
+	.hero-sub {
+		margin-top: 8rpx;
+		font-size: 24rpx;
+		color: #666666;
+	}
+
+	.hero-mode {
+		margin-top: 6rpx;
+		font-size: 22rpx;
+		color: #8A94A6;
+	}
+
+	/* ---------------- 结果行 ---------------- */
+
+	.row {
+		flex-direction: row;
+		align-items: center;
+		padding-top: 16rpx;
+		padding-bottom: 16rpx;
+		border-bottom-width: 1rpx;
+		border-bottom-style: solid;
+		border-bottom-color: #F0F1F3;
+	}
+
+	.row-hover {
+		background-color: #F7F8FA;
+	}
+
+	.row-label {
+		width: 190rpx;
+		font-size: 24rpx;
+		color: #8A94A6;
+	}
+
+	.row-value {
+		flex: 1;
+		font-size: 24rpx;
+		color: #1F2933;
+	}
+
+	/* ---------------- 空状态 ---------------- */
+
+	.empty-box {
+		align-items: center;
+		padding-top: 20rpx;
+		padding-bottom: 20rpx;
+	}
+
+	.empty-icon {
+		font-size: 56rpx;
+	}
+
+	.empty-text {
+		margin-top: 12rpx;
+		font-size: 24rpx;
+		color: #999999;
+	}
+</style>
