@@ -9,6 +9,14 @@ export type UpdateLogItem = {
 
 export const updateLogs: UpdateLogItem[] = [
 	{
+		date: '2026.12.12',
+		title: '优化',
+		content: [
+			'应用商店：顶部新增搜索栏，可按应用名或页面路径（如 bmi、convert）过滤，忽略大小写与空格',
+			'搜索时保留置顶排序，顶部小字显示命中数；无结果时给出提示并可一键清空搜索'
+		]
+	},
+	{
 		date: '2026.12.08',
 		title: '发布',
 		content: [

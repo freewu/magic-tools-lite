@@ -52,7 +52,7 @@
 ├── manifest.json       # 应用配置（uni-app x）
 ├── pages.json          # 页面路由与 tabBar 配置
 ├── pages
-│   ├── appstore        # 应用商店（tab 首页，支持置顶 / 取消置顶，lib.uts 存取置顶状态）
+│   ├── appstore        # 应用商店（tab 首页，支持搜索 / 置顶 / 取消置顶，lib.uts 存取置顶状态与关键字过滤）
 │   ├── ad              # 广告页（占位，暂时隐藏：未注册到 pages.json / tabBar）
 │   ├── settings        # 设置页（tab：BMI 默认单位）
 │   ├── about           # 关于页（tab：应用说明 + 更新记录）
@@ -216,6 +216,7 @@ just doctor          # 同时输出该检查结果
 
 按时间倒序（完整列表见应用内「关于 → 更新记录」或 `pages/about/data.uts`）：
 
+- **2026.12.12**：应用商店支持搜索查询（按应用名 / 页面路径过滤，忽略大小写与空格，搜索时保留置顶排序）
 - **2026.12.08**：Web 在线版上线（GitHub Pages）；发版自动化 —— 改版本号即发 GitHub Release（Web zip）并由 Actions 自动部署；广告模块暂时隐藏
 - **2026.11.25**：新增「罗马数字」「图片分割」
 - **2026.11.24**：新增大模型显存 / 月相日历 / 亲戚关系；摩斯码支持三种写法

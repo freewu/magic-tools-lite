@@ -1,32 +1,53 @@
 <template>
-	<scroll-view class="page">
-		<!-- 顶部统计：应用总数（有置顶时附带置顶数量） -->
-		<view class="summary-row">
-			<text class="summary-text">{{ summaryText() }}</text>
-		</view>
-		<view class="grid">
-			<view class="app-item" v-for="app in displayList" :key="app.name"
-				:style="isPinned(app.name) ? 'border-color:#007AFF' : 'border-color:#E5E5E5'">
-				<view class="pin-row">
-					<view class="pin-btn" hover-class="pin-btn-hover" @click="onTogglePin(app)">
-						<image class="pin-icon" :src="pinIcon(app.name)" mode="aspectFit" />
-					</view>
-				</view>
-				<view class="app-body" hover-class="app-body-hover" @click="openApp(app)">
-					<view class="app-icon" :style="'background-color:' + tintAt(app.name)">
-						<text class="app-icon-text">{{ app.icon }}</text>
-					</view>
-					<text class="app-name">{{ app.name }}</text>
+	<view class="page-shell">
+		<!-- 搜索栏：固定在顶部，不随列表滚动 -->
+		<view class="search-bar">
+			<view class="search-box">
+				<text class="search-icon">🔍</text>
+				<input class="search-input" type="text" confirm-type="search" maxlength="20"
+					placeholder="搜索应用，如 房贷 / 换算 / bmi" :value="keyword" @input="onKeywordInput" />
+				<view class="search-clear" v-if="keyword != ''" hover-class="search-clear-hover" @click="onClearKeyword">
+					<text class="search-clear-text">✕</text>
 				</view>
 			</view>
 		</view>
-		<text class="footer-tip">更多小工具开发中，敬请期待</text>
-	</scroll-view>
+		<scroll-view class="page">
+			<!-- 顶部统计：应用总数（有置顶时附带置顶数量） -->
+			<view class="summary-row">
+				<text class="summary-text">{{ summaryText() }}</text>
+			</view>
+			<view class="grid">
+				<view class="app-item" v-for="app in displayList" :key="app.name"
+					:style="isPinned(app.name) ? 'border-color:#007AFF' : 'border-color:#E5E5E5'">
+					<view class="pin-row">
+						<view class="pin-btn" hover-class="pin-btn-hover" @click="onTogglePin(app)">
+							<image class="pin-icon" :src="pinIcon(app.name)" mode="aspectFit" />
+						</view>
+					</view>
+					<view class="app-body" hover-class="app-body-hover" @click="openApp(app)">
+						<view class="app-icon" :style="'background-color:' + tintAt(app.name)">
+							<text class="app-icon-text">{{ app.icon }}</text>
+						</view>
+						<text class="app-name">{{ app.name }}</text>
+					</view>
+				</view>
+			</view>
+			<!-- 搜索无结果 -->
+			<view class="empty-box" v-if="displayList.length == 0">
+				<text class="empty-title">没有找到「{{ keyword }}」相关的应用</text>
+				<text class="empty-tip">试试「换算」「计算」等更短的关键词</text>
+				<view class="empty-btn" hover-class="empty-btn-hover" @click="onClearKeyword">
+					<text class="empty-btn-text">清空搜索</text>
+				</view>
+			</view>
+			<text class="footer-tip">更多小工具开发中，敬请期待</text>
+		</scroll-view>
+	</view>
 </template>
 
 <script setup>
 	import { AppItem } from '../app/index.uts'
-	import { loadPinnedNames, arrangeApps, togglePin } from './lib.uts'
+	import { loadPinnedNames, arrangeApps, togglePin, searchApps } from './lib.uts'
 
 	// 图标底色按应用名散列取用，置顶导致顺序变化时配色保持稳定
 	const tints: string[] = ['#EAF2FF', '#FFF1E8', '#E9F7EF', '#FDECF0', '#F0EBFF', '#E8F6F8']
@@ -40,19 +61,34 @@
 	}
 
 	let pinnedNames = ref<string[]>(loadPinnedNames())
-	let displayList = ref<AppItem[]>(arrangeApps(pinnedNames.value))
+	// 置顶排序后的完整列表（搜索前的基准）
+	let orderedApps = ref<AppItem[]>(arrangeApps(pinnedNames.value))
+	let keyword = ref<string>('')
+	// 搜索关键字先在置顶排序结果上过滤，置顶优先级不受影响
+	const displayList = computed((): AppItem[] => searchApps(orderedApps.value, keyword.value))
 
 	const isPinned = (name: string): boolean => {
 		return pinnedNames.value.indexOf(name) >= 0
 	}
 
-	// 顶部小字统计：应用总数，有置顶时追加之
+	// 顶部小字统计：搜索时显示命中数，否则显示应用总数（有置顶时追加之）
 	const summaryText = (): string => {
-		let text = '共 ' + displayList.value.length + ' 个应用'
+		if (keyword.value.trim() != '') {
+			return '找到 ' + displayList.value.length + ' 个应用 / 共 ' + orderedApps.value.length + ' 个'
+		}
+		let text = '共 ' + orderedApps.value.length + ' 个应用'
 		if (pinnedNames.value.length > 0) {
 			text = text + ' · 已置顶 ' + pinnedNames.value.length + ' 个'
 		}
 		return text
+	}
+
+	const onKeywordInput = (event: UniInputEvent) => {
+		keyword.value = event.detail.value
+	}
+
+	const onClearKeyword = () => {
+		keyword.value = ''
 	}
 
 	// 置顶图钉：未置顶灰色、已置顶主题蓝（两张 PNG 由 scripts/gen-pin-icons.py 生成）
@@ -62,7 +98,7 @@
 
 	const onTogglePin = (app: AppItem) => {
 		pinnedNames.value = togglePin(pinnedNames.value, app.name)
-		displayList.value = arrangeApps(pinnedNames.value)
+		orderedApps.value = arrangeApps(pinnedNames.value)
 	}
 
 	const openApp = (app: AppItem) => {
@@ -77,6 +113,103 @@
 </script>
 
 <style>
+	/* 搜索栏 */
+	.search-bar {
+		flex-direction: row;
+		padding-top: 12rpx;
+		padding-left: 20rpx;
+		padding-right: 20rpx;
+		padding-bottom: 12rpx;
+		background-color: #F8F8F8;
+	}
+
+	.search-box {
+		flex: 1;
+		flex-direction: row;
+		align-items: center;
+		height: 72rpx;
+		padding-left: 20rpx;
+		padding-right: 12rpx;
+		background-color: #FFFFFF;
+		border-width: 1rpx;
+		border-style: solid;
+		border-color: #E5E5E5;
+		border-radius: 36rpx;
+	}
+
+	.search-icon {
+		font-size: 26rpx;
+		color: #999999;
+		margin-right: 10rpx;
+	}
+
+	.search-input {
+		flex: 1;
+		height: 72rpx;
+		font-size: 28rpx;
+		color: #333333;
+	}
+
+	.search-clear {
+		width: 48rpx;
+		height: 48rpx;
+		align-items: center;
+		justify-content: center;
+	}
+
+	.search-clear-hover {
+		opacity: 0.5;
+	}
+
+	.search-clear-text {
+		font-size: 24rpx;
+		color: #BBBBBB;
+		text-align: center;
+	}
+
+	/* 搜索无结果 */
+	.empty-box {
+		align-items: center;
+		padding-top: 80rpx;
+	}
+
+	.empty-title {
+		font-size: 28rpx;
+		line-height: 40rpx;
+		color: #999999;
+		text-align: center;
+	}
+
+	.empty-tip {
+		margin-top: 10rpx;
+		font-size: 24rpx;
+		line-height: 34rpx;
+		color: #BBBBBB;
+		text-align: center;
+	}
+
+	.empty-btn {
+		margin-top: 24rpx;
+		padding-top: 12rpx;
+		padding-bottom: 12rpx;
+		padding-left: 32rpx;
+		padding-right: 32rpx;
+		background-color: #FFFFFF;
+		border-width: 1rpx;
+		border-style: solid;
+		border-color: #007AFF;
+		border-radius: 32rpx;
+	}
+
+	.empty-btn-hover {
+		opacity: 0.7;
+	}
+
+	.empty-btn-text {
+		font-size: 26rpx;
+		color: #007AFF;
+	}
+
 	.page {
 		flex: 1;
 		background-color: #F8F8F8;

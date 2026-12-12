@@ -64,6 +64,41 @@ export function arrangeApps(pinnedNames: string[]): AppItem[] {
 	return out
 }
 
+// ---------------------------------------------------------------- 搜索
+
+const LOWER_CASE = 'abcdefghijklmnopqrstuvwxyz'
+
+// 归一化：去掉空格（含全角空格）并把 ASCII 大写转小写，
+// 这样「BMI计算」「bmi 计算」都能命中应用名「BMI 计算」
+function normalizeForSearch(text: string): string {
+	let out = ''
+	for (let i = 0; i < text.length; i++) {
+		const ch = text.charAt(i)
+		if (ch == ' ' || ch == '\t' || ch == '\u3000') {
+			continue
+		}
+		const code = text.charCodeAt(i) ?? 0
+		out += (code >= 65 && code <= 90) ? LOWER_CASE.charAt(code - 65) : ch
+	}
+	return out
+}
+
+// 按关键字过滤应用：匹配应用名或页面路径（如 bmi / convert），关键字为空时原样返回
+export function searchApps(apps: AppItem[], keyword: string): AppItem[] {
+	const key = normalizeForSearch(keyword)
+	if (key == '') {
+		return apps
+	}
+	const out: AppItem[] = []
+	for (let i = 0; i < apps.length; i++) {
+		const app = apps[i]
+		if (normalizeForSearch(app.name).indexOf(key) >= 0 || normalizeForSearch(app.path).indexOf(key) >= 0) {
+			out.push(app)
+		}
+	}
+	return out
+}
+
 // 切换置顶状态并立即保存：取消置顶 / 置于最前
 export function togglePin(pinnedNames: string[], name: string): string[] {
 	const out: string[] = []
