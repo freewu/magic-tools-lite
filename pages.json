@@ -221,6 +221,12 @@
 			"style": {
 				"navigationBarTitleText": "时间转换"
 			}
+		},
+		{
+			"path": "pages/app/raid-calc/raid-calc",
+			"style": {
+				"navigationBarTitleText": "RAID 容量"
+			}
 		}
 	],
 	"globalStyle": {

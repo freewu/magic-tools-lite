@@ -1,6 +1,6 @@
 # magic-tools-lite（uni-app x）
 
-一个基于 **uni-app x** 开发的常用工具应用合集，**35 个工具**全部本地计算（不联网、不登录、无广告），原生渲染，支持 **HarmonyOS / Android / iOS / Web** 等平台。
+一个基于 **uni-app x** 开发的常用工具应用合集，**36 个工具**全部本地计算（不联网、不登录、无广告），原生渲染，支持 **HarmonyOS / Android / iOS / Web** 等平台。
 
 - 🌐 Web 在线版：<https://freewu.github.io/magic-tools-lite/>
 - 📦 Web 离线包：见 [Releases](https://github.com/freewu/magic-tools-lite/releases) 里的 `magic-tools-lite-web-<版本>.zip`（解压到任意静态目录即可运行）
@@ -44,6 +44,7 @@
 - 二维码生成（纯本地字节模式编码，四档纠错与自动掩码；内置网址 / 邮箱 / WIFI 示例）
 - 罗马数字（1–3999 双向转换、速查表与规则说明）
 - 时间转换（10 / 13 / 16 位时间戳、日期字符串互转；输出时间戳、ISO 8601、RFC 2822、UTC、本地时间、星期、时区、距今，以及 GPS / 北斗 / 伽利略的周 + 周内秒、格洛纳斯 UTC+3 时间、儒略日 JD / MJD；12 个快捷时间一键填入，点任意结果行复制，记住上次输入）
+- RAID 容量（RAID0 / 1 / 5 / 6 / 10 / 50 / 60 / JBOD 八种级别的可用容量、裸容量、冗余与热备开销、利用率、容错能力；支持 TB / GB 单盘容量与十进制 → TiB 系统内容量折算，热备盘自动扣除，RAID50 / 60 按完整分组计算并提示未参与阵列的磁盘，盘数与分组非法时给出中文提示，附级别对照表与常见配置一键代入）
 
 ## 项目结构
 
@@ -91,7 +92,8 @@
 │       ├── vram              # 大模型显存（lib.uts：权重 / KV Cache / 训练各项显存与多卡均分估算）
 │       ├── image-split       # 图片分割（lib.uts：份数 / 方向展开、像素矩形切分与余数分配、输出命名 / 缩放、预览分割线与序号、记住设置）
 │       ├── roman-numeral     # 罗马数字（lib.uts：1–3999 双向转换与校验、速查表数据）
-│       └── time-convert      # 时间转换（lib.uts：自实现的输入解析与公历 / JD 换算、闰秒表、GPS·北斗·伽利略周秒、各类格式化）
+│       ├── time-convert      # 时间转换（lib.uts：自实现的输入解析与公历 / JD 换算、闰秒表、GPS·北斗·伽利略周秒、各类格式化）
+│       └── raid-calc         # RAID 容量（lib.uts：各级别可用容量 / 冗余 / 利用率、TB→TiB 折算、分组与盘数校验、容量格式化）
 ├── common              # 公共模块（format.uts：数字 / 金额格式化）
 ├── components          # 公共组件（app-menu.uvue：工具页底部菜单，复制 tabBar 三项）
 ├── scripts            # justfile 配套脚本（路径转换 to-posix / to-win / 图标生成 gen-pin-icons.py / 音效生成 gen-wheel-audio.py·gen-morse-audio.py / 亲戚数据生成 gen-relationship-data.mjs / HBuilderX 定位与就绪 / 安装 apk·ipa / 发版 release-web.sh / 项目自检 check.mjs）
@@ -218,7 +220,7 @@ just doctor          # 同时输出该检查结果
 
 按时间倒序（完整列表见应用内「关于 → 更新记录」或 `pages/about/data.uts`）：
 
-- **2026.12.12**：应用商店支持搜索查询（按应用名 / 页面路径过滤，忽略大小写与空格，搜索时保留置顶排序）；新增「时间转换」（时间戳 / 日期字符串互转，含卫星导航与天文时间系统）
+- **2026.12.12**：应用商店支持搜索查询（按应用名 / 页面路径过滤，忽略大小写与空格，搜索时保留置顶排序）；新增「时间转换」（时间戳 / 日期字符串互转，含卫星导航与天文时间系统）与「RAID 容量」（八种 RAID 级别的可用容量、冗余与容错计算，含 TiB 折算与分组校验）
 - **2026.12.08**：Web 在线版上线（GitHub Pages）；发版自动化 —— 改版本号即发 GitHub Release（Web zip）并由 Actions 自动部署；广告模块暂时隐藏
 - **2026.11.25**：新增「罗马数字」「图片分割」
 - **2026.11.24**：新增大模型显存 / 月相日历 / 亲戚关系；摩斯码支持三种写法

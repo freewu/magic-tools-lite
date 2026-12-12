@@ -50,5 +50,6 @@ export const appList: AppItem[] = [
 	{ name: '二维码生成', icon: '🔳', path: 'qrcode/qrcode', query: '' },
 	{ name: '图片分割', icon: '🧩', path: 'image-split/image-split', query: '' },
 	{ name: '罗马数字', icon: '🏛️', path: 'roman-numeral/roman-numeral', query: '' },
-	{ name: '时间转换', icon: '🕰️', path: 'time-convert/time-convert', query: '' }
+	{ name: '时间转换', icon: '🕰️', path: 'time-convert/time-convert', query: '' },
+	{ name: 'RAID 容量', icon: '💽', path: 'raid-calc/raid-calc', query: '' }
 ]
