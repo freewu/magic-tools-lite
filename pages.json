@@ -227,6 +227,12 @@
 			"style": {
 				"navigationBarTitleText": "RAID 容量"
 			}
+		},
+		{
+			"path": "pages/app/bdp-calc/bdp-calc",
+			"style": {
+				"navigationBarTitleText": "带宽时延积"
+			}
 		}
 	],
 	"globalStyle": {

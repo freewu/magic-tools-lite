@@ -1,0 +1,532 @@
+<template>
+	<view class="page-shell">
+		<scroll-view class="page">
+			<view class="container">
+				<!-- 输入 -->
+				<view class="card">
+					<view class="card-head">
+						<text class="card-title">链路参数</text>
+						<text class="head-action" @click="onReset">重置</text>
+					</view>
+
+					<view class="field-row">
+						<text class="field-label">带宽</text>
+						<input class="input-box" type="digit" maxlength="10" placeholder="100"
+							:value="bandwidthText" @input="onBandwidthInput" />
+						<text class="unit-text">{{ unitCode }}</text>
+					</view>
+
+					<view class="chip-wrap chip-wrap-tight">
+						<view class="chip chip-small" v-for="(u, ui) in units" :key="u.code"
+							:style="ui == unitIndex ? 'background-color:#EAF2FF;border-color:#007AFF' : 'background-color:#F7F8FA;border-color:#E5E5E5'"
+							@click="onPickUnit(ui)">
+							<text class="chip-text"
+								:style="ui == unitIndex ? 'color:#007AFF' : 'color:#666666'">{{ u.label }}</text>
+						</view>
+					</view>
+
+					<view class="field-row">
+						<text class="field-label">往返时延</text>
+						<input class="input-box" type="digit" maxlength="8" placeholder="40"
+							:value="rttText" @input="onRttInput" />
+						<text class="unit-text">ms（RTT）</text>
+					</view>
+
+					<text class="sub-label">快速示例</text>
+					<view class="chip-wrap">
+						<view class="chip" v-for="(preset, pi) in presets" :key="pi"
+							style="background-color:#F7F8FA;border-color:#E5E5E5" @click="onPickPreset(pi)">
+							<text class="chip-text" style="color:#666666">{{ preset.label }}</text>
+						</view>
+					</view>
+					<text class="hint-text">带宽按 bit/s 计算（100 Mbit/s = 100,000,000 bit/s），往返时延即 RTT，不是单向延迟。</text>
+				</view>
+
+				<!-- 结果 -->
+				<view class="card" v-if="ok">
+					<text class="result-label">带宽时延积（BDP）</text>
+					<text class="result-value">{{ bitsText }}</text>
+					<text class="result-note">比特 · {{ bandwidthSummary }}</text>
+
+					<view class="stat-row">
+						<view class="stat-cell">
+							<text class="stat-label">字节</text>
+							<text class="stat-value" style="color:#1F2933">{{ bytesText }}</text>
+						</view>
+						<view class="stat-cell">
+							<text class="stat-label">千字节</text>
+							<text class="stat-value" style="color:#1F2933">{{ kilobytesText }} KB</text>
+						</view>
+						<view class="stat-cell">
+							<text class="stat-label">兆字节</text>
+							<text class="stat-value" style="color:#1F2933">{{ megabytesText }} MB</text>
+						</view>
+					</view>
+
+					<view class="tip-box">
+						<text class="tip-title" style="color:#12B5A5">TCP 窗口建议</text>
+						<text class="tip-body">{{ suggestionText }}</text>
+					</view>
+
+					<view class="row" v-for="(row, ri) in detailRows" :key="ri" hover-class="row-hover"
+						@click="onCopy(row.value)">
+						<text class="row-label">{{ row.label }}</text>
+						<text class="row-value">{{ row.value }}</text>
+					</view>
+					<text class="hint-text">点任意一行可复制。</text>
+				</view>
+				<view class="card" v-else>
+					<view class="empty-box">
+						<text class="empty-icon" style="color:#C9CFD8">⚡</text>
+						<text class="empty-text" :style="errorText != '' ? 'color:#E54D42' : 'color:#999999'">{{ errorText != '' ? errorText : '填写带宽与往返时延后自动计算' }}</text>
+					</view>
+				</view>
+
+				<!-- 公式与拆解 -->
+				<view class="card" v-if="ok">
+					<text class="card-title">计算过程</text>
+					<view class="formula-box">
+						<text class="formula-line">{{ stepText1 }}</text>
+						<text class="formula-line">{{ stepText2 }}</text>
+						<text class="formula-line">{{ stepText3 }}</text>
+					</view>
+					<text class="hint-text">BDP (bit) = 带宽 (bit/s) × RTT (ms) ÷ 1000；换算成字节再 ÷ 8。接收窗口小于 BDP 时，吞吐量上限 = 窗口 ÷ RTT，链路再快也跑不满。</text>
+				</view>
+
+				<!-- 典型 RTT -->
+				<view class="card">
+					<text class="card-title">典型 RTT 参考值</text>
+					<view class="row" v-for="(ref, ri) in rttRefs" :key="ri">
+						<view class="ref-cell">
+							<text class="ref-name">{{ ref.name }}</text>
+							<text class="ref-note">{{ ref.note }}</text>
+						</view>
+						<text class="ref-value">{{ ref.value }}</text>
+					</view>
+				</view>
+
+				<!-- 典型带宽 -->
+				<view class="card">
+					<text class="card-title">典型带宽参考值</text>
+					<view class="row" v-for="(ref, ri) in bandwidthRefs" :key="ri">
+						<view class="ref-cell">
+							<text class="ref-name">{{ ref.name }}</text>
+							<text class="ref-note">{{ ref.note }}</text>
+						</view>
+						<text class="ref-value">{{ ref.value }}</text>
+					</view>
+				</view>
+
+				<!-- 说明 -->
+				<view class="card">
+					<text class="card-title">说明</text>
+					<text class="tip-text">· 带宽时延积描述「管道里同时在途的比特数」，是被忽略得最厉害的容量：100 Mbit/s × 40 ms 就有 50 万字节在路上。
+· 要想跑满高速长肥链路（LFN），TCP 窗口至少要不小于 BDP，否则吞吐量被窗口 ÷ RTT 卡住，与应用无关。
+· 千字节 / 兆字节按 1024 进制折算，而带宽按十进制（1 Mbit/s = 1,000,000 bit/s），所以两者不能直接相乘取整。
+· 卫星链路 RTT 常达 500 ms 以上，BDP 会非常大，通常需要窗口缩放（Window Scaling）或 BBR 这类拥塞控制才跑得动。
+· 这里算的是单条连接的窗口下限；多连接并发会把可用带宽分走，实际每连接需求按并发数折算。</text>
+				</view>
+			</view>
+		</scroll-view>
+		<AppMenu />
+	</view>
+</template>
+
+<script setup>
+	import AppMenu from '../../../components/app-menu.uvue'
+	import { BDP_BANDWIDTH_REFS, BDP_PRESETS, BDP_RTT_REFS, BDP_UNITS, BdpDraft, BdpRefRow, BdpRow, BdpUnit,
+		bdpUnitIndexOf, buildRows, computeBdp, defaultBdpDraft, loadBdpDraft, makeBdpInput, saveBdpDraft } from './lib.uts'
+
+	const units: BdpUnit[] = BDP_UNITS
+	const presets = BDP_PRESETS
+	const rttRefs: BdpRefRow[] = BDP_RTT_REFS
+	const bandwidthRefs: BdpRefRow[] = BDP_BANDWIDTH_REFS
+
+	let bandwidthText = ref('')
+	let rttText = ref('')
+	let unitIndex = ref(2)
+	let unitCode = ref('Mbit/s')
+
+	let ok = ref(false)
+	let errorText = ref('')
+	let bitsText = ref('')
+	let bytesText = ref('')
+	let kilobytesText = ref('')
+	let megabytesText = ref('')
+	let bandwidthSummary = ref('')
+	let suggestionText = ref('')
+	let stepText1 = ref('')
+	let stepText2 = ref('')
+	let stepText3 = ref('')
+	let detailRows = ref<BdpRow[]>([])
+
+	function currentDraft(): BdpDraft {
+		return { bandwidth: bandwidthText.value, unit: unitCode.value, rtt: rttText.value }
+	}
+
+	// 数字 + 一个小数点
+	function sanitizeDecimal(raw: string): string {
+		let out = ''
+		let hasDot = false
+		for (let i = 0; i < raw.length; i++) {
+			const c = raw.substring(i, i + 1)
+			if (c >= '0' && c <= '9') {
+				out += c
+			} else if (c == '.' && !hasDot && out.length > 0) {
+				hasDot = true
+				out += c
+			}
+		}
+		return out
+	}
+
+	// 留空交给 lib 判断（空值会提示「带宽需大于 0」）
+	function parseNum(text: string): number {
+		if (text == '') {
+			return NaN
+		}
+		return parseFloat(text)
+	}
+
+	function recalc() {
+		const result = computeBdp(makeBdpInput(parseNum(bandwidthText.value), unitCode.value, parseNum(rttText.value)))
+		ok.value = result.ok
+		errorText.value = result.error
+		bitsText.value = result.bitsText
+		bytesText.value = result.bytesText
+		kilobytesText.value = result.kilobytesText
+		megabytesText.value = result.megabytesText
+		bandwidthSummary.value = result.ok ? result.bandwidthText : ''
+		suggestionText.value = result.suggestionText
+		stepText1.value = result.stepText1
+		stepText2.value = result.stepText2
+		stepText3.value = result.stepText3
+		detailRows.value = buildRows(result)
+	}
+
+	function applyDraft(draft: BdpDraft) {
+		bandwidthText.value = draft.bandwidth
+		rttText.value = draft.rtt
+		unitIndex.value = bdpUnitIndexOf(draft.unit)
+		unitCode.value = draft.unit
+	}
+
+	function onBandwidthInput(event: UniInputEvent) {
+		bandwidthText.value = sanitizeDecimal((event.detail.value as string))
+		saveBdpDraft(currentDraft())
+		recalc()
+	}
+
+	function onRttInput(event: UniInputEvent) {
+		rttText.value = sanitizeDecimal((event.detail.value as string))
+		saveBdpDraft(currentDraft())
+		recalc()
+	}
+
+	function onPickUnit(index: number) {
+		if (index < 0 || index >= units.length) {
+			return
+		}
+		unitIndex.value = index
+		unitCode.value = units[index].code
+		saveBdpDraft(currentDraft())
+		recalc()
+	}
+
+	function onPickPreset(index: number) {
+		if (index < 0 || index >= presets.length) {
+			return
+		}
+		const preset = presets[index]
+		bandwidthText.value = preset.bandwidth.toFixed(0)
+		unitIndex.value = bdpUnitIndexOf(preset.unit)
+		unitCode.value = preset.unit
+		rttText.value = preset.rtt.toFixed(0)
+		saveBdpDraft(currentDraft())
+		recalc()
+	}
+
+	function onCopy(value: string) {
+		if (value == '') {
+			return
+		}
+		uni.setClipboardData({
+			data: value,
+			success: () => {
+				uni.showToast({ title: '已复制', icon: 'none' })
+			}
+		})
+	}
+
+	function onReset() {
+		applyDraft(defaultBdpDraft())
+		saveBdpDraft(currentDraft())
+		recalc()
+	}
+
+	// 恢复上次输入
+	applyDraft(loadBdpDraft())
+	recalc()
+</script>
+
+<style>
+	.page {
+		flex: 1;
+		background-color: #F8F8F8;
+	}
+
+	.container {
+		padding: 24rpx;
+	}
+
+	.card {
+		background-color: #FFFFFF;
+		border-radius: 16rpx;
+		padding: 24rpx;
+		margin-bottom: 24rpx;
+	}
+
+	.card-head {
+		flex-direction: row;
+		align-items: center;
+		justify-content: space-between;
+	}
+
+	.card-title {
+		font-size: 30rpx;
+		font-weight: bold;
+		color: #1F2933;
+	}
+
+	.head-action {
+		font-size: 24rpx;
+		color: #007AFF;
+	}
+
+	.chip-wrap {
+		flex-direction: row;
+		flex-wrap: wrap;
+		margin-top: 16rpx;
+	}
+
+	.chip-wrap-tight {
+		margin-top: 10rpx;
+	}
+
+	.chip {
+		height: 60rpx;
+		padding-left: 20rpx;
+		padding-right: 20rpx;
+		margin-right: 12rpx;
+		margin-bottom: 8rpx;
+		border-width: 1rpx;
+		border-style: solid;
+		border-radius: 30rpx;
+		align-items: center;
+		justify-content: center;
+	}
+
+	.chip-small {
+		height: 52rpx;
+		padding-left: 24rpx;
+		padding-right: 24rpx;
+	}
+
+	.chip-text {
+		font-size: 26rpx;
+	}
+
+	.field-row {
+		flex-direction: row;
+		align-items: center;
+		margin-top: 16rpx;
+	}
+
+	.field-label {
+		width: 170rpx;
+		font-size: 28rpx;
+		color: #1F2933;
+	}
+
+	.input-box {
+		flex: 1;
+		height: 76rpx;
+		background-color: #F7F8FA;
+		border-radius: 12rpx;
+		padding: 0 20rpx;
+		font-size: 30rpx;
+		color: #1F2933;
+	}
+
+	.unit-text {
+		margin-left: 16rpx;
+		font-size: 24rpx;
+		color: #8A94A6;
+	}
+
+	.sub-label {
+		margin-top: 20rpx;
+		font-size: 24rpx;
+		color: #8A94A6;
+	}
+
+	.hint-text {
+		margin-top: 12rpx;
+		font-size: 22rpx;
+		color: #999999;
+		line-height: 32rpx;
+	}
+
+	/* ---------------- 结果 ---------------- */
+
+	.result-label {
+		font-size: 24rpx;
+		color: #8A94A6;
+	}
+
+	.result-value {
+		margin-top: 6rpx;
+		font-size: 52rpx;
+		font-weight: bold;
+		color: #FF9800;
+	}
+
+	.result-note {
+		margin-top: 8rpx;
+		font-size: 22rpx;
+		color: #8A94A6;
+	}
+
+	.stat-row {
+		flex-direction: row;
+		margin-top: 20rpx;
+		padding-top: 18rpx;
+		border-top-width: 1rpx;
+		border-top-style: solid;
+		border-top-color: #F0F2F5;
+	}
+
+	.stat-cell {
+		flex: 1;
+	}
+
+	.stat-label {
+		font-size: 22rpx;
+		color: #8A94A6;
+	}
+
+	.stat-value {
+		margin-top: 6rpx;
+		font-size: 26rpx;
+		font-weight: bold;
+	}
+
+	.tip-box {
+		margin-top: 20rpx;
+		padding: 18rpx;
+		background-color: #EAF9F6;
+		border-radius: 12rpx;
+	}
+
+	.tip-title {
+		font-size: 24rpx;
+		font-weight: bold;
+	}
+
+	.tip-body {
+		margin-top: 8rpx;
+		font-size: 24rpx;
+		color: #4A5568;
+		line-height: 36rpx;
+	}
+
+	.row {
+		flex-direction: row;
+		align-items: center;
+		padding-top: 16rpx;
+		padding-bottom: 16rpx;
+		border-bottom-width: 1rpx;
+		border-bottom-style: solid;
+		border-bottom-color: #F0F1F3;
+	}
+
+	.row-hover {
+		background-color: #F7F8FA;
+	}
+
+	.row-label {
+		width: 170rpx;
+		font-size: 24rpx;
+		color: #8A94A6;
+	}
+
+	.row-value {
+		flex: 1;
+		font-size: 24rpx;
+		color: #1F2933;
+		line-height: 34rpx;
+	}
+
+	.empty-box {
+		align-items: center;
+		padding-top: 20rpx;
+		padding-bottom: 20rpx;
+	}
+
+	.empty-icon {
+		font-size: 56rpx;
+	}
+
+	.empty-text {
+		margin-top: 12rpx;
+		font-size: 26rpx;
+		text-align: center;
+		line-height: 38rpx;
+	}
+
+	/* ---------------- 公式 ---------------- */
+
+	.formula-box {
+		margin-top: 12rpx;
+		padding: 18rpx;
+		background-color: #F7F8FA;
+		border-radius: 12rpx;
+	}
+
+	.formula-line {
+		font-size: 24rpx;
+		color: #4A5568;
+		line-height: 38rpx;
+	}
+
+	/* ---------------- 参考表 ---------------- */
+
+	.ref-cell {
+		flex: 1;
+	}
+
+	.ref-name {
+		font-size: 26rpx;
+		color: #1F2933;
+	}
+
+	.ref-note {
+		margin-top: 4rpx;
+		font-size: 22rpx;
+		color: #999999;
+	}
+
+	.ref-value {
+		font-size: 24rpx;
+		font-weight: bold;
+		color: #007AFF;
+		text-align: right;
+	}
+
+	.tip-text {
+		margin-top: 10rpx;
+		font-size: 24rpx;
+		color: #666666;
+		line-height: 38rpx;
+	}
+</style>
