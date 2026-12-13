@@ -2,8 +2,8 @@
 	"name": "magic-tools-lite",
 	"appid": "__UNI__185568D",
 	"description": "一个常用工具应用合集（uni-app x 版，支持 HarmonyOS / Android / iOS / Web）",
-	"versionName": "1.0.0",
-	"versionCode": "100",
+	"versionName": "1.1.0",
+	"versionCode": "110",
 	"uni-app-x": {
 		"flex-direction": "column"
 	},

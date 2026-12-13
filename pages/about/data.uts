@@ -26,6 +26,14 @@ export const updateLogs: UpdateLogItem[] = [
 	},
 	{
 		date: '2026.12.12',
+		title: '发布',
+		content: [
+			'版本 1.1.0：新增「时间转换」「RAID 容量」「带宽时延积」「NVR 存储」4 个工具，应用总数达到 44 个',
+			'Web 在线版与离线包同步更新：https://freewu.github.io/magic-tools-lite/'
+		]
+	},
+	{
+		date: '2026.12.12',
 		title: '优化',
 		content: [
 			'应用商店：顶部新增搜索栏，可按应用名或页面路径（如 bmi、convert）过滤，忽略大小写与空格',

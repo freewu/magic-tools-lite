@@ -1,6 +1,6 @@
 # magic-tools-lite（uni-app x）
 
-一个基于 **uni-app x** 开发的常用工具应用合集，**38 个工具**全部本地计算（不联网、不登录、无广告），原生渲染，支持 **HarmonyOS / Android / iOS / Web** 等平台。
+一个基于 **uni-app x** 开发的常用工具应用合集，**44 个工具**全部本地计算（不联网、不登录、无广告），原生渲染，支持 **HarmonyOS / Android / iOS / Web** 等平台。
 
 - 🌐 Web 在线版：<https://freewu.github.io/magic-tools-lite/>
 - 📦 Web 离线包：见 [Releases](https://github.com/freewu/magic-tools-lite/releases) 里的 `magic-tools-lite-web-<版本>.zip`（解压到任意静态目录即可运行）
@@ -9,6 +9,8 @@
 > 本项目已从旧的 uni-app（Vue2 + uview-ui）架构迁移而来，不再依赖 uview-ui 与 uni_modules。
 
 ## 功能
+
+> 共 **44 个工具**（应用商店入口数）：单位换算按长度 / 面积 / 容量 / 重量 / 温度 / 热量 / 压力 / 速度拆成 8 个工具，其余每项一个。
 
 - 人民币大写（数字金额转中文大写）
 - BMI 计算（支持 kg / 斤 / 磅，m / cm / ft 与单位换算、标准体重区间建议）
