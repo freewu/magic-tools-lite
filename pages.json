@@ -233,6 +233,12 @@
 			"style": {
 				"navigationBarTitleText": "带宽时延积"
 			}
+		},
+		{
+			"path": "pages/app/nvr-calc/nvr-calc",
+			"style": {
+				"navigationBarTitleText": "NVR 存储"
+			}
 		}
 	],
 	"globalStyle": {

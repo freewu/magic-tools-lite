@@ -1,0 +1,531 @@
+<template>
+	<view class="page-shell">
+		<scroll-view class="page">
+			<view class="container">
+				<!-- 输入 -->
+				<view class="card">
+					<view class="card-head">
+						<text class="card-title">录像参数</text>
+						<text class="head-action" @click="onReset">重置</text>
+					</view>
+
+					<view class="field-row">
+						<text class="field-label">摄像头数量</text>
+						<input class="input-box" type="number" maxlength="3" placeholder="4"
+							:value="camerasText" @input="onCamerasInput" />
+						<text class="unit-text">台</text>
+					</view>
+
+					<view class="field-row">
+						<text class="field-label">每台码率</text>
+						<input class="input-box" type="digit" maxlength="6" placeholder="4"
+							:value="bitrateText" @input="onBitrateInput" />
+						<text class="unit-text">Mbps</text>
+					</view>
+
+					<view class="field-row">
+						<text class="field-label">每天录像</text>
+						<input class="input-box" type="number" maxlength="2" placeholder="24"
+							:value="hoursText" @input="onHoursInput" />
+						<text class="unit-text">小时</text>
+					</view>
+
+					<view class="field-row">
+						<text class="field-label">保存天数</text>
+						<input class="input-box" type="number" maxlength="4" placeholder="30"
+							:value="daysText" @input="onDaysInput" />
+						<text class="unit-text">天</text>
+					</view>
+
+					<text class="sub-label">快速示例</text>
+					<view class="chip-wrap">
+						<view class="chip" v-for="(preset, pi) in presets" :key="pi"
+							style="background-color:#F7F8FA;border-color:#E5E5E5" @click="onPickPreset(pi)">
+							<text class="chip-text" style="color:#666666">{{ preset.label }}</text>
+						</view>
+					</view>
+					<text class="hint-text">容量按厂商十进制口径（1 GB = 1000 MB，1 TB = 1000 GB）；实际硬盘上机后系统会按 1024 进制显示，比标称值小约 9%。</text>
+				</view>
+
+				<!-- 结果 -->
+				<view class="card" v-if="ok">
+					<text class="result-label">所需总存储容量</text>
+					<text class="result-value">{{ totalGBText }}</text>
+					<text class="result-note">≈ {{ totalTBText }} · 系统内显示约 {{ totalTiBText }}</text>
+
+					<view class="stat-row">
+						<view class="stat-cell">
+							<text class="stat-label">单路每天</text>
+							<text class="stat-value">{{ perCameraPerDayText }}</text>
+						</view>
+						<view class="stat-cell">
+							<text class="stat-label">单路总计</text>
+							<text class="stat-value">{{ perCameraTotalText }}</text>
+						</view>
+						<view class="stat-cell">
+							<text class="stat-label">全部每天</text>
+							<text class="stat-value">{{ allPerDayText }}</text>
+						</view>
+					</view>
+
+					<view class="formula-box">
+						<text class="formula-line" style="color:#8A94A6">{{ stepText1 }}</text>
+						<text class="formula-line" style="color:#1F2933">{{ stepText2 }}</text>
+					</view>
+
+					<view class="row" v-for="(row, ri) in detailRows" :key="ri" hover-class="row-hover"
+						@click="onCopy(row.label + '：' + row.value)">
+						<text class="row-label">{{ row.label }}</text>
+						<text class="row-value">{{ row.value }}</text>
+					</view>
+					<text class="hint-text">点任意一行可复制；硬盘块数按标称容量整盘估算，未计 RAID 冗余与格式化损耗。</text>
+				</view>
+				<view class="card" v-else>
+					<view class="empty-box">
+						<text class="empty-icon" style="color:#C9CFD8">📹</text>
+						<text class="empty-text"
+							:style="errorText != '' ? 'color:#E54D42' : 'color:#999999'">{{ errorText != '' ? errorText : '填写录像参数后自动计算所需容量' }}</text>
+					</view>
+				</view>
+
+				<!-- 码率参考 -->
+				<view class="card">
+					<text class="card-title">典型码率参考</text>
+					<view class="table-head">
+						<text class="th th-name">分辨率</text>
+						<text class="th th-rate">H.264</text>
+						<text class="th th-rate">H.265</text>
+					</view>
+					<view class="table-row" v-for="(ref, ri) in rateRefs" :key="ri">
+						<text class="td td-name">{{ ref.name }}</text>
+						<text class="td td-rate">{{ ref.h264 }}</text>
+						<text class="td td-rate">{{ ref.h265 }}</text>
+					</view>
+					<text class="hint-text">单位 Mbit/s；H.265 约为 H.264 的一半码率。厂商差异较大，以实际码流为准。</text>
+				</view>
+
+				<!-- 说明 -->
+				<view class="card">
+					<text class="card-title">说明</text>
+					<text class="tip-text">· 单路每天容量 = 码率 ÷ 8 × 3600 × 每天录像小时数 ÷ 1000，总容量再乘保存天数与路数。
+· 码率按「平均码率」估算；移动侦测、Smart 编码会按画面变化降码，实际可用容量通常比常量码率估算更大。
+· 每天录像小时数按 24 小时给的是上限值，只录夜间或事件触发时按实际小时数填。
+· 买盘要留余量：NVR 写满会覆盖最早录像，建议按计算值上浮 10% - 20%，另外 RAID / 热备会再吃掉一部分。
+· 写入速率 = 路数 × 码率 ÷ 8，用来判断 NVR 与硬盘能否持续吃下码流（机械盘连续写通常在 150 MB/s 以上）。</text>
+				</view>
+			</view>
+		</scroll-view>
+		<AppMenu />
+	</view>
+</template>
+
+<script setup>
+	import AppMenu from '../../../components/app-menu.uvue'
+	import { NVR_PRESETS, NVR_RATE_REFS, NvrDraft, NvrRateRow, NvrRow, buildRows, computeNvr, defaultNvrDraft,
+		loadNvrDraft, makeNvrInput, saveNvrDraft } from './lib.uts'
+
+	const presets = NVR_PRESETS
+	const rateRefs: NvrRateRow[] = NVR_RATE_REFS
+
+	let camerasText = ref('')
+	let bitrateText = ref('')
+	let hoursText = ref('')
+	let daysText = ref('')
+
+	let ok = ref(false)
+	let errorText = ref('')
+	let totalGBText = ref('')
+	let totalTBText = ref('')
+	let totalTiBText = ref('')
+	let perCameraPerDayText = ref('')
+	let perCameraTotalText = ref('')
+	let allPerDayText = ref('')
+	let stepText1 = ref('')
+	let stepText2 = ref('')
+	let detailRows = ref<NvrRow[]>([])
+
+	function currentDraft(): NvrDraft {
+		return {
+			cameras: camerasText.value,
+			bitrate: bitrateText.value,
+			hours: hoursText.value,
+			days: daysText.value
+		}
+	}
+
+	// 只留数字
+	function sanitizeInt(raw: string): string {
+		let out = ''
+		for (let i = 0; i < raw.length; i++) {
+			const c = raw.substring(i, i + 1)
+			if (c >= '0' && c <= '9') {
+				out += c
+			}
+		}
+		return out
+	}
+
+	// 数字 + 一个小数点（码率可能是 0.5 / 2.5）
+	function sanitizeDecimal(raw: string): string {
+		let out = ''
+		let hasDot = false
+		for (let i = 0; i < raw.length; i++) {
+			const c = raw.substring(i, i + 1)
+			if (c >= '0' && c <= '9') {
+				out += c
+			} else if (c == '.' && !hasDot && out.length > 0) {
+				hasDot = true
+				out += c
+			}
+		}
+		return out
+	}
+
+	// 留空交给 lib 判断（空值会落到范围校验提示上）
+	function parseNum(text: string): number {
+		if (text == '') {
+			return NaN
+		}
+		return parseFloat(text)
+	}
+
+	function recalc() {
+		const result = computeNvr(makeNvrInput(parseNum(camerasText.value), parseNum(bitrateText.value),
+			parseNum(hoursText.value), parseNum(daysText.value)))
+		ok.value = result.ok
+		errorText.value = result.error
+		totalGBText.value = result.totalGBText
+		totalTBText.value = result.totalTBText
+		totalTiBText.value = result.totalTiBText
+		perCameraPerDayText.value = result.perCameraPerDayText
+		perCameraTotalText.value = result.perCameraTotalText
+		allPerDayText.value = result.allPerDayText
+		stepText1.value = result.stepText1
+		stepText2.value = result.stepText2
+		detailRows.value = buildRows(result)
+	}
+
+	function applyDraft(draft: NvrDraft) {
+		camerasText.value = draft.cameras
+		bitrateText.value = draft.bitrate
+		hoursText.value = draft.hours
+		daysText.value = draft.days
+	}
+
+	function onCamerasInput(event: UniInputEvent) {
+		camerasText.value = sanitizeInt((event.detail.value as string))
+		saveNvrDraft(currentDraft())
+		recalc()
+	}
+
+	function onBitrateInput(event: UniInputEvent) {
+		bitrateText.value = sanitizeDecimal((event.detail.value as string))
+		saveNvrDraft(currentDraft())
+		recalc()
+	}
+
+	function onHoursInput(event: UniInputEvent) {
+		hoursText.value = sanitizeInt((event.detail.value as string))
+		saveNvrDraft(currentDraft())
+		recalc()
+	}
+
+	function onDaysInput(event: UniInputEvent) {
+		daysText.value = sanitizeInt((event.detail.value as string))
+		saveNvrDraft(currentDraft())
+		recalc()
+	}
+
+	function onPickPreset(index: number) {
+		if (index < 0 || index >= presets.length) {
+			return
+		}
+		const preset = presets[index]
+		camerasText.value = preset.cameras.toFixed(0)
+		bitrateText.value = preset.bitrate.toFixed(0)
+		hoursText.value = preset.hours.toFixed(0)
+		daysText.value = preset.days.toFixed(0)
+		saveNvrDraft(currentDraft())
+		recalc()
+	}
+
+	function onCopy(value: string) {
+		if (value == '') {
+			return
+		}
+		uni.setClipboardData({
+			data: value,
+			success: () => {
+				uni.showToast({ title: '已复制', icon: 'none' })
+			}
+		})
+	}
+
+	function onReset() {
+		applyDraft(defaultNvrDraft())
+		saveNvrDraft(currentDraft())
+		recalc()
+	}
+
+	// 恢复上次输入
+	applyDraft(loadNvrDraft())
+	recalc()
+</script>
+
+<style>
+	.page {
+		flex: 1;
+		background-color: #F8F8F8;
+	}
+
+	.container {
+		padding: 24rpx;
+	}
+
+	.card {
+		background-color: #FFFFFF;
+		border-radius: 16rpx;
+		padding: 24rpx;
+		margin-bottom: 24rpx;
+	}
+
+	.card-head {
+		flex-direction: row;
+		align-items: center;
+		justify-content: space-between;
+	}
+
+	.card-title {
+		font-size: 30rpx;
+		font-weight: bold;
+		color: #1F2933;
+	}
+
+	.head-action {
+		font-size: 24rpx;
+		color: #007AFF;
+	}
+
+	.field-row {
+		flex-direction: row;
+		align-items: center;
+		margin-top: 16rpx;
+	}
+
+	.field-label {
+		width: 190rpx;
+		font-size: 28rpx;
+		color: #1F2933;
+	}
+
+	.input-box {
+		flex: 1;
+		height: 76rpx;
+		background-color: #F7F8FA;
+		border-radius: 12rpx;
+		padding: 0 20rpx;
+		font-size: 30rpx;
+		color: #1F2933;
+	}
+
+	.unit-text {
+		margin-left: 16rpx;
+		width: 90rpx;
+		font-size: 24rpx;
+		color: #8A94A6;
+	}
+
+	.sub-label {
+		margin-top: 20rpx;
+		font-size: 24rpx;
+		color: #8A94A6;
+	}
+
+	.chip-wrap {
+		flex-direction: row;
+		flex-wrap: wrap;
+		margin-top: 12rpx;
+	}
+
+	.chip {
+		height: 60rpx;
+		padding-left: 20rpx;
+		padding-right: 20rpx;
+		margin-right: 12rpx;
+		margin-bottom: 8rpx;
+		border-width: 1rpx;
+		border-style: solid;
+		border-radius: 30rpx;
+		align-items: center;
+		justify-content: center;
+	}
+
+	.chip-text {
+		font-size: 26rpx;
+	}
+
+	.hint-text {
+		margin-top: 12rpx;
+		font-size: 22rpx;
+		color: #999999;
+		line-height: 32rpx;
+	}
+
+	/* ---------------- 结果 ---------------- */
+
+	.result-label {
+		font-size: 24rpx;
+		color: #8A94A6;
+	}
+
+	.result-value {
+		margin-top: 6rpx;
+		font-size: 52rpx;
+		font-weight: bold;
+		color: #168BD2;
+	}
+
+	.result-note {
+		margin-top: 8rpx;
+		font-size: 22rpx;
+		color: #8A94A6;
+	}
+
+	.stat-row {
+		flex-direction: row;
+		margin-top: 20rpx;
+		padding-top: 18rpx;
+		border-top-width: 1rpx;
+		border-top-style: solid;
+		border-top-color: #F0F2F5;
+	}
+
+	.stat-cell {
+		flex: 1;
+	}
+
+	.stat-label {
+		font-size: 22rpx;
+		color: #8A94A6;
+	}
+
+	.stat-value {
+		margin-top: 6rpx;
+		font-size: 26rpx;
+		font-weight: bold;
+		color: #1F2933;
+	}
+
+	.formula-box {
+		margin-top: 20rpx;
+		padding: 18rpx;
+		background-color: #F7F8FA;
+		border-radius: 12rpx;
+	}
+
+	.formula-line {
+		font-size: 24rpx;
+		line-height: 38rpx;
+	}
+
+	.row {
+		flex-direction: row;
+		align-items: center;
+		padding-top: 16rpx;
+		padding-bottom: 16rpx;
+		border-bottom-width: 1rpx;
+		border-bottom-style: solid;
+		border-bottom-color: #F0F1F3;
+	}
+
+	.row-hover {
+		background-color: #F7F8FA;
+	}
+
+	.row-label {
+		width: 190rpx;
+		font-size: 24rpx;
+		color: #8A94A6;
+	}
+
+	.row-value {
+		flex: 1;
+		font-size: 24rpx;
+		color: #1F2933;
+		line-height: 34rpx;
+	}
+
+	.empty-box {
+		align-items: center;
+		padding-top: 20rpx;
+		padding-bottom: 20rpx;
+	}
+
+	.empty-icon {
+		font-size: 56rpx;
+	}
+
+	.empty-text {
+		margin-top: 12rpx;
+		font-size: 26rpx;
+		text-align: center;
+		line-height: 38rpx;
+	}
+
+	/* ---------------- 表格 ---------------- */
+
+	.table-head {
+		flex-direction: row;
+		margin-top: 16rpx;
+		padding-bottom: 12rpx;
+		border-bottom-width: 1rpx;
+		border-bottom-style: solid;
+		border-bottom-color: #F0F1F3;
+	}
+
+	.th {
+		font-size: 22rpx;
+		color: #8A94A6;
+	}
+
+	.th-name {
+		flex: 1;
+	}
+
+	.th-rate {
+		width: 150rpx;
+		text-align: right;
+	}
+
+	.table-row {
+		flex-direction: row;
+		align-items: center;
+		padding-top: 14rpx;
+		padding-bottom: 14rpx;
+		border-bottom-width: 1rpx;
+		border-bottom-style: solid;
+		border-bottom-color: #F4F5F7;
+	}
+
+	.td {
+		font-size: 26rpx;
+		color: #1F2933;
+	}
+
+	.td-name {
+		flex: 1;
+	}
+
+	.td-rate {
+		width: 150rpx;
+		text-align: right;
+		color: #007AFF;
+	}
+
+	.tip-text {
+		margin-top: 10rpx;
+		font-size: 24rpx;
+		color: #666666;
+		line-height: 38rpx;
+	}
+</style>
