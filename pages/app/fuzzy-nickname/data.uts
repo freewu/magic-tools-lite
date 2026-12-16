@@ -1,16 +1,63 @@
-// 模糊昵称 - 选项数据
-// 效果下标与 lib.uts 中的 POOLS 顺序一一对应
+// 模糊昵称（Glitch / Zalgo 文字）- 选项与组合符数据
+// 组合符池参照 https://tool.geek.cab/tools/glitch-text：
+// 按「上方 / 穿过 / 下方」三类堆叠 Unicode 组合变音标记（U+0300~U+0362）。
+// 说明：组合符是否可见取决于展示端字体，本工具只负责在原文中插入字符。
 
-export const effectNames: string[] = ['模糊', '雪点', '雨点']
+// 强度档位预设：一键套用强度与方向
+export class GlitchPreset {
+	label: string = ''
+	// 强度百分比（0~100）
+	intensity: number = 0
+	// 是否叠加字形上方的标记
+	above: boolean = false
+	// 是否叠加穿过字形的标记（删除线类）
+	through: boolean = false
+	// 是否叠加字形下方的标记
+	below: boolean = false
 
-export const strengthTexts: string[] = ['1 层', '2 层', '3 层', '4 层']
+	constructor(label: string, intensity: number, above: boolean, through: boolean, below: boolean) {
+		this.label = label
+		this.intensity = intensity
+		this.above = above
+		this.through = through
+		this.below = below
+	}
+}
 
-// 同一行切换用的简短标签
-export const strengthShortTexts: string[] = ['1', '2', '3', '4']
+export const presets: GlitchPreset[] = [
+	new GlitchPreset('轻度', 20, true, false, true),
+	new GlitchPreset('故障', 45, true, true, true),
+	new GlitchPreset('损坏', 70, true, true, true),
+	new GlitchPreset('诅咒', 100, true, true, true)
+]
 
-// 首次进入页面时的默认值
+// 上方标记（位于字形上方的组合符，共 44 个）
+export const ABOVE_MARKS: string[] = [
+	'\u0300', '\u0301', '\u0302', '\u0303', '\u0304', '\u0305', '\u0306', '\u0307', '\u0308', '\u0309',
+	'\u030A', '\u030B', '\u030C', '\u030D', '\u030E', '\u030F', '\u0310', '\u0311', '\u0312', '\u0313',
+	'\u0314', '\u0315', '\u031A', '\u033D', '\u0340', '\u0341', '\u0342', '\u0343', '\u0344', '\u0346',
+	'\u034A', '\u034B', '\u034C', '\u0350', '\u0351', '\u0352', '\u0357', '\u0358', '\u035B', '\u035D',
+	'\u035E', '\u0360', '\u0361', '\u0362'
+]
+
+// 穿过标记（短 / 长斜线与删除线，共 5 个）
+export const THROUGH_MARKS: string[] = ['\u0334', '\u0335', '\u0336', '\u0337', '\u0338']
+
+// 下方标记（位于字形下方的组合符，共 49 个）
+export const BELOW_MARKS: string[] = [
+	'\u0316', '\u0317', '\u0318', '\u0319', '\u031C', '\u031D', '\u031E', '\u031F', '\u0320', '\u0321',
+	'\u0322', '\u0323', '\u0324', '\u0325', '\u0326', '\u0327', '\u0328', '\u0329', '\u032A', '\u032B',
+	'\u032C', '\u032D', '\u032E', '\u032F', '\u0330', '\u0331', '\u0332', '\u0333', '\u0339', '\u033A',
+	'\u033B', '\u033C', '\u033E', '\u033F', '\u0345', '\u0347', '\u0348', '\u0349', '\u034D', '\u034E',
+	'\u0353', '\u0354', '\u0355', '\u0356', '\u0359', '\u035A', '\u035C', '\u035F', '\u0362'
+]
+
+// 昵称最大长度
+export const NICK_MAX_LENGTH = 20
+
+// 首次进入页面时的默认值（与「故障」预设一致）
 export const DEFAULT_NICKNAME = 'bluefrog'
-
-export const DEFAULT_EFFECT = 0
-
-export const DEFAULT_STRENGTH = 0
+export const DEFAULT_INTENSITY = 45
+export const DEFAULT_ABOVE = true
+export const DEFAULT_THROUGH = true
+export const DEFAULT_BELOW = true

@@ -1,63 +1,131 @@
-// 模糊昵称 - 逻辑
-// 原理：在昵称的每个字符后面插入 Unicode 组合修饰符（combining marks），
-// 使其在支持该字形的聊天/游戏场景中呈现“模糊”效果。
-// 例：bluefrog + 模糊 1 层 -> b҈l҈u҈e҈f҈r҈o҈g҈
-// 说明：组合符是否可见取决于展示端字体，本工具只负责在原文中插入字符。
+// 模糊昵称（Glitch / Zalgo 文字）- 逻辑
+// 原理：在每个字符后堆叠 Unicode 组合修饰符（combining marks），
+// 按「上方 / 穿过 / 下方」拼出干扰池，再按强度随机取若干层插入。
+// 例：你好 + 故障 45% -> 你̐ͅ好̳̪̈́
+// 随机数用固定种子的线性同余（LCG）：同一 seed 与参数结果可复现，
+// 点「随机生成」换一个 seed 即可得到新的干扰图案。
 
-import { effectNames, strengthTexts, DEFAULT_NICKNAME, DEFAULT_EFFECT, DEFAULT_STRENGTH } from './data.uts'
+import {
+	presets,
+	ABOVE_MARKS,
+	THROUGH_MARKS,
+	BELOW_MARKS,
+	DEFAULT_NICKNAME,
+	DEFAULT_INTENSITY,
+	DEFAULT_ABOVE,
+	DEFAULT_THROUGH,
+	DEFAULT_BELOW
+} from './data.uts'
 
-// 效果风格 -> 组合符池（按字符位置轮换取用，观感更自然）
-const POOLS: string[][] = [
-	// 0 模糊：经典 ҈ 风格（与样例一致）
-	['\u0488'],
-	// 1 雪点：叠加在字符上方的点/线组合符
-	['\u0305', '\u033f', '\u0304', '\u0307', '\u0308', '\u030a', '\u0302', '\u030c', '\u0303'],
-	// 2 雨点：叠加在字符下方的点/线组合符
-	['\u0316', '\u0317', '\u0318', '\u0319', '\u0323', '\u0325', '\u0329', '\u032e', '\u0332']
-]
+// 强度区间（百分比）
+const INTENSITY_MIN = 0
+const INTENSITY_MAX = 100
+// 强度 100% 时每个字符最多叠加的层数
+const MAX_LAYERS = 8
 
-// 强度上限：每个字符后最多插入的层数
-const STRENGTH_MIN = 1
-const STRENGTH_MAX = 4
+// 线性同余随机数（LCG）
+export class Lcg {
+	state: number = 1
 
-function clamp(v: number, min: number, max: number): number {
-	if (v < min) {
+	constructor(seed: number) {
+		let s = Math.floor(seed) % 4294967296
+		if (s < 0) {
+			s = s + 4294967296
+		}
+		this.state = s
+	}
+
+	// 下一个 [0, 1) 之间的随机数
+	next(): number {
+		this.state = (1664525 * this.state + 1013904223) % 4294967296
+		return this.state / 4294967296
+	}
+}
+
+// 随机种子（点「随机生成」时换一个）
+export function randomSeed(): number {
+	return Math.floor(Math.random() * 4294967296)
+}
+
+function clampInt(v: number, min: number, max: number): number {
+	const n = Math.floor(v)
+	if (!isFinite(n)) {
 		return min
 	}
-	if (v > max) {
+	if (n < min) {
+		return min
+	}
+	if (n > max) {
 		return max
 	}
-	return v
+	return n
+}
+
+// 生成参数
+export type GlitchOptions = {
+	// 强度百分比（0~100），0 表示不加任何修饰
+	intensity: number
+	// 上方
+	above: boolean
+	// 穿过
+	through: boolean
+	// 下方
+	below: boolean
+}
+
+// 按方向拼出可用组合符池
+function buildPool(options: GlitchOptions): string[] {
+	let pool: string[] = []
+	if (options.above) {
+		pool = pool.concat(ABOVE_MARKS)
+	}
+	if (options.through) {
+		pool = pool.concat(THROUGH_MARKS)
+	}
+	if (options.below) {
+		pool = pool.concat(BELOW_MARKS)
+	}
+	return pool
 }
 
 /**
- * 生成模糊昵称
- * @param raw      原昵称
- * @param effect   效果下标（0 模糊 / 1 雪点 / 2 雨点），越界自动钳制
- * @param strength 强度层数（1-4），越界自动钳制
+ * 生成模糊（故障）文字
+ * @param raw     原文字
+ * @param options 强度与三个方向的开关
+ * @param seed    随机种子（同 seed 同参数结果一致）
  */
-export function fuzzyNickname(raw: string, effect: number, strength: number): string {
+export function glitchText(raw: string, options: GlitchOptions, seed: number): string {
 	if (raw == '') {
 		return ''
 	}
-	const pool = POOLS[clamp(effect, 0, POOLS.length - 1)]
-	const layers = clamp(strength, STRENGTH_MIN, STRENGTH_MAX)
+	const intensity = clampInt(options.intensity, INTENSITY_MIN, INTENSITY_MAX)
+	if (intensity <= 0) {
+		return raw
+	}
+	const pool = buildPool(options)
+	if (pool.length == 0) {
+		return raw
+	}
+	// 每个字符的基准层数（1~8），实际层数在其 0.5~1.5 倍之间抖动
+	const baseLayers = Math.max(1, Math.floor(intensity / 100 * MAX_LAYERS))
+	const rnd = new Lcg(seed)
 	let out = ''
 	let pos = 0
 	while (pos < raw.length) {
 		const code: number = raw.charCodeAt(pos) ?? 0
 		let unit = raw.substring(pos, pos + 1)
 		let isPair = false
-		// 代理对（如 emoji）作为一个整体处理，避免拆散后乱码
+		// 代理对（如 emoji）作为一个整体处理，且不追加组合符，避免拆散后乱码
 		if (code >= 0xD800 && code <= 0xDBFF && pos + 1 < raw.length) {
 			unit = raw.substring(pos, pos + 2)
 			isPair = true
 		}
 		out += unit
-		// 空格、emoji 等无需“模糊”，保持原样，其余字符后追加组合符
+		// 空格与 emoji 保持原样，其余字符后追加组合符
 		if (unit != ' ' && !isPair) {
+			const layers = Math.max(1, Math.floor(baseLayers * (0.5 + rnd.next())))
 			for (let k = 0; k < layers; k++) {
-				out += pool[(pos + k) % pool.length]
+				out += pool[Math.floor(rnd.next() * pool.length)]
 			}
 		}
 		pos += unit.length
@@ -65,40 +133,47 @@ export function fuzzyNickname(raw: string, effect: number, strength: number): st
 	return out
 }
 
+// 当前参数与哪个预设完全一致（不匹配返回 -1），用于预设胶囊高亮
+export function activePresetIndex(options: GlitchOptions): number {
+	for (let i = 0; i < presets.length; i++) {
+		const p = presets[i]
+		if (p.intensity == clampInt(options.intensity, INTENSITY_MIN, INTENSITY_MAX) && p.above == options.above
+			&& p.through == options.through && p.below == options.below) {
+			return i
+		}
+	}
+	return -1
+}
+
 // ---------------------------------------------------------------- 上次输入
 
 const DRAFT_KEY = 'fuzzy-nickname-draft'
 
-// 上次的输入（昵称 + 效果 + 强度）
-export type FuzzyDraft = {
+// 上次的输入（昵称 + 强度 + 三个方向）
+export type GlitchDraft = {
 	nickname: string
-	effect: number
-	strength: number
+	intensity: number
+	above: boolean
+	through: boolean
+	below: boolean
 }
 
-// 存储文本：昵称\neffect\nstrength（昵称里的换行与竖线不参与分隔，安全替换）
-export function fuzzyDraftText(draft: FuzzyDraft): string {
+// 存储格式：昵称\n强度\n上方\n穿过\n下方（布尔写成 1 / 0）
+export function glitchDraftText(draft: GlitchDraft): string {
 	const nick = draft.nickname.split('\n').join(' ')
-	return nick + '\n' + draft.effect + '\n' + draft.strength
+	const line = nick + '\n' + draft.intensity
+	return line + '\n' + (draft.above ? '1' : '0') + '\n' + (draft.through ? '1' : '0') + '\n'
+		+ (draft.below ? '1' : '0')
 }
 
-// 下标是否落在候选范围内（且为整数）
-function isKnownIndex(index: number, count: number): boolean {
-	if (!isFinite(index)) {
-		return false
-	}
-	if (Math.floor(index) != index) {
-		return false
-	}
-	return index >= 0 && index < count
-}
-
-// 读取上次输入；没存过、格式不对或字段越界时逐项回落默认值
-export function loadFuzzyDraft(): FuzzyDraft {
-	const draft: FuzzyDraft = {
+// 读取上次输入；没存过或格式不对时整体回落默认值
+export function loadGlitchDraft(): GlitchDraft {
+	const draft: GlitchDraft = {
 		nickname: DEFAULT_NICKNAME,
-		effect: DEFAULT_EFFECT,
-		strength: DEFAULT_STRENGTH
+		intensity: DEFAULT_INTENSITY,
+		above: DEFAULT_ABOVE,
+		through: DEFAULT_THROUGH,
+		below: DEFAULT_BELOW
 	}
 	const raw = uni.getStorageSync(DRAFT_KEY)
 	if (raw == null) {
@@ -109,25 +184,24 @@ export function loadFuzzyDraft(): FuzzyDraft {
 		return draft
 	}
 	const parts = text.split('\n')
-	if (parts.length < 3) {
+	if (parts.length < 5) {
 		return draft
 	}
 	const nick = parts[0].trim()
 	if (nick != '') {
 		draft.nickname = nick
 	}
-	const effect = parseInt(parts[1])
-	if (isKnownIndex(effect, effectNames.length)) {
-		draft.effect = effect
+	const intensity = parseInt(parts[1])
+	if (isFinite(intensity) && intensity >= INTENSITY_MIN && intensity <= INTENSITY_MAX) {
+		draft.intensity = intensity
 	}
-	const strength = parseInt(parts[2])
-	if (isKnownIndex(strength, strengthTexts.length)) {
-		draft.strength = strength
-	}
+	draft.above = parts[2] == '1'
+	draft.through = parts[3] == '1'
+	draft.below = parts[4] == '1'
 	return draft
 }
 
 // 保存上次输入
-export function saveFuzzyDraft(draft: FuzzyDraft): void {
-	uni.setStorageSync(DRAFT_KEY, fuzzyDraftText(draft))
+export function saveGlitchDraft(draft: GlitchDraft): void {
+	uni.setStorageSync(DRAFT_KEY, glitchDraftText(draft))
 }

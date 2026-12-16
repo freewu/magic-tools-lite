@@ -9,6 +9,14 @@ export type UpdateLogItem = {
 
 export const updateLogs: UpdateLogItem[] = [
 	{
+		date: '2026.12.16',
+		title: '优化',
+		content: [
+			'模糊昵称升级为 Glitch / Zalgo 文字生成器：强度 0~100% 滑块调节，可选「上方 / 穿过 / 下方」三类组合符，预设轻度 / 故障 / 损坏 / 诅咒一键套用',
+			'新增「随机换一组」：同一组设置换随机种子生成新的干扰图案；强度与方向自动记住，结果可点按或按钮复制'
+		]
+	},
+	{
 		date: '2026.12.12',
 		title: '新增',
 		content: [
